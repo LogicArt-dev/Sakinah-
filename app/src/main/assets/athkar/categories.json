@@ -1,0 +1,76 @@
+{
+  "categories": [
+    {
+      "id": "morning",
+      "title_ar": "أذكار الصباح",
+      "title_en": "Morning Athkar",
+      "icon": "wb_sunny",
+      "description_ar": "تُقال بعد الفجر إلى الضحى",
+      "description_en": "Recited after Fajr until sunrise",
+      "file": "morning.json"
+    },
+    {
+      "id": "evening",
+      "title_ar": "أذكار المساء",
+      "title_en": "Evening Athkar",
+      "icon": "nights_stay",
+      "description_ar": "تُقال من العصر إلى المغرب",
+      "description_en": "Recited from Asr until Maghrib",
+      "file": "evening.json"
+    },
+    {
+      "id": "sleep",
+      "title_ar": "أذكار النوم",
+      "title_en": "Sleep Athkar",
+      "icon": "bedtime",
+      "description_ar": "تُقال قبل النوم",
+      "description_en": "Recited before sleeping",
+      "file": "sleep.json"
+    },
+    {
+      "id": "wakeup",
+      "title_ar": "أذكار الاستيقاظ",
+      "title_en": "Wakeup Athkar",
+      "icon": "wb_twilight",
+      "description_ar": "تُقال عند الاستيقاظ من النوم",
+      "description_en": "Recited upon waking up",
+      "file": "wakeup.json"
+    },
+    {
+      "id": "after_prayer",
+      "title_ar": "أذكار بعد الصلاة",
+      "title_en": "After Prayer Athkar",
+      "icon": "mosque",
+      "description_ar": "تُقال بعد كل صلاة مفروضة",
+      "description_en": "Recited after each obligatory prayer",
+      "file": "after_prayer.json"
+    },
+    {
+      "id": "travel",
+      "title_ar": "أذكار السفر",
+      "title_en": "Travel Athkar",
+      "icon": "flight",
+      "description_ar": "تُقال عند السفر والركوب",
+      "description_en": "Recited when traveling",
+      "file": "travel.json"
+    },
+    {
+      "id": "illness",
+      "title_ar": "أذكار المرض",
+      "title_en": "Illness Athkar",
+      "icon": "healing",
+      "description_ar": "تُقال عند المرض والرقية",
+      "description_en": "Recited during illness",
+      "file": "illness.json"
+    },
+    {
+      "id": "general_tasbih",
+      "title_ar": "التسبيح العام",
+      "title_en": "General Tasbih",
+      "icon": "auto_awesome",
+      "description_ar": "أذكار عامة للتسبيح والاستغفار",
+      "description_en": "General dhikr and istighfar",
+      "file": "general_tasbih.json"
+    }
+  ]
+}

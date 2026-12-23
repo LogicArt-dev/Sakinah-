@@ -1,0 +1,132 @@
+package com.logicart.sakinah.feature.onboarding
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.logicart.sakinah.R
+import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.data.prefs.UserLocation
+import com.logicart.sakinah.core.location.LocationPermissionState
+import com.logicart.sakinah.core.location.LocationProvider
+import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
+import com.logicart.sakinah.core.prayer.PrayerMethod
+import com.logicart.sakinah.core.security.AppLockState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.Locale
+import javax.inject.Inject
+
+@HiltViewModel
+class OnboardingViewModel @Inject constructor(
+    private val settingsRepository: SettingsRepository,
+    private val locationProvider: LocationProvider,
+    private val appLockState: AppLockState,
+    private val alarmScheduler: PrayerAlarmScheduler
+) : ViewModel() {
+
+    data class UiState(
+        val selectedMethod: PrayerMethod = PrayerMethod.EGYPTIAN,
+        val locationName: String? = null,
+        val latitude: Double? = null,
+        val longitude: Double? = null,
+        val isFetchingLocation: Boolean = false,
+        val permissionState: LocationPermissionState = LocationPermissionState.NOT_REQUESTED,
+        @StringRes val errorMessageRes: Int? = null
+    )
+
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    init {
+        if (locationProvider.hasPermission()) {
+            _state.update { it.copy(permissionState = LocationPermissionState.GRANTED) }
+        }
+    }
+
+    fun onPermissionResult(granted: Boolean, shouldShowRationale: Boolean) {
+        if (granted) {
+            _state.update {
+                it.copy(
+                    permissionState = LocationPermissionState.GRANTED,
+                    errorMessageRes = null
+                )
+            }
+            fetchDeviceLocation()
+        } else {
+            _state.update {
+                it.copy(
+                    permissionState = if (shouldShowRationale) {
+                        LocationPermissionState.DENIED_ONCE
+                    } else {
+                        LocationPermissionState.DENIED_PERMANENTLY
+                    }
+                )
+            }
+        }
+    }
+
+    fun fetchDeviceLocation() {
+        viewModelScope.launch {
+            _state.update { it.copy(isFetchingLocation = true, errorMessageRes = null) }
+            val loc = locationProvider.getCurrentLocation()
+            if (loc != null) {
+                val formatted = String.format(Locale.US, "%.4f, %.4f", loc.latitude, loc.longitude)
+                _state.update {
+                    it.copy(
+                        latitude = loc.latitude,
+                        longitude = loc.longitude,
+                        locationName = formatted,
+                        isFetchingLocation = false,
+                        errorMessageRes = null
+                    )
+                }
+            } else {
+                _state.update {
+                    it.copy(
+                        isFetchingLocation = false,
+                        errorMessageRes = R.string.onboarding_location_failed
+                    )
+                }
+            }
+        }
+    }
+
+    fun setManualLocation(lat: Double, lng: Double, name: String) {
+        _state.update {
+            it.copy(
+                latitude = lat,
+                longitude = lng,
+                locationName = name,
+                errorMessageRes = null
+            )
+        }
+    }
+
+    fun setMethod(method: PrayerMethod) {
+        _state.update { it.copy(selectedMethod = method) }
+    }
+
+    fun complete(onDone: () -> Unit) {
+        viewModelScope.launch {
+            val s = _state.value
+            val lat = s.latitude ?: return@launch
+            val lng = s.longitude ?: return@launch
+            settingsRepository.setUserLocation(
+                UserLocation(
+                    latitude = lat,
+                    longitude = lng,
+                    name = s.locationName ?: String.format(Locale.US, "%.4f, %.4f", lat, lng)
+                )
+            )
+            settingsRepository.setCalculationMethod(s.selectedMethod)
+            appLockState.markUnlocked()
+            settingsRepository.setOnboardingCompleted(true)
+            runCatching { alarmScheduler.rescheduleAll() }
+            onDone()
+        }
+    }
+}

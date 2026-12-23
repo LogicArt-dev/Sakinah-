@@ -1,0 +1,45 @@
+{
+  "id": "wakeup",
+  "items": [
+    {
+      "id": "wakeup_1",
+      "arabic": "الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ",
+      "transliteration": "Alhamdulillahil-ladhi ahyana ba'da ma amatana wa ilayhin-nushur.",
+      "translation_en": "All praise is for Allah who gave us life after having taken it from us, and unto Him is the resurrection.",
+      "count": 1,
+      "reference": "رواه البخاري"
+    },
+    {
+      "id": "wakeup_2",
+      "arabic": "لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ، الْحَمْدُ لِلَّهِ، وَسُبْحَانَ اللَّهِ، وَلَا إِلَٰهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+      "transliteration": "La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamd...",
+      "translation_en": "There is no deity worthy of worship except Allah alone without partner; to Him belongs all sovereignty and praise.",
+      "count": 1,
+      "reference": "رواه البخاري"
+    },
+    {
+      "id": "wakeup_3",
+      "arabic": "الْحَمْدُ لِلَّهِ الَّذِي عَافَانِي فِي جَسَدِي، وَرَدَّ عَلَيَّ رُوحِي، وَأَذِنَ لِي بِذِكْرِهِ",
+      "transliteration": "Alhamdulillahil-ladhi afani fi jasadi, wa radda alayya ruhi, wa adhina li bi-dhikrih.",
+      "translation_en": "All praise is for Allah who restored to me my health, returned my soul, and allowed me to remember Him.",
+      "count": 1,
+      "reference": "رواه الترمذي"
+    },
+    {
+      "id": "wakeup_4",
+      "arabic": "اللَّهُمَّ اغْفِرْ لِي",
+      "transliteration": "Allahummaghfir li.",
+      "translation_en": "O Allah, forgive me (said upon waking at night after remembering Allah).",
+      "count": 1,
+      "reference": "رواه البخاري"
+    },
+    {
+      "id": "wakeup_5",
+      "arabic": "إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلَافِ اللَّيْلِ وَالنَّهَارِ لَآيَاتٍ لِّأُولِي الْأَلْبَابِ",
+      "transliteration": "Inna fi khalqis-samawati wal-ardi wakhtilafil-layli wan-nahari la-ayatil-li-ulil-albab.",
+      "translation_en": "Indeed, in the creation of the heavens and the earth and the alternation of the night and the day are signs for those of understanding.",
+      "count": 1,
+      "reference": "سورة آل عمران: 190 - رواه البخاري"
+    }
+  ]
+}

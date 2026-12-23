@@ -1,0 +1,66 @@
+package com.logicart.sakinah.core.notifications
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.os.Build
+
+object NotificationChannels {
+    const val CHANNEL_PRAYER = "prayer_times"
+    const val CHANNEL_PRE_ADHAN = "pre_adhan"
+    const val CHANNEL_DAILY_DHIKR = "daily_dhikr"
+    const val CHANNEL_ADHAN_PLAYBACK = "adhan_playback"
+
+    fun createAll(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+
+        val prayerChannel = NotificationChannel(
+            CHANNEL_PRAYER,
+            "مواقيت الصلاة",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "تنبيهات عند دخول وقت الصلاة"
+            setSound(null, null)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0L, 200L, 100L, 200L)
+        }
+
+        val preAdhanChannel = NotificationChannel(
+            CHANNEL_PRE_ADHAN,
+            "تنبيه قبل الأذان",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "تذكير قبل دخول وقت الصلاة"
+            setSound(null, null)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0L, 120L)
+        }
+
+        val dailyDhikrChannel = NotificationChannel(
+            CHANNEL_DAILY_DHIKR,
+            "الذكر اليومي",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "تذكير يومي بالأذكار"
+            setSound(null, null)
+            enableVibration(false)
+        }
+
+        val adhanPlaybackChannel = NotificationChannel(
+            CHANNEL_ADHAN_PLAYBACK,
+            "تشغيل الأذان",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "إشعار ثابت أثناء تشغيل الأذان"
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        }
+
+        manager.createNotificationChannels(
+            listOf(prayerChannel, preAdhanChannel, dailyDhikrChannel, adhanPlaybackChannel)
+        )
+    }
+}

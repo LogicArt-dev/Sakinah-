@@ -1,0 +1,695 @@
+[
+  {
+    "number": 1,
+    "arabic": "الرَّحْمَٰن",
+    "transliteration": "Ar-Rahman",
+    "meaning_ar": "ذو الرحمة الواسعة التي وسعت كل شيء",
+    "meaning_en": "The Most Merciful"
+  },
+  {
+    "number": 2,
+    "arabic": "الرَّحِيم",
+    "transliteration": "Ar-Raheem",
+    "meaning_ar": "الرحيم بعباده المؤمنين رحمةً خاصة",
+    "meaning_en": "The Bestower of Mercy"
+  },
+  {
+    "number": 3,
+    "arabic": "الْمَلِك",
+    "transliteration": "Al-Malik",
+    "meaning_ar": "المالك لكل شيء المتصرف في ملكه",
+    "meaning_en": "The Absolute Sovereign"
+  },
+  {
+    "number": 4,
+    "arabic": "الْقُدُّوس",
+    "transliteration": "Al-Quddus",
+    "meaning_ar": "المنزه عن كل نقص وعيب",
+    "meaning_en": "The Most Pure and Sacred"
+  },
+  {
+    "number": 5,
+    "arabic": "السَّلَام",
+    "transliteration": "As-Salam",
+    "meaning_ar": "السالم من كل نقص وواهب السلام",
+    "meaning_en": "The Source of Peace"
+  },
+  {
+    "number": 6,
+    "arabic": "الْمُؤْمِن",
+    "transliteration": "Al-Mu'min",
+    "meaning_ar": "المصدّق لوعده ومانح الأمن لعباده",
+    "meaning_en": "The Giver of Security and Faith"
+  },
+  {
+    "number": 7,
+    "arabic": "الْمُهَيْمِن",
+    "transliteration": "Al-Muhaymin",
+    "meaning_ar": "الرقيب الحافظ الشاهد على كل شيء",
+    "meaning_en": "The Guardian and Overseer"
+  },
+  {
+    "number": 8,
+    "arabic": "الْعَزِيز",
+    "transliteration": "Al-Aziz",
+    "meaning_ar": "الغالب القوي الذي لا يُغلب أبداً",
+    "meaning_en": "The Almighty"
+  },
+  {
+    "number": 9,
+    "arabic": "الْجَبَّار",
+    "transliteration": "Al-Jabbar",
+    "meaning_ar": "القاهر لكل شيء والجابر لقلوب عباده",
+    "meaning_en": "The Compeller and Restorer"
+  },
+  {
+    "number": 10,
+    "arabic": "الْمُتَكَبِّر",
+    "transliteration": "Al-Mutakabbir",
+    "meaning_ar": "المتعالي عن صفات الخلق والنقص",
+    "meaning_en": "The Supreme and Majestic"
+  },
+  {
+    "number": 11,
+    "arabic": "الْخَالِق",
+    "transliteration": "Al-Khaliq",
+    "meaning_ar": "المبدع والموجد للأشياء من العدم",
+    "meaning_en": "The Creator"
+  },
+  {
+    "number": 12,
+    "arabic": "الْبَارِئ",
+    "transliteration": "Al-Bari'",
+    "meaning_ar": "الموجد للخلق بتقدير وإتقان",
+    "meaning_en": "The Evolver and Maker"
+  },
+  {
+    "number": 13,
+    "arabic": "الْمُصَوِّر",
+    "transliteration": "Al-Musawwir",
+    "meaning_ar": "الذي صوّر المخلوقات بأحسن صورة",
+    "meaning_en": "The Fashioner of Forms"
+  },
+  {
+    "number": 14,
+    "arabic": "الْغَفَّار",
+    "transliteration": "Al-Ghaffar",
+    "meaning_ar": "كثير المغفرة والستر لذنوب عباده",
+    "meaning_en": "The Great Forgiver"
+  },
+  {
+    "number": 15,
+    "arabic": "الْقَهَّار",
+    "transliteration": "Al-Qahhar",
+    "meaning_ar": "الذي خضع له كل مخلوق بقوته",
+    "meaning_en": "The All-Subduer"
+  },
+  {
+    "number": 16,
+    "arabic": "الْوَهَّاب",
+    "transliteration": "Al-Wahhab",
+    "meaning_ar": "كثير العطاء والمنّ بغير عوض",
+    "meaning_en": "The Supreme Bestower"
+  },
+  {
+    "number": 17,
+    "arabic": "الرَّزَّاق",
+    "transliteration": "Ar-Razzaq",
+    "meaning_ar": "المتكفل بأرزاق جميع المخلوقات",
+    "meaning_en": "The Provider"
+  },
+  {
+    "number": 18,
+    "arabic": "الْفَتَّاح",
+    "transliteration": "Al-Fattah",
+    "meaning_ar": "الفاتح أبواب الرحمة والنصر والرزق",
+    "meaning_en": "The Opener and Judge"
+  },
+  {
+    "number": 19,
+    "arabic": "الْعَلِيم",
+    "transliteration": "Al-Alim",
+    "meaning_ar": "المحيط علمه بكل ظاهر وباطن",
+    "meaning_en": "The All-Knowing"
+  },
+  {
+    "number": 20,
+    "arabic": "الْقَابِض",
+    "transliteration": "Al-Qabid",
+    "meaning_ar": "الذي يقبض الرزق والأرواح بحكمته",
+    "meaning_en": "The Withholder"
+  },
+  {
+    "number": 21,
+    "arabic": "الْبَاسِط",
+    "transliteration": "Al-Basit",
+    "meaning_ar": "الذي يوسّع الرزق والرحمة لمن يشاء",
+    "meaning_en": "The Expander"
+  },
+  {
+    "number": 22,
+    "arabic": "الْخَافِض",
+    "transliteration": "Al-Khafid",
+    "meaning_ar": "الذي يخفض شأن المتكبرين والظالمين",
+    "meaning_en": "The Abaser"
+  },
+  {
+    "number": 23,
+    "arabic": "الرَّافِع",
+    "transliteration": "Ar-Rafi'",
+    "meaning_ar": "الذي يرفع قدر أوليائه المؤمنين",
+    "meaning_en": "The Exalter"
+  },
+  {
+    "number": 24,
+    "arabic": "الْمُعِزّ",
+    "transliteration": "Al-Mu'izz",
+    "meaning_ar": "مانح العزة والكرامة لمن يشاء",
+    "meaning_en": "The Giver of Honor"
+  },
+  {
+    "number": 25,
+    "arabic": "الْمُذِلّ",
+    "transliteration": "Al-Mudhill",
+    "meaning_ar": "الذي يذل من أعرض عن طاعته",
+    "meaning_en": "The Humiliator"
+  },
+  {
+    "number": 26,
+    "arabic": "السَّمِيع",
+    "transliteration": "As-Sami'",
+    "meaning_ar": "الذي يسمع جميع الأصوات على اختلافها",
+    "meaning_en": "The All-Hearing"
+  },
+  {
+    "number": 27,
+    "arabic": "الْبَصِير",
+    "transliteration": "Al-Basir",
+    "meaning_ar": "الذي يرى كل شيء مهما دقّ وخفي",
+    "meaning_en": "The All-Seeing"
+  },
+  {
+    "number": 28,
+    "arabic": "الْحَكَم",
+    "transliteration": "Al-Hakam",
+    "meaning_ar": "القاضي بالعدل الذي لا راد لحكمه",
+    "meaning_en": "The Ultimate Judge"
+  },
+  {
+    "number": 29,
+    "arabic": "الْعَدْل",
+    "transliteration": "Al-Adl",
+    "meaning_ar": "المنزه عن الظلم المتصف بالعدل التام",
+    "meaning_en": "The Utterly Just"
+  },
+  {
+    "number": 30,
+    "arabic": "اللَّطِيف",
+    "transliteration": "Al-Latif",
+    "meaning_ar": "الرفيق بعباده الخبير بدقائق الأمور",
+    "meaning_en": "The Subtle and Gentle"
+  },
+  {
+    "number": 31,
+    "arabic": "الْخَبِير",
+    "transliteration": "Al-Khabir",
+    "meaning_ar": "العالم ببواطن الأمور وخفايا القلوب",
+    "meaning_en": "The All-Aware"
+  },
+  {
+    "number": 32,
+    "arabic": "الْحَلِيم",
+    "transliteration": "Al-Halim",
+    "meaning_ar": "الذي لا يعاجل العاصين بالعقوبة",
+    "meaning_en": "The Most Forbearing"
+  },
+  {
+    "number": 33,
+    "arabic": "الْعَظِيم",
+    "transliteration": "Al-Azim",
+    "meaning_ar": "صاحب العظمة المطلقة في ذاته وصفاته",
+    "meaning_en": "The Magnificent"
+  },
+  {
+    "number": 34,
+    "arabic": "الْغَفُور",
+    "transliteration": "Al-Ghafur",
+    "meaning_ar": "الواسع المغفرة لكل تائب مستغفر",
+    "meaning_en": "The All-Forgiving"
+  },
+  {
+    "number": 35,
+    "arabic": "الشَّكُور",
+    "transliteration": "Ash-Shakur",
+    "meaning_ar": "الذي يجازي القليل من العمل بالكثير",
+    "meaning_en": "The Most Appreciative"
+  },
+  {
+    "number": 36,
+    "arabic": "الْعَلِيّ",
+    "transliteration": "Al-Aliyy",
+    "meaning_ar": "المرتفع بذاته وقدره وقهره فوق خلقه",
+    "meaning_en": "The Most High"
+  },
+  {
+    "number": 37,
+    "arabic": "الْكَبِير",
+    "transliteration": "Al-Kabir",
+    "meaning_ar": "الأكبر من كل شيء شأناً وقدراً",
+    "meaning_en": "The Greatest"
+  },
+  {
+    "number": 38,
+    "arabic": "الْحَفِيظ",
+    "transliteration": "Al-Hafiz",
+    "meaning_ar": "الحافظ للكون ولأعمال عباده",
+    "meaning_en": "The Preserver"
+  },
+  {
+    "number": 39,
+    "arabic": "الْمُقِيت",
+    "transliteration": "Al-Muqit",
+    "meaning_ar": "مُعطي الأقوات وحافظ كل مخلوق",
+    "meaning_en": "The Sustainer"
+  },
+  {
+    "number": 40,
+    "arabic": "الْحَسِيب",
+    "transliteration": "Al-Hasib",
+    "meaning_ar": "الكافي لعباده والمحاسب لهم بالعدل",
+    "meaning_en": "The Reckoner"
+  },
+  {
+    "number": 41,
+    "arabic": "الْجَلِيل",
+    "transliteration": "Al-Jalil",
+    "meaning_ar": "المتصف بصفات الجلال والعظمة",
+    "meaning_en": "The Majestic"
+  },
+  {
+    "number": 42,
+    "arabic": "الْكَرِيم",
+    "transliteration": "Al-Karim",
+    "meaning_ar": "الواسع الخير الكثير العطاء والفضل",
+    "meaning_en": "The Most Generous"
+  },
+  {
+    "number": 43,
+    "arabic": "الرَّقِيب",
+    "transliteration": "Ar-Raqib",
+    "meaning_ar": "المطلع على كل عمل وخطرة قلب",
+    "meaning_en": "The Watchful"
+  },
+  {
+    "number": 44,
+    "arabic": "الْمُجِيب",
+    "transliteration": "Al-Mujib",
+    "meaning_ar": "الذي يستجيب دعاء من دعاه",
+    "meaning_en": "The Responsive"
+  },
+  {
+    "number": 45,
+    "arabic": "الْوَاسِع",
+    "transliteration": "Al-Wasi'",
+    "meaning_ar": "الواسع في رحمته وعلمه ورزقه",
+    "meaning_en": "The All-Encompassing"
+  },
+  {
+    "number": 46,
+    "arabic": "الْحَكِيم",
+    "transliteration": "Al-Hakim",
+    "meaning_ar": "واضع كل شيء في موضعه الصحيح",
+    "meaning_en": "The All-Wise"
+  },
+  {
+    "number": 47,
+    "arabic": "الْوَدُود",
+    "transliteration": "Al-Wadud",
+    "meaning_ar": "المحب لأوليائه والمحبوب في قلوبهم",
+    "meaning_en": "The Most Loving"
+  },
+  {
+    "number": 48,
+    "arabic": "الْمَجِيد",
+    "transliteration": "Al-Majid",
+    "meaning_ar": "العظيم الشأن الواسع الكرم والمجد",
+    "meaning_en": "The Most Glorious"
+  },
+  {
+    "number": 49,
+    "arabic": "الْبَاعِث",
+    "transliteration": "Al-Ba'ith",
+    "meaning_ar": "باعث الخلائق بعد الموت للحساب",
+    "meaning_en": "The Resurrector"
+  },
+  {
+    "number": 50,
+    "arabic": "الشَّهِيد",
+    "transliteration": "Ash-Shahid",
+    "meaning_ar": "الحاضر المطلع الشاهد على كل شيء",
+    "meaning_en": "The All-Witnessing"
+  },
+  {
+    "number": 51,
+    "arabic": "الْحَقّ",
+    "transliteration": "Al-Haqq",
+    "meaning_ar": "الثابت وجوده، وعده وقوله حق",
+    "meaning_en": "The Absolute Truth"
+  },
+  {
+    "number": 52,
+    "arabic": "الْوَكِيل",
+    "transliteration": "Al-Wakil",
+    "meaning_ar": "المتكفل بأمور المتوكلين عليه",
+    "meaning_en": "The Trustee and Disposer"
+  },
+  {
+    "number": 53,
+    "arabic": "الْقَوِيّ",
+    "transliteration": "Al-Qawiyy",
+    "meaning_ar": "صاحب القوة الكاملة التي لا تضعف",
+    "meaning_en": "The All-Strong"
+  },
+  {
+    "number": 54,
+    "arabic": "الْمَتِين",
+    "transliteration": "Al-Matin",
+    "meaning_ar": "شديد القوة والقدرة لا يلحقه عجز",
+    "meaning_en": "The Firm and Steadfast"
+  },
+  {
+    "number": 55,
+    "arabic": "الْوَلِيّ",
+    "transliteration": "Al-Waliyy",
+    "meaning_ar": "الناصر والمعين للمؤمنين المتقين",
+    "meaning_en": "The Protecting Friend"
+  },
+  {
+    "number": 56,
+    "arabic": "الْحَمِيد",
+    "transliteration": "Al-Hamid",
+    "meaning_ar": "المستحق للحمد والثناء في كل حال",
+    "meaning_en": "The Praiseworthy"
+  },
+  {
+    "number": 57,
+    "arabic": "الْمُحْصِي",
+    "transliteration": "Al-Muhsi",
+    "meaning_ar": "المحصي لكل شيء علماً وعدداً",
+    "meaning_en": "The All-Enumerating"
+  },
+  {
+    "number": 58,
+    "arabic": "الْمُبْدِئ",
+    "transliteration": "Al-Mubdi'",
+    "meaning_ar": "الذي بدأ خلق الأشياء بلا مثال سابق",
+    "meaning_en": "The Originator"
+  },
+  {
+    "number": 59,
+    "arabic": "الْمُعِيد",
+    "transliteration": "Al-Mu'id",
+    "meaning_ar": "الذي يعيد الخلق بعد فنائهم",
+    "meaning_en": "The Restorer"
+  },
+  {
+    "number": 60,
+    "arabic": "الْمُحْيِي",
+    "transliteration": "Al-Muhyi",
+    "meaning_ar": "واهب الحياة للأجساد والقلوب",
+    "meaning_en": "The Giver of Life"
+  },
+  {
+    "number": 61,
+    "arabic": "الْمُمِيت",
+    "transliteration": "Al-Mumit",
+    "meaning_ar": "الذي قدّر الموت على كل حي",
+    "meaning_en": "The Creator of Death"
+  },
+  {
+    "number": 62,
+    "arabic": "الْحَيّ",
+    "transliteration": "Al-Hayy",
+    "meaning_ar": "ذو الحياة الكاملة الدائمة بلا بداية",
+    "meaning_en": "The Ever-Living"
+  },
+  {
+    "number": 63,
+    "arabic": "الْقَيُّوم",
+    "transliteration": "Al-Qayyum",
+    "meaning_ar": "القائم بنفسه والمقيم لشؤون خلقه",
+    "meaning_en": "The Self-Sustaining"
+  },
+  {
+    "number": 64,
+    "arabic": "الْوَاجِد",
+    "transliteration": "Al-Wajid",
+    "meaning_ar": "الغني الذي يجد كل ما يريد",
+    "meaning_en": "The Finder and Perceiver"
+  },
+  {
+    "number": 65,
+    "arabic": "الْمَاجِد",
+    "transliteration": "Al-Majid",
+    "meaning_ar": "المتصف بكمال الشرف والكرم",
+    "meaning_en": "The Noble and Illustrious"
+  },
+  {
+    "number": 66,
+    "arabic": "الْوَاحِد",
+    "transliteration": "Al-Wahid",
+    "meaning_ar": "المتفرد في ذاته وصفاته وأفعاله",
+    "meaning_en": "The One"
+  },
+  {
+    "number": 67,
+    "arabic": "الْأَحَد",
+    "transliteration": "Al-Ahad",
+    "meaning_ar": "الواحد الذي لا شريك ولا مثيل له",
+    "meaning_en": "The Unique"
+  },
+  {
+    "number": 68,
+    "arabic": "الصَّمَد",
+    "transliteration": "As-Samad",
+    "meaning_ar": "المقصود في الحوائج المستغني عن غيره",
+    "meaning_en": "The Eternal Refuge"
+  },
+  {
+    "number": 69,
+    "arabic": "الْقَادِر",
+    "transliteration": "Al-Qadir",
+    "meaning_ar": "صاحب القدرة التامة على كل ممكن",
+    "meaning_en": "The All-Capable"
+  },
+  {
+    "number": 70,
+    "arabic": "الْمُقْتَدِر",
+    "transliteration": "Al-Muqtadir",
+    "meaning_ar": "عظيم القدرة النافذة إرادته دائماً",
+    "meaning_en": "The Omnipotent"
+  },
+  {
+    "number": 71,
+    "arabic": "الْمُقَدِّم",
+    "transliteration": "Al-Muqaddim",
+    "meaning_ar": "الذي يقدّم ما يشاء بحكمته وعدله",
+    "meaning_en": "The Expediter"
+  },
+  {
+    "number": 72,
+    "arabic": "الْمُؤَخِّر",
+    "transliteration": "Al-Mu'akhkhir",
+    "meaning_ar": "الذي يؤخّر ما يشاء لحكمة بالغة",
+    "meaning_en": "The Delayer"
+  },
+  {
+    "number": 73,
+    "arabic": "الْأَوَّل",
+    "transliteration": "Al-Awwal",
+    "meaning_ar": "الذي ليس قبله شيء سبحانه",
+    "meaning_en": "The First"
+  },
+  {
+    "number": 74,
+    "arabic": "الْآخِر",
+    "transliteration": "Al-Akhir",
+    "meaning_ar": "الذي ليس بعده شيء سبحانه",
+    "meaning_en": "The Last"
+  },
+  {
+    "number": 75,
+    "arabic": "الظَّاهِر",
+    "transliteration": "Az-Zahir",
+    "meaning_ar": "العالي فوق كل شيء الظاهرة آياته",
+    "meaning_en": "The Manifest"
+  },
+  {
+    "number": 76,
+    "arabic": "الْبَاطِن",
+    "transliteration": "Al-Batin",
+    "meaning_ar": "العالم بكل خفي القريب من عباده",
+    "meaning_en": "The Hidden"
+  },
+  {
+    "number": 77,
+    "arabic": "الْوَالِي",
+    "transliteration": "Al-Wali",
+    "meaning_ar": "المتولي تدبير شؤون الكون كله",
+    "meaning_en": "The Sole Governor"
+  },
+  {
+    "number": 78,
+    "arabic": "الْمُتَعَالِي",
+    "transliteration": "Al-Muta'ali",
+    "meaning_ar": "المتعالي في عظمته عن كل نقص",
+    "meaning_en": "The Self-Exalted"
+  },
+  {
+    "number": 79,
+    "arabic": "الْبَرّ",
+    "transliteration": "Al-Barr",
+    "meaning_ar": "كثير الإحسان واللطف والرحمة بعباده",
+    "meaning_en": "The Source of Goodness"
+  },
+  {
+    "number": 80,
+    "arabic": "التَّوَّاب",
+    "transliteration": "At-Tawwab",
+    "meaning_ar": "الذي يوفق للتوبة ويقبلها من عباده",
+    "meaning_en": "The Ever-Accepting of Repentance"
+  },
+  {
+    "number": 81,
+    "arabic": "الْمُنْتَقِم",
+    "transliteration": "Al-Muntaqim",
+    "meaning_ar": "الذي يعاقب الظالمين بعدل وحكمة",
+    "meaning_en": "The Just Avenger"
+  },
+  {
+    "number": 82,
+    "arabic": "الْعَفُوّ",
+    "transliteration": "Al-Afuww",
+    "meaning_ar": "الذي يمحو الذنوب ويتجاوز عنها",
+    "meaning_en": "The Pardoner"
+  },
+  {
+    "number": 83,
+    "arabic": "الرَّءُوف",
+    "transliteration": "Ar-Ra'uf",
+    "meaning_ar": "شديد الرحمة واللطف والرأفة بعباده",
+    "meaning_en": "The Most Kind"
+  },
+  {
+    "number": 84,
+    "arabic": "مَالِكُ الْمُلْك",
+    "transliteration": "Malik-ul-Mulk",
+    "meaning_ar": "المالك للملك كله يعطيه من يشاء",
+    "meaning_en": "Owner of All Sovereignty"
+  },
+  {
+    "number": 85,
+    "arabic": "ذُو الْجَلَالِ وَالْإِكْرَام",
+    "transliteration": "Dhul-Jalali wal-Ikram",
+    "meaning_ar": "صاحب العظمة والفضل والإكرام الدائم",
+    "meaning_en": "Lord of Majesty and Bounty"
+  },
+  {
+    "number": 86,
+    "arabic": "الْمُقْسِط",
+    "transliteration": "Al-Muqsit",
+    "meaning_ar": "العادل في حكمه والمنصف للمظلومين",
+    "meaning_en": "The Equitable"
+  },
+  {
+    "number": 87,
+    "arabic": "الْجَامِع",
+    "transliteration": "Al-Jami'",
+    "meaning_ar": "الجامع للخلائق ليوم لا ريب فيه",
+    "meaning_en": "The Gatherer"
+  },
+  {
+    "number": 88,
+    "arabic": "الْغَنِيّ",
+    "transliteration": "Al-Ghaniyy",
+    "meaning_ar": "المستغني بذاته عن جميع خلقه",
+    "meaning_en": "The Self-Sufficient"
+  },
+  {
+    "number": 89,
+    "arabic": "الْمُغْنِي",
+    "transliteration": "Al-Mughni",
+    "meaning_ar": "الذي يغني من يشاء من عباده",
+    "meaning_en": "The Enricher"
+  },
+  {
+    "number": 90,
+    "arabic": "الْمَانِع",
+    "transliteration": "Al-Mani'",
+    "meaning_ar": "الذي يمنع الضر ويعطي بحكمته",
+    "meaning_en": "The Preventer"
+  },
+  {
+    "number": 91,
+    "arabic": "الضَّارّ",
+    "transliteration": "Ad-Darr",
+    "meaning_ar": "المقدّر للابتلاء والضر بحكمة بالغة",
+    "meaning_en": "The Distresser by Wisdom"
+  },
+  {
+    "number": 92,
+    "arabic": "النَّافِع",
+    "transliteration": "An-Nafi'",
+    "meaning_ar": "الذي يقدّر الخير والنفع لعباده",
+    "meaning_en": "The Benefactor"
+  },
+  {
+    "number": 93,
+    "arabic": "النُّور",
+    "transliteration": "An-Nur",
+    "meaning_ar": "الهادي لنور الإيمان في قلوب عباده",
+    "meaning_en": "The Light"
+  },
+  {
+    "number": 94,
+    "arabic": "الْهَادِي",
+    "transliteration": "Al-Hadi",
+    "meaning_ar": "الذي يهدي الخلق إلى الحق والخير",
+    "meaning_en": "The Guide"
+  },
+  {
+    "number": 95,
+    "arabic": "الْبَدِيع",
+    "transliteration": "Al-Badi'",
+    "meaning_ar": "مبدع السماوات والأرض على غير مثال",
+    "meaning_en": "The Incomparable Originator"
+  },
+  {
+    "number": 96,
+    "arabic": "الْبَاقِي",
+    "transliteration": "Al-Baqi",
+    "meaning_ar": "الدائم وجوده الذي لا يفنى أبداً",
+    "meaning_en": "The Everlasting"
+  },
+  {
+    "number": 97,
+    "arabic": "الْوَارِث",
+    "transliteration": "Al-Warith",
+    "meaning_ar": "الباقي بعد فناء جميع المخلوقات",
+    "meaning_en": "The Inheritor of All"
+  },
+  {
+    "number": 98,
+    "arabic": "الرَّشِيد",
+    "transliteration": "Ar-Rashid",
+    "meaning_ar": "المرشد إلى الصواب الحكيم في تدبيره",
+    "meaning_en": "The Guide to the Right Path"
+  },
+  {
+    "number": 99,
+    "arabic": "الصَّبُور",
+    "transliteration": "As-Sabur",
+    "meaning_ar": "الحليم الذي لا يعاجل بالعقوبة",
+    "meaning_en": "The Most Patient"
+  }
+]

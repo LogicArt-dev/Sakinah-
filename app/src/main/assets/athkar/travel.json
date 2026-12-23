@@ -1,0 +1,45 @@
+{
+  "id": "travel",
+  "items": [
+    {
+      "id": "travel_1",
+      "arabic": "اللَّهُ أَكْبَرُ",
+      "transliteration": "Allahu Akbar.",
+      "translation_en": "Allah is the Greatest (recited three times upon mounting).",
+      "count": 3,
+      "reference": "رواه مسلم"
+    },
+    {
+      "id": "travel_2",
+      "arabic": "سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَٰذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ وَإِنَّا إِلَىٰ رَبِّنَا لَمُنقَلِبُونَ",
+      "transliteration": "Subhanal-ladhi sakhkhara lana hadha wa ma kunna lahu muqrinin, wa inna ila Rabbina lamunqalibun.",
+      "translation_en": "Glory to Him who has subjected this to us, and we could never have had it by our efforts. And indeed, to our Lord we will return.",
+      "count": 1,
+      "reference": "سورة الزخرف: 13-14 - رواه مسلم"
+    },
+    {
+      "id": "travel_3",
+      "arabic": "اللَّهُمَّ إِنَّا نَسْأَلُكَ فِي سَفَرِنَا هَٰذَا الْبِرَّ وَالتَّقْوَىٰ، وَمِنَ الْعَمَلِ مَا تَرْضَىٰ، اللَّهُمَّ هَوِّنْ عَلَيْنَا سَفَرَنَا هَٰذَا وَاطْوِ عَنَّا بُعْدَهُ",
+      "transliteration": "Allahumma inna nas'aluka fi safarina hadhal-birra wat-taqwa...",
+      "translation_en": "O Allah, we ask You on this journey of ours for righteousness and piety, and for deeds that please You. O Allah, make this journey easy for us and shorten its distance.",
+      "count": 1,
+      "reference": "رواه مسلم"
+    },
+    {
+      "id": "travel_4",
+      "arabic": "اللَّهُمَّ أَنْتَ الصَّاحِبُ فِي السَّفَرِ، وَالْخَلِيفَةُ فِي الْأَهْلِ، اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ وَعْثَاءِ السَّفَرِ، وَكَآبَةِ الْمَنْظَرِ، وَسُوءِ الْمُنْقَلَبِ فِي الْمَالِ وَالْأَهْلِ",
+      "transliteration": "Allahumma Antas-sahibu fis-safar wal-khalifatu fil-ahl...",
+      "translation_en": "O Allah, You are the Companion on the journey and the Guardian over the family. I seek refuge in You from the hardship of travel.",
+      "count": 1,
+      "reference": "رواه مسلم"
+    },
+    {
+      "id": "travel_5",
+      "arabic": "آيِبُونَ تَائِبُونَ عَابِدُونَ لِرَبِّنَا حَامِدُونَ",
+      "transliteration": "Ayibuna ta'ibuna abiduna li-Rabbina hamidun.",
+      "translation_en": "We return, repenting, worshipping, and praising our Lord (upon returning home).",
+      "count": 1,
+      "reference": "رواه البخاري ومسلم"
+    }
+  ]
+}

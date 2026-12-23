@@ -1,11 +1,74 @@
-<div align="center">
+# Sakinah — سَكينة
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+> **LogicArt — هندسة الفن.. وإبداع التكنولوجيا**
 
-  <h1>Built with AI Studio</h2>
+An offline-first Islamic companion app for Android, built with Kotlin and Jetpack Compose.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Features (v1.0.0)
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+- **Prayer Times** — Accurate offline calculation using Adhan library, 12 calculation methods, DST-aware
+- **Notifications** — Silent prayer alerts, pre-adhan reminders, no internet needed
+- **Adhan Audio** — Sheikh Nasr El-Din Tobar's Adhan (bundled offline)
+- **Quran** — Full Madinah Mushaf (604 pages) + Ayah view + Amiri Quran font
+- **Qibla** — Live compass with calibration prompt + manual mode
+- **Athkar** — 62 authentic athkar in 8 categories with tap counter + haptics
+- **Themes** — Logic Mode (calm/light) + Art Mode (dark/glow)
+- **Bilingual** — Arabic + English with auto-detection and manual switch
+- **App Lock** — Biometric protection
+- **Focus Mode** — Auto-enable DND during prayer (opt-in)
+- **Daily Name** — 99 Names of Allah rotating daily with meanings
+- **Tafseer** — Tafseer Muyassar for every ayah (offline)
+- **Share as Image** — Branded 1080×1080 cards for sharing ayahs
+- **Auto Backup** — Settings + bookmarks preserved across reinstalls (encrypted by Google)
+- **Widget** — Next Prayer widget (4×2, theme-aware)
 
-</div>
+## Technical Stack
+
+- **Language**: Kotlin
+- **UI**: Jetpack Compose + Material 3
+- **Architecture**: MVVM + Clean Architecture (feature-based)
+- **DI**: Hilt
+- **Local Storage**: Room (SQLite) + DataStore Preferences
+- **JSON**: Kotlinx Serialization
+- **Prayer Times**: Adhan Java (Apache 2.0)
+- **Quran Data**: risan/quran-json + Tanzil quran-data
+- **Tafseer**: spa5k/tafsir_api
+- **Fonts**: Cairo, Tajawal, Space Grotesk, Plus Jakarta Sans, Amiri Quran
+
+## Requirements
+
+- Android 7.0+ (API 24+)
+- No internet required for core features
+
+## Building
+
+```bash
+./gradlew assembleDebug
+```
+
+The APK will be at `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Privacy
+
+- **Zero analytics**
+- **Zero tracking**
+- **Zero ads**
+- **Zero cloud sync** (except Android Auto Backup — opt-out in device settings)
+- **No accounts, no login**
+- All religious content is bundled in the APK
+
+## Credits
+
+- Quran text: [risan/quran-json](https://github.com/risan/quran-json)
+- Quran metadata: [Tanzil](https://tanzil.net)
+- Tafseer Muyassar: [spa5k/tafsir_api](https://github.com/spa5k/tafsir_api)
+- Prayer calculations: [batoulapps/adhan-java](https://github.com/batoulapps/adhan-java)
+- Fonts: Google Fonts + [aliftype/amiri](https://github.com/aliftype/amiri)
+
+## License
+
+Proprietary — LogicArt © 2025
+
+## Contact
+
+LogicArt — حلول ذكية بلمسة فنية.

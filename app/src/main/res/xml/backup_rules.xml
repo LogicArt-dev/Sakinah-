@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- DataStore Preferences (settings) -->
+    <include domain="file" path="datastore/" />
+    <!-- Room database (bookmarks, athkar progress) -->
+    <include domain="database" path="sakinah.db" />
+    <include domain="database" path="sakinah.db-wal" />
+    <include domain="database" path="sakinah.db-shm" />
+    <!-- Shared preferences (DataStore Proto, if used) -->
+    <include domain="sharedpref" path="." />
+</full-backup-content>

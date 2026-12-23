@@ -1,0 +1,45 @@
+{
+  "id": "illness",
+  "items": [
+    {
+      "id": "illness_1",
+      "arabic": "أَسْأَلُ اللَّهَ الْعَظِيمَ رَبَّ الْعَرْشِ الْعَظِيمِ أَنْ يَشْفِيَكَ",
+      "transliteration": "As'alullahal-Azima Rabbal-Arshil-Azimi an yashfiyak.",
+      "translation_en": "I ask Allah the Almighty, Lord of the Magnificent Throne, to heal you.",
+      "count": 7,
+      "reference": "رواه أبو داود والترمذي"
+    },
+    {
+      "id": "illness_2",
+      "arabic": "بِسْمِ اللَّهِ أَرْقِيكَ، مِنْ كُلِّ شَيْءٍ يُؤْذِيكَ، مِنْ شَرِّ كُلِّ نَفْسٍ أَوْ عَيْنِ حَاسِدٍ، اللَّهُ يَشْفِيكَ، بِسْمِ اللَّهِ أَرْقِيكَ",
+      "transliteration": "Bismillahi arqika min kulli shay'in yu'dhika...",
+      "translation_en": "In the Name of Allah I perform ruqyah for you, from everything that harms you; may Allah heal you.",
+      "count": 3,
+      "reference": "رواه مسلم"
+    },
+    {
+      "id": "illness_3",
+      "arabic": "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ",
+      "transliteration": "A'udhu bi-kalimatillahit-tammati min sharri ma khalaq.",
+      "translation_en": "I seek refuge in the perfect words of Allah from the evil of what He has created.",
+      "count": 3,
+      "reference": "رواه مسلم"
+    },
+    {
+      "id": "illness_4",
+      "arabic": "اللَّهُمَّ رَبَّ النَّاسِ أَذْهِبِ الْبَاسَ، اشْفِهِ وَأَنْتَ الشَّافِي، لَا شِفَاءَ إِلَّا شِفَاؤُكَ، شِفَاءً لَا يُغَادِرُ سَقَمًا",
+      "transliteration": "Allahumma Rabban-nas adhhibil-ba's, ishfi Antash-Shafi...",
+      "translation_en": "O Allah, Lord of mankind, remove the affliction and heal, for You are the Healer; there is no healing except Your healing.",
+      "count": 1,
+      "reference": "رواه البخاري ومسلم"
+    },
+    {
+      "id": "illness_5",
+      "arabic": "أَعُوذُ بِاللَّهِ وَقُدْرَتِهِ مِنْ شَرِّ مَا أَجِدُ وَأُحَاذِرُ",
+      "transliteration": "A'udhu billahi wa qudratihi min sharri ma ajidu wa uhadhir.",
+      "translation_en": "I seek refuge in Allah and His power from the evil of what I feel and fear (said after saying Bismillah 3 times on the place of pain).",
+      "count": 7,
+      "reference": "رواه مسلم"
+    }
+  ]
+}

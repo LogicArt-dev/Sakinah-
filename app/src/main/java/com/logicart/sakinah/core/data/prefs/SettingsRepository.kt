@@ -1,0 +1,248 @@
+package com.logicart.sakinah.core.data.prefs
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import com.logicart.sakinah.core.design.ThemeMode
+import com.logicart.sakinah.core.prayer.AsrMadhab
+import com.logicart.sakinah.core.prayer.PrayerMethod
+import com.logicart.sakinah.core.quran.QuranFontChoice
+import com.logicart.sakinah.core.quran.QuranViewMode
+import com.logicart.sakinah.core.quran.WordSpacing
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class UserLocation(val latitude: Double, val longitude: Double, val name: String)
+data class QuranLastPosition(val surah: Int, val ayah: Int, val updatedAt: Long)
+
+@Singleton
+class SettingsRepository @Inject constructor(
+    private val dataStore: DataStore<Preferences>
+) {
+    val themeMode: Flow<ThemeMode> = dataStore.data.map { prefs ->
+        prefs[PreferenceKeys.THEME_MODE]?.let {
+            runCatching { ThemeMode.valueOf(it) }.getOrDefault(ThemeMode.ART)
+        } ?: ThemeMode.ART
+    }
+
+    val calculationMethod: Flow<PrayerMethod> = dataStore.data.map { prefs ->
+        prefs[PreferenceKeys.CALCULATION_METHOD]?.let {
+            runCatching { PrayerMethod.valueOf(it) }.getOrDefault(PrayerMethod.EGYPTIAN)
+        } ?: PrayerMethod.EGYPTIAN
+    }
+
+    val asrMadhab: Flow<AsrMadhab> = dataStore.data.map { prefs ->
+        prefs[PreferenceKeys.ASR_MADHAB]?.let {
+            runCatching { AsrMadhab.valueOf(it) }.getOrDefault(AsrMadhab.SHAFI)
+        } ?: AsrMadhab.SHAFI
+    }
+
+    val userLocation: Flow<UserLocation?> = dataStore.data.map { prefs ->
+        val lat = prefs[PreferenceKeys.LAST_LAT]
+        val lng = prefs[PreferenceKeys.LAST_LNG]
+        val name = prefs[PreferenceKeys.LAST_LOCATION_NAME]
+        if (lat != null && lng != null && name != null) {
+            UserLocation(lat, lng, name)
+        } else null
+    }
+
+    val onboardingCompleted: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.ONBOARDING_COMPLETED] ?: false }
+    val biometricEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.BIOMETRIC_ENABLED] ?: false }
+    val language: Flow<String> =
+        dataStore.data.map { it[PreferenceKeys.LANGUAGE] ?: "SYSTEM" }
+    val notificationsEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.NOTIFICATIONS_ENABLED] ?: false }
+    val preAdhanEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.PRE_ADHAN_ENABLED] ?: false }
+    val preAdhanMinutes: Flow<Int> =
+        dataStore.data.map { it[PreferenceKeys.PRE_ADHAN_MINUTES] ?: 10 }
+    val adhanAudioEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.ADHAN_AUDIO_ENABLED] ?: false }
+    val adhanVolume: Flow<Float> =
+        dataStore.data.map { (it[PreferenceKeys.ADHAN_VOLUME] ?: 0.8f).coerceIn(0f, 1f) }
+    val focusModeEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.FOCUS_MODE_ENABLED] ?: false }
+    val focusModeDurationMinutes: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.FOCUS_MODE_DURATION_MINUTES] ?: 15).coerceIn(5, 60) }
+    val dailyDhikrEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.DAILY_DHIKR_ENABLED] ?: false }
+    val dailyDhikrHour: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.DAILY_DHIKR_HOUR] ?: 8).coerceIn(0, 23) }
+    val dailyDhikrMinute: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.DAILY_DHIKR_MINUTE] ?: 0).coerceIn(0, 59) }
+    val quranLastPosition: Flow<QuranLastPosition?> = dataStore.data.map { prefs ->
+        val surah = prefs[PreferenceKeys.QURAN_LAST_SURAH] ?: return@map null
+        val ayah = prefs[PreferenceKeys.QURAN_LAST_AYAH] ?: 1
+        val updatedAt = prefs[PreferenceKeys.QURAN_LAST_UPDATED] ?: 0L
+        if (surah in 1..114) {
+            QuranLastPosition(
+                surah = surah,
+                ayah = ayah.coerceAtLeast(1),
+                updatedAt = updatedAt
+            )
+        } else {
+            null
+        }
+    }
+    val quranFontSize: Flow<Float> =
+        dataStore.data.map { (it[PreferenceKeys.QURAN_FONT_SIZE] ?: DEFAULT_QURAN_FONT_SIZE).coerceIn(MIN_QURAN_FONT_SIZE, MAX_QURAN_FONT_SIZE) }
+    val quranWordSpacing: Flow<WordSpacing> = dataStore.data.map { prefs ->
+        prefs[PreferenceKeys.QURAN_WORD_SPACING]?.let {
+            runCatching { WordSpacing.valueOf(it) }.getOrDefault(WordSpacing.NORMAL)
+        } ?: WordSpacing.NORMAL
+    }
+    val quranFontFamily: Flow<QuranFontChoice> = dataStore.data.map { prefs ->
+        prefs[PreferenceKeys.QURAN_FONT_FAMILY]?.let {
+            runCatching { QuranFontChoice.valueOf(it) }.getOrDefault(QuranFontChoice.AMIRI)
+        } ?: QuranFontChoice.AMIRI
+    }
+    val quranViewMode: Flow<QuranViewMode> = dataStore.data.map { prefs ->
+        prefs[PreferenceKeys.QURAN_VIEW_MODE]?.let {
+            runCatching { QuranViewMode.valueOf(it) }.getOrDefault(QuranViewMode.AYAH)
+        } ?: QuranViewMode.AYAH
+    }
+    val quranLastPage: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.QURAN_LAST_PAGE] ?: 1).coerceIn(1, 604) }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { it[PreferenceKeys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun toggleThemeMode() {
+        dataStore.edit { prefs ->
+            val current = prefs[PreferenceKeys.THEME_MODE] ?: ThemeMode.ART.name
+            prefs[PreferenceKeys.THEME_MODE] =
+                if (current == ThemeMode.ART.name) ThemeMode.LOGIC.name else ThemeMode.ART.name
+        }
+    }
+
+    suspend fun setCalculationMethod(method: PrayerMethod) {
+        dataStore.edit { it[PreferenceKeys.CALCULATION_METHOD] = method.name }
+    }
+
+    suspend fun setAsrMadhab(madhab: AsrMadhab) {
+        dataStore.edit { it[PreferenceKeys.ASR_MADHAB] = madhab.name }
+    }
+
+    suspend fun setUserLocation(location: UserLocation) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.LAST_LAT] = location.latitude
+            prefs[PreferenceKeys.LAST_LNG] = location.longitude
+            prefs[PreferenceKeys.LAST_LOCATION_NAME] = location.name
+        }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        dataStore.edit { it[PreferenceKeys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    suspend fun setBiometricEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.BIOMETRIC_ENABLED] = enabled }
+    }
+
+    suspend fun setLanguage(lang: String) {
+        dataStore.edit { it[PreferenceKeys.LANGUAGE] = lang }
+    }
+
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.NOTIFICATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setPreAdhanEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PRE_ADHAN_ENABLED] = enabled }
+    }
+
+    suspend fun setPreAdhanMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.PRE_ADHAN_MINUTES] = minutes }
+    }
+
+    suspend fun setAdhanAudioEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.ADHAN_AUDIO_ENABLED] = enabled }
+    }
+
+    suspend fun setAdhanVolume(volume: Float) {
+        dataStore.edit { it[PreferenceKeys.ADHAN_VOLUME] = volume.coerceIn(0f, 1f) }
+    }
+
+    suspend fun setFocusModeEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.FOCUS_MODE_ENABLED] = enabled }
+    }
+
+    suspend fun setFocusModeDurationMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.FOCUS_MODE_DURATION_MINUTES] = minutes.coerceIn(5, 60) }
+    }
+
+    suspend fun setFocusModeActive(active: Boolean) {
+        dataStore.edit { it[PreferenceKeys.FOCUS_MODE_ACTIVE] = active }
+    }
+
+    suspend fun setDailyDhikrEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.DAILY_DHIKR_ENABLED] = enabled }
+    }
+
+    suspend fun setDailyDhikrTime(hour: Int, minute: Int) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.DAILY_DHIKR_HOUR] = hour.coerceIn(0, 23)
+            prefs[PreferenceKeys.DAILY_DHIKR_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun getThemeMode(): ThemeMode = themeMode.first()
+    suspend fun getCurrentMethod(): PrayerMethod = calculationMethod.first()
+    suspend fun getCurrentMadhab(): AsrMadhab = asrMadhab.first()
+    suspend fun getCurrentLocation(): UserLocation? = userLocation.first()
+    suspend fun areNotificationsEnabled(): Boolean = notificationsEnabled.first()
+    suspend fun isPreAdhanEnabled(): Boolean = preAdhanEnabled.first()
+    suspend fun getPreAdhanMinutes(): Int = preAdhanMinutes.first()
+    suspend fun isAdhanAudioEnabled(): Boolean = adhanAudioEnabled.first()
+    suspend fun getAdhanVolume(): Float = adhanVolume.first()
+    suspend fun getAdhanUseMediaUsage(): Boolean =
+        dataStore.data.map { it[PreferenceKeys.ADHAN_USE_MEDIA_USAGE] ?: false }.first()
+    suspend fun isFocusModeEnabled(): Boolean = focusModeEnabled.first()
+    suspend fun getFocusModeDurationMinutes(): Int = focusModeDurationMinutes.first()
+    suspend fun isFocusModeActive(): Boolean =
+        dataStore.data.map { it[PreferenceKeys.FOCUS_MODE_ACTIVE] ?: false }.first()
+    suspend fun isDailyDhikrEnabled(): Boolean = dailyDhikrEnabled.first()
+    suspend fun getDailyDhikrTime(): Pair<Int, Int> =
+        dataStore.data.map { prefs ->
+            val hour = (prefs[PreferenceKeys.DAILY_DHIKR_HOUR] ?: 8).coerceIn(0, 23)
+            val minute = (prefs[PreferenceKeys.DAILY_DHIKR_MINUTE] ?: 0).coerceIn(0, 59)
+            hour to minute
+        }.first()
+    suspend fun setQuranLastPosition(surah: Int, ayah: Int) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.QURAN_LAST_SURAH] = surah
+            prefs[PreferenceKeys.QURAN_LAST_AYAH] = ayah.coerceAtLeast(1)
+            prefs[PreferenceKeys.QURAN_LAST_UPDATED] = System.currentTimeMillis()
+        }
+    }
+    suspend fun setQuranFontSize(sizeSp: Float) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.QURAN_FONT_SIZE] = sizeSp.coerceIn(MIN_QURAN_FONT_SIZE, MAX_QURAN_FONT_SIZE)
+        }
+    }
+    suspend fun getQuranLastPosition(): QuranLastPosition? = quranLastPosition.first()
+    suspend fun setQuranWordSpacing(spacing: WordSpacing) {
+        dataStore.edit { it[PreferenceKeys.QURAN_WORD_SPACING] = spacing.name }
+    }
+    suspend fun setQuranFontFamily(family: QuranFontChoice) {
+        dataStore.edit { it[PreferenceKeys.QURAN_FONT_FAMILY] = family.name }
+    }
+    suspend fun setQuranViewMode(mode: QuranViewMode) {
+        dataStore.edit { it[PreferenceKeys.QURAN_VIEW_MODE] = mode.name }
+    }
+    suspend fun setQuranLastPage(page: Int) {
+        dataStore.edit { it[PreferenceKeys.QURAN_LAST_PAGE] = page.coerceIn(1, 604) }
+    }
+
+    companion object {
+        const val DEFAULT_QURAN_FONT_SIZE = 22f
+        const val MIN_QURAN_FONT_SIZE = 16f
+        const val MAX_QURAN_FONT_SIZE = 40f
+    }
+}

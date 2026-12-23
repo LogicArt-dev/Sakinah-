@@ -1,0 +1,6 @@
+{
+  "name": "Sakinah",
+  "description": "Offline-first native Android skeleton for Sakinah by LogicArt",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
