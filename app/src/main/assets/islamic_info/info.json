@@ -1,0 +1,456 @@
+{
+  "categories": [
+    {
+      "id": "pillars_islam",
+      "title_ar": "أركان الإسلام",
+      "title_en": "Pillars of Islam",
+      "icon": "mosque",
+      "description_ar": "الخمسة التي بُني عليها الإسلام",
+      "description_en": "The five pillars upon which Islam is built",
+      "articles": [
+        {
+          "id": "shahada",
+          "title_ar": "الشهادة",
+          "title_en": "The Testimony of Faith",
+          "body_ar": "الشهادتان هما الركن الأول من أركان الإسلام والأساس الذي تقوم عليه جميع العبادات والأعمال الصالحة؛ وهما شهادة أن لا إله إلا الله وأن محمداً رسول الله ﷺ. وتعني شهادة «لا إله إلا الله» أنه لا معبود بحق في الوجود إلا الله وحده لا شريك له، نفياً لكل عبادة تُصرف لغيره وإثباتاً للعبودية الخالصة له سبحانه في الدعاء والخوف والرجاء والتوكل وسائر أنواع العبادة. قال تعالى: «شَهِدَ اللَّهُ أَنَّهُ لَا إِلَٰهَ إِلَّا هُوَ وَالْمَلَائِكَةُ وَأُولُو الْعِلْمِ قَائِمًا بِالْقِسْطِ» (آل عمران: 18).\n\nأما شهادة «أن محمداً رسول الله ﷺ» فمعناها التصديق بكل ما أخبر به النبي ﷺ، وطاعته فيما أمر، واجتناب ما نهى عنه وزجر، وألا يُعبد الله إلا بما شرع على لسانه الشريف، دون ابتداع أو زيادة أو نقصان. وبإعلان الشهادتين بصدق ويقين يدخل الإنسان في دين الإسلام، وتصبح له حقوق المسلمين وعليه واجباتهم.\n\nوقد أجمع العلماء على أن النطق بالشهادتين لا يكفي مجرد لفظ باللسان، بل لا بد من العلم بمعناهما واليقين بهما وقبولهما والانقياد لمقتضاهما مع الصدق والإخلاص والمحبة لله ورسوله. قال ﷺ: «بُني الإسلام على خمس: شهادة أن لا إله إلا الله وأن محمداً رسول الله...» (صحيح البخاري: 8، صحيح مسلم: 16). وهكذا تبقى الشهادة مفتاح السعادة في الدنيا والنجاة في الآخرة.",
+          "body_en": "The Shahada (testimony of faith) is the first pillar of Islam and the foundation upon which every act of worship rests: testifying that none has the right to be worshipped except Allah, and that Muhammad ﷺ is His Messenger. The first half affirms absolute monotheism—directing all worship, prayer, hope, fear, and reliance exclusively to Allah. Allah says: 'Allah witnesses that there is no deity except Him, and so do the angels and those of knowledge' (Aal-Imran 3:18).\n\nThe second half entails believing all that Prophet Muhammad ﷺ conveyed, obeying his commands, avoiding what he prohibited, and worshipping Allah solely through the guidance he brought. Scholars agree that merely pronouncing the testimony is not enough; it must be accompanied by understanding, certainty, acceptance, compliance, sincerity, truthfulness, and love. The Prophet ﷺ said: 'Islam is built upon five: testifying that there is no deity worthy of worship except Allah and that Muhammad is the Messenger of Allah...' (Sahih Bukhari 8; Sahih Muslim 16).",
+          "reference_ar": "القرآن الكريم - آل عمران: 18؛ صحيح البخاري: 8؛ صحيح مسلم: 16"
+        },
+        {
+          "id": "salah_pillar",
+          "title_ar": "الصلاة",
+          "title_en": "Prayer (Salah)",
+          "body_ar": "الصلاة هي الركن الثاني من أركان الإسلام وأعظم العبادات العملية بعد الشهادتين، وهي الصلة المباشرة اليومية بين العبد وربه. فرضها الله تعالى في ليلة الإسراء والمعراج على نبيه ﷺ دون واسطة، مما يدل على علو شأنها وعظيم مكانتها في الدين. وهي خمس صلوات في اليوم والليلة: الفجر والظهر والعصر والمغرب والعشاء، قال تعالى: «إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا» (النساء: 103).\n\nتحفظ الصلاة قلب المسلم حياً بذكر الله، وتطهر روحه وتنهاه عن الفحشاء والمنكر، وتمنحه السكينة والطمأنينة وسط ضغوط الحياة، كما ثبت في الحديث الصحيح عن تشبيه الصلوات الخمس بنهرٍ جارٍ يغتسل منه المرء كل يوم خمس مرات فلا يبقى من درنه شيء (صحيح البخاري: 528). كما أنها أول ما يُحاسب عليه العبد يوم القيامة من عمله (سنن الترمذي: 413).\n\nوقد حافظت الشريعة الإسلامية على التيسير في الصلاة بحيث لا تسقط عن المسلم العاقل البالغ في حال السفر أو المرض، بل يؤديها حسب استطاعته قائماً أو قاعداً أو على جنب، لأن انقطاع العبد عن الصلاة هو انقطاع عن مصدر القوة الروحية والاستقامة.",
+          "body_en": "Salah (ritual prayer) is the second pillar of Islam and the greatest physical act of worship after the Shahada, serving as a believer's direct daily connection with Allah. Uniquely enjoined directly upon Prophet Muhammad ﷺ during the Night Journey (Isra and Mi'raj), it comprises five daily prayers: Fajr, Dhuhr, Asr, Maghrib, and Isha. Allah says: 'Indeed, prayer has been decreed upon the believers a decree of specified times' (An-Nisa 4:103).\n\nRegular prayer keeps the heart alive with remembrance of Allah, restrains from indecency and wrongdoing, and brings inner calm. The Prophet ﷺ compared the five daily prayers to a river flowing by one's door in which a person bathes five times a day, leaving no spiritual filth behind (Sahih Bukhari 528). It is also the first deed for which a servant is called to account on the Day of Judgment (Tirmidhi 413). Islam ensures ease so prayer remains accessible even during travel or illness—performed standing, sitting, or lying down according to ability.",
+          "reference_ar": "القرآن الكريم - النساء: 103؛ صحيح البخاري: 528؛ سنن الترمذي: 413"
+        },
+        {
+          "id": "zakat_pillar",
+          "title_ar": "الزكاة",
+          "title_en": "Almsgiving (Zakat)",
+          "body_ar": "الزكاة هي الركن الثالث من أركان الإسلام، وهي حق مالي معلوم فرضه الله تعالى في أموال الأغنياء إذا بلغت النصاب وحال عليها الحول الهجري، تُصرف لمستحقيها من الأصناف الثمانية المذكورة في القرآن الكريم. وقد قرنها الله تعالى بالصلاة في عشرات الآيات تأكيداً على التوازن البديع بين علاقة العبد بربه وعلاقته بمجتمعه، قال سبحانه: «وَأَقِيمُوا الصَّلَاةَ وَآتُوا الزَّكَاةَ» (البقرة: 43).\n\nتحمل الزكاة معاني عظيمة في اللغة والشرع، فهي تزكية للنفس من الشح والبخل، وتطهير للمال وتنمية للبركة فيه، قال تعالى: «خُذْ مِنْ أَمْوَالِهِمْ صَدَقَةً تُطَهِّرُهُمْ وَتُزَكِّيهِم بِهَا» (التوبة: 103). كما أنها تحقق التكافل الاجتماعي الحقيقي وتسد حاجة الفقراء والمساكين وتُزيل الضغينة بين طبقات المجتمع.\n\nولا تُعد الزكاة فضلاً أو منّةً من الغني على الفقير، بل هي حقٌّ ثابت أوجبه الله في المال، يدفعه المسلم بطيب نفس وابتغاء وجه الله، فلا يتبعها بالمنّ والأذى. ومن ثم فإن الالتزام بالزكاة يحمي المجتمع من الفقر المدقع ويُرسخ قيم الأخوة والرحمة والعدل.",
+          "body_en": "Zakat is the third pillar of Islam—an obligatory charity levied on eligible wealth once it reaches the minimum threshold (nisab) and remains held for one lunar year. Allah frequently pairs Zakat with prayer throughout the Quran, highlighting the harmony between devotion to Allah and care for society: 'And establish prayer and give zakah' (Al-Baqarah 2:43).\n\nLinguistically and spiritually, Zakat purifies both wealth and soul—cleansing the giver from greed while invoking divine blessing and growth: 'Take, [O Muhammad], from their wealth a charity by which you purify them and cause them increase' (At-Tawbah 9:103). It is not a patronizing favor from the wealthy to the poor, but a divinely assigned right of the needy that fosters social solidarity, dignity, and mercy across the community.",
+          "reference_ar": "القرآن الكريم - البقرة: 43، التوبة: 60 و103؛ صحيح البخاري: 8"
+        },
+        {
+          "id": "sawm_pillar",
+          "title_ar": "الصيام",
+          "title_en": "Fasting (Sawm)",
+          "body_ar": "صيام شهر رمضان المبارك هو الركن الرابع من أركان الإسلام، ويعني الإمساك عن الطعام والشراب وسائر المفطرات من طلوع الفجر الصادق إلى غروب الشمس بنية التعبد لله تعالى. قال الله عز وجل: «يَا أَيُّهَا الَّذِينَ آمَنُوا كُتِبَ عَلَيْكُمُ الصِّيَامُ كَمَا كُتِبَ عَلَى الَّذِينَ مِن قَبْلِكُمْ لَعَلَّكُمْ تَتَّقُونَ» (البقرة: 183).\n\nوالغاية الكبرى من الصيام هي تحقيق التقوى، وتدريب النفس على مراقبة الله في السر والعلن، وكسر شهواتها وتعويدها الصبر والعفة، مع استشعار معاناة الفقراء والجائعين فينمو في القلب شعور الرحمة والسخاء. وفي الصحيحين أن النبي ﷺ قال: «مَن صام رمضان إيماناً واحتساباً غُفر له ما تقدم من ذنبه» (صحيح البخاري: 38، صحيح مسلم: 760).\n\nوقد رخّص الله تعالى للمريض والمسافر في الفطر والقضاء لاحقاً، وجعل للشيخ الكبير والمريض مرضاً مزمناً لا يُرجى برؤه الفدية بإطعام مسكين عن كل يوم، تحقيقاً لمبدأ التيسير القرآني: «يُرِيدُ اللَّهُ بِكُمُ الْيُسْرَ وَلَا يُرِيدُ بِكُمُ الْعُسْرَ» (البقرة: 185).",
+          "body_en": "Fasting during the blessed month of Ramadan is the fourth pillar of Islam. It entails abstaining from food, drink, and marital relations from true dawn until sunset with sincere intention to worship Allah. Allah states: 'O you who have believed, decreed upon you is fasting as it was decreed upon those before you that you may become righteous' (Al-Baqarah 2:183).\n\nBeyond physical restraint, fasting cultivates God-consciousness (taqwa), self-discipline, patience, and empathy for the hungry. The Prophet ﷺ said: 'Whoever fasts Ramadan out of faith and seeking reward, his previous sins will be forgiven' (Sahih Bukhari 38; Sahih Muslim 760). Reflecting divine mercy, travelers and the sick may defer their fasts, while those permanently unable to fast offer fidyah by feeding a needy person for each missed day (Al-Baqarah 2:185).",
+          "reference_ar": "القرآن الكريم - البقرة: 183-185؛ صحيح البخاري: 38؛ صحيح مسلم: 760"
+        },
+        {
+          "id": "hajj_pillar",
+          "title_ar": "الحج",
+          "title_en": "Pilgrimage (Hajj)",
+          "body_ar": "الحج إلى بيت الله الحرام بمكة المكرمة هو الركن الخامس من أركان الإسلام، وهو واجب مرة واحدة في العمر على المسلم البالغ العاقل الحر المستطيع بدنياً ومالياً. قال تعالى: «وَلِلَّهِ عَلَى النَّاسِ حِجُّ الْبَيْتِ مَنِ اسْتَطَاعَ إِلَيْهِ سَبِيلًا» (آل عمران: 97).\n\nيُجسّد الحج أعظم تجمع إيماني عالمي تتلاشى فيه الفوارق بين الغني والفقير والأبيض والأسود، إذ يرتدي الحجاج لباس الإحرام البسيط موحّدين لله ومُلبّين: «لبيك اللهم لبيك». وتُذكّر مناسكه المؤمن بسيرة نبي الله إبراهيم وإسماعيل عليهما السلام في التضحية والتسليم لأمر الله، من الطواف بالكعبة والسعي بين الصفا والمروة إلى الوقوف الأعظم بعرفة والمبيت بمزدلفة ورمي الجمار بمنى.\n\nوقد بشّر النبي ﷺ من حجّ حجة خالصة من الرفث والفسوق بمغفرة عظيمة، فقال: «مَن حجَّ فلم يرفث ولم يفسق رجع كيوم ولدته أمه» (صحيح البخاري: 1521، صحيح مسلم: 1350). وبذلك يُعد الحج رحلة عمرٍ تُجدّد الإيمان وتُعمّق وحدة الأمة الإسلامية.",
+          "body_en": "Hajj is the fifth pillar of Islam, obligatory once in a lifetime upon every adult, sane Muslim who is physically and financially able to make the journey to Makkah. Allah says: 'And due to Allah from the people is a pilgrimage to the House—for whoever is able to find thereto a way' (Aal-Imran 3:97).\n\nDressed in simple ihram garments, millions stand equal before Allah regardless of race, nationality, or wealth, echoing the legacy of Prophets Ibrahim and Ismail (AS) through Tawaf, Sa'i, standing at Arafah, Muzdalifah, and Mina. The Prophet ﷺ promised: 'Whoever performs Hajj for Allah's pleasure and avoids vulgarity and transgression will return as pure as the day his mother bore him' (Sahih Bukhari 1521; Sahih Muslim 1350).",
+          "reference_ar": "القرآن الكريم - آل عمران: 97؛ صحيح البخاري: 1521؛ صحيح مسلم: 1350"
+        }
+      ]
+    },
+    {
+      "id": "pillars_faith",
+      "title_ar": "أركان الإيمان",
+      "title_en": "Pillars of Faith",
+      "icon": "auto_stories",
+      "description_ar": "أصول العقيدة الإسلامية الستة",
+      "description_en": "The six articles of Islamic belief",
+      "articles": [
+        {
+          "id": "faith_allah",
+          "title_ar": "الإيمان بالله",
+          "title_en": "Belief in Allah",
+          "body_ar": "الإيمان بالله تعالى هو أصل الأركان الستة وروح العقيدة الإسلامية، ويقوم على أربعة أمور أساسية كما قررها علماء العقيدة استنباطاً من الكتاب والسنة: الإيمان بوجود الله سبحانه، والإيمان بربوبيته وأنه الخالق الرازق المدبّر للكون كله، والإيمان بألوهيته وأنه المستحق وحده للعبادة، والإيمان بأسمائه الحسنى وصفاته العُلى الواردة في القرآن الكريم والسنة الصحيحة من غير تحريف ولا تعطيل ولا تكييف ولا تمثيل.\n\nقال تعالى: «لَيْسَ كَمِثْلِهِ شَيْءٌ وَهُوَ السَّمِيعُ الْبَصِيرُ» (الشورى: 11)، وقال سبحانه: «وَلِلَّهِ الْأَسْمَاءُ الْحُسْنَىٰ فَادْعُوهُ بِهَا» (الأعراف: 180). ويثمر الإيمان الصادق بالله محبته وتعظيمه والتوكل عليه والرضا بقضائه والشعور المستمر برقابته ولطفه ورحمته، مما يمنح القلب ثباتاً وأمناً لا تهزّه عواصف الدنيا.",
+          "body_en": "Belief in Allah is the core of Islamic creed, encompassing four truths derived from the Quran and Sunnah: believing in His existence; His Lordship (Rububiyyah) as sole Creator, Sustainer, and Controller of all; His exclusive right to worship (Uluhiyyah); and His Beautiful Names and lofty Attributes without distortion, denial, or likening Him to creation. Allah says: 'There is nothing like unto Him, and He is the Hearing, the Seeing' (Ash-Shura 42:11) and 'To Allah belong the best names, so invoke Him by them' (Al-A'raf 7:180). Sincere faith in Allah fills the heart with love, awe, reliance, and serenity.",
+          "reference_ar": "القرآن الكريم - الشورى: 11، الأعراف: 180؛ صحيح مسلم: 8 (حديث جبريل)"
+        },
+        {
+          "id": "faith_angels",
+          "title_ar": "الإيمان بالملائكة",
+          "title_en": "Belief in the Angels",
+          "body_ar": "الإيمان بالملائكة هو الركن الثاني من أركان الإيمان، والملائكة عالم غيبي كريم خلقهم الله تعالى من نور كما ثبت في صحيح مسلم (2996)، وجبلهم على طاعته التامة دون عصيان أو ملل: «لَّا يَعْصُونَ اللَّهَ مَا أَمَرَهُمْ وَيَفْعَلُونَ مَا يُؤْمَرُونَ» (التحريم: 6).\n\nويجب الإيمان بوجودهم، وبمن سمّى الله ورسوله منهم كجبريل عليه السلام الموكل بالوحي، وميكائيل الموكل بالقطر والنبات، وإسرافيل الموكل بالنفخ في الصور، ومالك خازن النار، والكرام الكاتبين الذين يحصون أعمال العباد (الانفطار: 10-12). ويثمر هذا الإيمان استشعار عظمة الله وقدرته، والحياء من الله عند الخلوات، ومحبة الملائكة الذين يستغفرون للمؤمنين ويدعون لهم بالخير.",
+          "body_en": "Belief in the angels is the second article of faith. Angels are honored beings of the unseen world created from light (Sahih Muslim 2996), wholly devoted to obedience: 'They do not disobey Allah in what He commands them but do what they are commanded' (At-Tahrim 66:6). Believers affirm their existence and those named in revelation—such as Jibril (revelation), Mika'il (rain and sustenance), Israfil (blowing the trumpet), Malik (guardian of Hell), and the noble scribes recording deeds (Al-Infitar 82:10-12). This belief deepens awe of Allah and mindfulness of our actions.",
+          "reference_ar": "القرآن الكريم - التحريم: 6، الانفطار: 10-12؛ صحيح مسلم: 2996"
+        },
+        {
+          "id": "faith_books",
+          "title_ar": "الإيمان بالكتب",
+          "title_en": "Belief in the Revealed Books",
+          "body_ar": "نؤمن بأن الله تعالى أنزل كتباً سماوية على رسله هدايةً للبشرية وإقامةً للحجة والعدل، ومنها ما سمّاه الله في كتابه كالقرآن الكريم المنزل على محمد ﷺ، والتوراة المنزلة على موسى، والإنجيل المنزل على عيسى، والزبور المنزل على داود، وصحف إبراهيم وموسى عليهم السلام. قال تعالى: «لَقَدْ أَرْسَلْنَا رُسُلَنَا بِالْبَيِّنَاتِ وَأَنزَلْنَا مَعَهُمُ الْكِتَابَ وَالْمِيزَانَ» (الحديد: 25).\n\nونؤمن بأن القرآن الكريم هو خاتم الكتب السماوية والمهيمن عليها، وقد تكفّل الله بحفظه من التحريف والتبديل: «إِنَّا نَحْنُ نَزَّلْنَا الذِّكْرَ وَإِنَّا لَهُ لَحَافِظُونَ» (الحجر: 9). ولذا يجب على المسلم العمل بأحكام القرآن وتدبره وتلاوته وتعظيمه، مع الإيمان بأن ما سبقه من الكتب كان حقاً حين نزل من عند الله ثم طرأ على بعضها ما طرأ من تحريف.",
+          "body_en": "Muslims believe Allah revealed divine scriptures to His messengers to guide humanity with truth and justice. Named scriptures include the Quran revealed to Muhammad ﷺ, the Torah to Musa, the Injil to Isa, the Zabur to Dawud, and the scrolls of Ibrahim and Musa (AS). Allah says: 'We have already sent Our messengers with clear evidences and sent down with them the Scripture and the balance' (Al-Hadid 57:25). The Quran is the final, preserved, and authoritative scripture safeguarded by Allah Himself (Al-Hijr 15:9), by which believers live and seek guidance.",
+          "reference_ar": "القرآن الكريم - الحجر: 9، الحديد: 25، المائدة: 48؛ صحيح مسلم: 8"
+        },
+        {
+          "id": "faith_messengers",
+          "title_ar": "الإيمان بالرسل",
+          "title_en": "Belief in the Messengers",
+          "body_ar": "الإيمان بالرسل والأنبياء عليهم الصلاة والسلام أجمعين هو الركن الرابع من أركان الإيمان. نؤمن بأن الله بعث في كل أمة رسولاً يدعو إلى عبادة الله وحده واجتناب الطاغوت، قال تعالى: «وَلَقَدْ بَعَثْنَا فِي كُلِّ أُمَّةٍ رَّسُولًا أَنِ اعْبُدُوا اللَّهَ وَاجْتَنِبُوا الطَّاغُوتَ» (النحل: 36). وأننا لا نفرّق بين أحد من رسل الله في الإيمان بنبوتهم جميعاً وصدقهم وأمانتهم.\n\nكما نؤمن بالخمسة والعشرين نبياً ورسولاً المذكورين في القرآن الكريم بأسمائهم، ومن أولي العزم منهم: نوح وإبراهيم وموسى وعيسى ومحمد عليهم الصلاة والسلام، وأن محمداً ﷺ هو خاتم النبيين والمرسلين الذي أرسله الله رحمةً للعالمين جميعاً (الأحزاب: 40).",
+          "body_en": "Belief in all of Allah's prophets and messengers is the fourth article of faith. Allah sent messengers to every nation calling to pure monotheism: 'And We certainly sent into every nation a messenger, saying, Worship Allah and avoid taghut' (An-Nahl 16:36). Believers honor all messengers equally without rejecting any, affirming the twenty-five named in the Quran—highlighting the five resolute messengers (Nuh, Ibrahim, Musa, Isa, and Muhammad ﷺ)—and testifying that Muhammad ﷺ is the final Seal of the Prophets sent as a mercy to all worlds (Al-Ahzab 33:40).",
+          "reference_ar": "القرآن الكريم - النحل: 36، البقرة: 285، الأحزاب: 40"
+        },
+        {
+          "id": "faith_last_day",
+          "title_ar": "الإيمان باليوم الآخر",
+          "title_en": "Belief in the Last Day",
+          "body_ar": "الإيمان باليوم الآخر يشمل الإيمان بكل ما أخبر به الله ورسوله مما يكون بعد الموت؛ من فتنة القبر ونعيمه وعذابه، والبعث والنشور، والحشر والحساب وتطاير الصحف، والميزان الذي تُوزن به الأعمال، والحوض، والصراط، ثم المصير الأبدي إلى الجنة دار النعيم أو النار دار العذاب. قال تعالى: «وَمَا هَٰذِهِ الْحَيَاةُ الدُّنْيَا إِلَّا لَهْوٌ وَلَعِبٌ وَإِنَّ الدَّارَ الْآخِرَةَ لَهِيَ الْحَيَوَانُ» (العنكبوت: 64).\n\nويُعد الإيمان باليوم الآخر المحرّك الأكبر للأخلاق والعدل والمسؤولية؛ فالمؤمن يعلم أن كل كلمة وعمل سيُحاسب عليهما، وأنه لا يضيع مثقال ذرة من خير أو شر (الزلزلة: 7-8)، فيسارع إلى الطاعات والتوبة ويبتعد عن الظلم وأكل حقوق الناس.",
+          "body_en": "Belief in the Last Day affirms everything revealed regarding life after death: the trial of the grave, the Resurrection, the Gathering, the Reckoning, the Scales of deeds, the Sirat bridge, and eternal abode in Paradise or Hellfire. Allah reminds us: 'And the home of the Hereafter—that is the eternal life, if only they knew' (Al-Ankabut 29:64). Awareness of ultimate accountability inspires moral courage, honesty, repentance, and patience, knowing not an atom's weight of good or evil goes unrecorded (Az-Zalzalah 99:7-8).",
+          "reference_ar": "القرآن الكريم - العنكبوت: 64، الزلزلة: 7-8؛ صحيح مسلم: 8"
+        },
+        {
+          "id": "faith_qadar",
+          "title_ar": "الإيمان بالقدر",
+          "title_en": "Belief in Divine Decree (Qadar)",
+          "body_ar": "الإيمان بالقدر خيره وشره هو الركن السادس من أركان الإيمان، ويعني الإيمان بعلم الله الأزلي الشامل بكل شيء، وبأنه كتب مقادير الخلائق في اللوح المحفوظ قبل خلق السماوات والأرض، وبأن ما شاء الله كان وما لم يشأ لم يكن، وبأنه خالق كل شيء وأعمال العباد، مع إثبات إرادة الإنسان واختياره ومسؤوليته عن أفعاله. قال تعالى: «إِنَّا كُلَّ شَيْءٍ خَلَقْنَاهُ بِقَدَرٍ» (القمر: 49).\n\nوقد قال ﷺ في حديث جبريل: «وتؤمن بالقدر خيره وشره» (صحيح مسلم: 8). ويثمر الإيمان بالقدر طمأنينة عجيبة في القلب؛ فلا يتكبر المؤمن عند النعمة لأنها من فضل الله، ولا ينهار عند المصيبة لأنه يعلم أنها بتقدير الحكيم الرحيم، كما أنه يأخذ بالأسباب المشروعة ويجتهد في عمل الخير متوكلاً على ربه.",
+          "body_en": "Belief in Divine Decree (Al-Qadar)—both its good and seeming hardship—comprises four pillars: Allah's eternal, all-encompassing knowledge; His writing all decrees in the Preserved Tablet; His sovereign will; and His creation of all things, alongside human free choice and accountability. Allah says: 'Indeed, all things We created with predestination' (Al-Qamar 54:49). Sound belief in Qadar brings remarkable equilibrium: humility in prosperity, serenity in adversity, and determined effort coupled with reliance upon Allah.",
+          "reference_ar": "القرآن الكريم - القمر: 49، الحديد: 22-23؛ صحيح مسلم: 8"
+        }
+      ]
+    },
+    {
+      "id": "purification_wudu",
+      "title_ar": "الطهارة والوضوء",
+      "title_en": "Purification & Wudu",
+      "icon": "clean_hands",
+      "description_ar": "أحكام النظافة والوضوء والغسل والتيمم",
+      "description_en": "Essentials of ritual cleanliness, wudu, ghusl, and tayammum",
+      "articles": [
+        {
+          "id": "taharah_intro",
+          "title_ar": "تعريف الطهارة ومكانتها",
+          "title_en": "Meaning and Status of Purity",
+          "body_ar": "الطهارة في الإسلام تشمل طهارة القلب من الشرك والنفاق والحسد وسائر الأمراض المعنوية، وطهارة الظاهر من الحدث والنجاسة. وقد رفع الإسلام شأن الطهارة فجعلها شرطاً لصحة الصلاة ومفتاحاً لها، قال تعالى: «إِنَّ اللَّهَ يُحِبُّ التَّوَّابِينَ وَيُحِبُّ الْمُتَطَهِّرِينَ» (البقرة: 222)، وقال النبي ﷺ: «الطُّهور شطر الإيمان» (صحيح مسلم: 223).\n\nويتحقق تطهير البدن والثوب والمكان بالماء الطهور الذي أنزله الله من السماء أو أخرجه من الأرض باقياً على أصل خلقته، فإن لم يوجد الماء أو تعذّر استعماله لمرض ونحوه انتقل المسلم إلى التيمم بالتراب الطهور تيسيراً من الله ورفعاً للحرج.",
+          "body_en": "Purity (taharah) in Islam covers both inner cleanliness of the heart from shirk and malice and outer ritual cleanliness from impurities. It is a prerequisite for valid prayer. Allah declares: 'Indeed, Allah loves those who are constantly repentant and loves those who purify themselves' (Al-Baqarah 2:222), and the Prophet ﷺ stated: 'Purity is half of faith' (Sahih Muslim 223). Purification is normally accomplished with pure water, and when water is unavailable or harmful, Islam mercifully permits tayammum using clean earth.",
+          "reference_ar": "القرآن الكريم - البقرة: 222، المائدة: 6؛ صحيح مسلم: 223"
+        },
+        {
+          "id": "wudu_steps",
+          "title_ar": "خطوات الوضوء الصحيحة",
+          "title_en": "Steps of Wudu",
+          "body_ar": "الوضوء عبادة عظيمة ومكفّرة للذنوب، وتكون فروضه المذكورة في القرآن الكريم (المائدة: 6): غسل الوجه كاملاً، وغسل اليدين إلى المرفقين، ومسح الرأس، وغسل الرجلين إلى الكعبين، مع الترتيب والموالاة عند جمهور العلماء، والنية في القلب.\n\nأما صفته الكاملة المسنونة كما ثبتت في حديث عثمان رضي الله عنه (صحيح البخاري: 159، صحيح مسلم: 226) فهي: النية ثم التسمية، غسل الكفين ثلاثاً، المضمضة والاستنشاق ثلاثاً، غسل الوجه ثلاثاً، غسل اليدين إلى المرفقين ثلاثاً بدءاً باليمين، مسح الرأس مرة واحدة مع الأذنين، ثم غسل الرجلين إلى الكعبين ثلاثاً بدءاً باليمين. وبعد الفراغ يُسن قول: «أشهد أن لا إله إلا الله وحده لا شريك له وأشهد أن محمداً عبده ورسوله، اللهم اجعلني من التوابين واجعلني من المتطهرين» (صحيح مسلم: 234، الترمذي: 55).",
+          "body_en": "The obligatory pillars of wudu outlined in Surah Al-Ma'idah (5:6) are intention (in the heart), washing the face, washing both arms including the elbows, wiping the head, and washing both feet including the ankles (in order and continuity according to the majority of scholars). Following the full prophetic practice (Sahih Bukhari 159; Sahih Muslim 226): begin with 'Bismillah', wash hands three times, rinse mouth and nose three times, wash face three times, wash right then left arm up to elbows three times, wipe head and ears once, and wash right then left foot up to ankles three times. Conclude with the shahada supplication (Sahih Muslim 234).",
+          "reference_ar": "القرآن الكريم - المائدة: 6؛ صحيح البخاري: 159؛ صحيح مسلم: 226 و234"
+        },
+        {
+          "id": "mash_khuffayn",
+          "title_ar": "المسح على الخفين والجوربين",
+          "title_en": "Wiping Over Leather Socks",
+          "body_ar": "من مظاهر التيسير في الشريعة الإسلامية إباحة المسح على الخفين أو الجوربين السميكين الساترين لمحل الفرض بدلاً من غسل القدمين في الوضوء. ويشترط لذلك لبسهما على طهارة كاملة (بعد غسل القدمين في الوضوء)، وأن يكون المسح في الحدث الأصغر لا في الجنابة.\n\nوتكون مدة المسح يوماً وليلة للمقيم، وثلاثة أيام بلياليها للمسافر، تبدأ من أول مسح بعد الحدث عند جمهور العلماء (صحيح مسلم: 276). ويكفي المسح بيد مبلولة على ظاهر أعلى القدم مرة واحدة، مع اجتناب المسح على الأسفل لأنه لم يثبت عن النبي ﷺ.",
+          "body_en": "As an ease—especially in cold weather or travel—Islam permits wiping over khuffs (leather socks) or thick socks instead of washing the feet during wudu. Conditions include putting them on while in a state of complete wudu, and wiping only for minor impurity (not major ritual impurity requiring ghusl). The duration is one day and night for a resident and three days and nights for a traveler (Sahih Muslim 276). Wipe once lightly over the top of each foot with wet fingers.",
+          "reference_ar": "صحيح البخاري: 206؛ صحيح مسلم: 276؛ سنن أبي داود: 162"
+        },
+        {
+          "id": "ghusl",
+          "title_ar": "الغسل وأسبابه وصفته",
+          "title_en": "Ghusl (Ritual Bath)",
+          "body_ar": "الغسل هو تعميم جميع البدن بالماء الطهور مع النية، ويجب لأسباب محددة في الشريعة منها: الجنابة، وانقطاع دم الحيض أو النفاس، ودخول غير المسلم في الإسلام عند طائفة من العلماء، وكذلك يُسن للجمعة والعيدين والإحرام.\n\nوله صفتان: صفة الإجزاء، وهي النية وتعميم جميع الجسد بالماء مع المضمضة والاستنشاق عند الحنابلة والشافعية أو أحدهما حسب المذهب، وصفة الكمال المسنونة كما وردت في حديث عائشة وميمونة رضي الله عنهما (صحيح البخاري: 248، صحيح مسلم: 316): غسل الكفين، إزالة الأذى، الوضوء كاملاً، إفاضة الماء على الرأس ثلاثاً حتى يصل إلى أصول الشعر، ثم تعميم سائر الجسد بالماء بادئاً بالشق الأيمن ثم الأيسر.",
+          "body_en": "Ghusl is a full-body ritual bath performed with intention, obligatory after major ritual impurity (janabah), the end of menstruation, or postpartum bleeding, and recommended before Friday prayer, Eid, and entering ihram. Its sufficient form is making intention and washing the entire body (with mouth and nose rinsing). The complete prophetic method (Sahih Bukhari 248; Sahih Muslim 316) begins by washing hands, cleansing private parts, performing a full wudu, pouring water over the head three times to reach the roots, and washing the entire body starting with the right side then the left.",
+          "reference_ar": "القرآن الكريم - المائدة: 6؛ صحيح البخاري: 248؛ صحيح مسلم: 316"
+        },
+        {
+          "id": "tayammum",
+          "title_ar": "التيمم وشروطه وصفته",
+          "title_en": "Tayammum (Dry Purification)",
+          "body_ar": "التيمم رخصة ربانية وتيسير عظيم لمن لم يجد الماء بعد البحث عنه، أو عجز عن استعماله لمرض أو برد شديد يخشى منه الضرر. قال تعالى: «فَلَمْ تَجِدُوا مَاءً فَتَيَمَّمُوا صَعِيدًا طَيِّبًا فَامْسَحُوا بِوُجُوهِكُمْ وَأَيْدِيكُمْ» (النساء: 43، المائدة: 6).\n\nوصفته الثابتة في حديث عمار بن ياسر رضي الله عنه (صحيح البخاري: 338، صحيح مسلم: 368): أن ينوي المسلم رفع الحدث، ثم يضرب بكفيه التراب الطهور أو ما كان على وجه الأرض ضربة واحدة، وينفضهما أو ينفخ فيهما لتخفيف الغبار، ثم يمسح وجهه ثم ظاهر كفيه إلى الرسغين. ويبطل التيمم بمجرد وجود الماء والقدرة على استعماله أو بحصول أحد نواقض الوضوء.",
+          "body_en": "Tayammum is a gracious concession permitting dry purification with clean earth when water cannot be found or using it risks harm due to illness or extreme cold. Allah says: 'And find no water, then seek clean earth and wipe over your faces and your hands with it' (An-Nisa 4:43; Al-Ma'idah 5:6). Based on the hadith of Ammar ibn Yasir (Sahih Bukhari 338; Sahih Muslim 368): make intention, strike clean earth once with both palms, lightly blow off excess dust, wipe the entire face, then wipe the back of each hand up to the wrists. Tayammum ends once water becomes available and usable or if wudu is invalidated.",
+          "reference_ar": "القرآن الكريم - النساء: 43، المائدة: 6؛ صحيح البخاري: 338؛ صحيح مسلم: 368"
+        }
+      ]
+    },
+    {
+      "id": "prayer_info",
+      "title_ar": "الصلاة",
+      "title_en": "Prayer",
+      "icon": "self_improvement",
+      "description_ar": "شروط الصلاة وأركانها وخشوعها وسننها",
+      "description_en": "Conditions, pillars, humility, congregation, and sunnah prayers",
+      "articles": [
+        {
+          "id": "prayer_times",
+          "title_ar": "مواقيت الصلاة",
+          "title_en": "Prayer Times",
+          "body_ar": "حدد الشرع لكل صلاة من الصلوات الخمس وقتاً معلوماً لا تجوز إقامتها قبله ولا تأخيرها عنه بلا عذر شرعي، لقوله تعالى: «إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا» (النساء: 103). الفجر من طلوع الفجر الصادق إلى طلوع الشمس، والظهر من زوال الشمس عن كبد السماء إلى أن يصير ظل كل شيء مثله، والعصر من انتهاء وقت الظهر إلى اصفرار الشمس ويمتد للاضطرار إلى الغروب، والمغرب من غروب قرص الشمس إلى مغيب الشفق الأحمر، والعشاء من مغيب الشفق إلى منتصف الليل اختياراً ويمتد إلى طلوع الفجر (صحيح مسلم: 612).\n\nويُستحب المبادرة بالصلاة في أول وقتها لأنها من أحب الأعمال إلى الله كما في الصحيحين (صحيح البخاري: 527).",
+          "body_en": "Each of the five daily prayers has a divinely fixed window: Fajr from true dawn until sunrise; Dhuhr from solar zenith until an object's shadow equals its length (or twice its length in the Hanafi school for Asr entry); Asr from then until sunset; Maghrib from sunset until twilight fades; and Isha until midnight (preferably) extending to dawn (Sahih Muslim 612). Praying promptly at the start of its time is among the deeds most beloved to Allah (Sahih Bukhari 527).",
+          "reference_ar": "القرآن الكريم - النساء: 103؛ صحيح البخاري: 527؛ صحيح مسلم: 612"
+        },
+        {
+          "id": "prayer_conditions",
+          "title_ar": "شروط صحة الصلاة",
+          "title_en": "Conditions for Valid Prayer",
+          "body_ar": "شروط الصلاة هي الأمور التي يجب توافرها قبل الدخول في الصلاة وتستمر معها حتى نهايتها، ومن أهمها باتفاق أهل العلم: الإسلام والعقل والتمييز، ودخول الوقت المحدد للصلاة، والطهارة من الحدث الأصغر والأكبر، وطهارة البدن والثوب والمكان من النجاسة، وستر العورة الشرعية، واستقبال القبلة (المسجد الحرام)، والنية بالقلب.\n\nفإن فُقد شرط من هذه الشروط عمداً أو بغير عذر لم تصح الصلاة، أما في حالات العجز أو الجهل أو السفر فيراعى التيسير الشرعي حسب الاستطاعة؛ كاستقبال القبلة بالاجتهاد عند تعذّر العلم، وصلاة المريض بحسب طاقته.",
+          "body_en": "Conditions (shurut) must be fulfilled before entering prayer and maintained throughout: Islam, sanity, age of discernment, entry of the appointed prayer time, ritual purity from minor and major impurity, cleanliness of body/garment/place, covering the awrah, facing the Qibla (Sacred Mosque in Makkah), and holding sincere intention in the heart. Where unavoidable hardship occurs—such as illness or uncertainty of direction while traveling—Islam applies ease according to one's ability.",
+          "reference_ar": "القرآن الكريم - البقرة: 144، الأعراف: 31؛ صحيح البخاري: 135 و391"
+        },
+        {
+          "id": "prayer_pillars",
+          "title_ar": "أركان الصلاة",
+          "title_en": "Pillars of Prayer",
+          "body_ar": "أركان الصلاة هي الأجزاء الأساسية داخل الصلاة التي لا تسقط عمداً ولا سهواً، فإذا تُرك ركن منها لم تصح الركعة أو الصلاة حتى يُؤتى به. ومن أشهر الأركان المتفق على معظمها استناداً إلى حديث المسيء صلاته (صحيح البخاري: 757، صحيح مسلم: 397): القيام مع القدرة في الفرض، وتكبيرة الإحرام، وقراءة الفاتحة، والركوع، والاعتدال منه، والسجود على الأعضاء السبعة، والرفع منه، والجلوس بين السجدتين، والطمأنينة في جميع الأفعال، والجلوس للتشهد الأخير، والتشهد الأخير، والتسليم.\n\nوالتزام الطمأنينة هو روح الأركان؛ فلا ينبغي للمصلي أن ينقر صلاته نقراً سريعاً يُذهب هيبتها وأجرها، بل يؤدي كل ركن بسكينة ووقار حتى يرجع كل عضو إلى موضعه.",
+          "body_en": "Pillars (arkan) are the essential inner acts of Salah that cannot be dropped intentionally or forgetfully. Drawn from the famous hadith of the man who prayed hastily (Sahih Bukhari 757; Sahih Muslim 397), they include: standing in obligatory prayers if able, opening takbir ('Allahu Akbar'), reciting Surah Al-Fatihah, bowing (ruku'), rising upright, prostrating on seven bones (sujud), sitting between the two prostrations, maintaining calmness (tuma'ninah) in every posture, the final sitting and Tashahhud, and concluding with Taslim.",
+          "reference_ar": "صحيح البخاري: 757؛ صحيح مسلم: 397"
+        },
+        {
+          "id": "khushu",
+          "title_ar": "الخشوع في الصلاة",
+          "title_en": "Humility and Focus (Khushu')",
+          "body_ar": "الخشوع هو لبّ الصلاة وروحها، قال الله تعالى مفتتحاً صفات المفلحين: «قَدْ أَفْلَحَ الْمُؤْمِنُونَ، الَّذِينَ هُمْ فِي صَلَاتِهِمْ خَاشِعُونَ» (المؤمنون: 1-2). ويعني حضور القلب بين يدي الله تعالى، وتدبر معاني الفاتحة والأذكار، واستشعار عظمة المعبود سبحانه وسكون الجوارح.\n\nومما يُعين على تحقيق الخشوع: التهيؤ للصلاة قبل وقتها بالوضوء المتقن، وتفريغ القلب من الشواغل الدنيوية، وتنويع السور القصيرة والأذكار الثابتة، والنظر إلى موضع السجود، وتذكّر أنها قد تكون آخر صلاة للإنسان في الدنيا. وقد أخبر العلماء أن الإنسان لا يُكتب له من صلاته إلا بقدر ما عقل منها وحضر قلبه فيها.",
+          "body_en": "Khushu'—humble focus and presence of heart—is the very soul of prayer. Allah opens Surah Al-Mu'minun declaring: 'Certainly will the believers have succeeded: they who are during their prayer humbly submissive' (23:1-2). Practical aids to khushu' include preparing calmly with proper wudu, pausing briefly to leave worldly distractions behind, reflecting on the meaning of Al-Fatihah and tasbih, fixing the gaze at the place of prostration, varying recited surahs, and praying as though it were one's final prayer.",
+          "reference_ar": "القرآن الكريم - المؤمنون: 1-2؛ صحيح البخاري: 651؛ سنن أبي داود: 796"
+        },
+        {
+          "id": "congregation_prayer",
+          "title_ar": "فضل صلاة الجماعة",
+          "title_en": "Congregational Prayer",
+          "body_ar": "لصلاة الجماعة في المسجد فضل عظيم وأجر مضاعف، فقد قال النبي ﷺ: «صلاة الجماعة تفضل صلاة الفذ بسبع وعشرين درجة» (صحيح البخاري: 645، صحيح مسلم: 650). كما أنها تُرسخ معاني الأخوة والمساواة والانضباط حين يصطف المسلمون متراصين خلف إمام واحد لا فرق بينهم في جاه أو مال.\n\nوقد ورد في الصحيحين أيضاً أن من توضأ فأحسن الوضوء ثم خرج إلى المسجد لا يُخرجه إلا الصلاة لم يخطُ خطوة إلا رُفعت له بها درجة وحُطت عنه بها خطيئة. وبذلك تصبح الجماعة مدرسة يومية للمحبة والتعارف وتفقد أحوال الجيران والمسلمين.",
+          "body_en": "Praying in congregation at the mosque carries immense reward and unites the community. The Prophet ﷺ said: 'The prayer in congregation is twenty-seven times superior to the prayer offered alone' (Sahih Bukhari 645; Sahih Muslim 650). Standing shoulder to shoulder behind one imam dissolves social barriers and fosters brotherhood, discipline, and mutual care. Moreover, every step walked calmly toward the mosque after a well-performed wudu elevates a believer's rank and erases a sin.",
+          "reference_ar": "صحيح البخاري: 645 و647؛ صحيح مسلم: 650"
+        },
+        {
+          "id": "rawatib_sunnah",
+          "title_ar": "السنن الرواتب",
+          "title_en": "Regular Sunnah Prayers (Rawatib)",
+          "body_ar": "السنن الرواتب هي الصلوات المسنونة التي تُؤدى قبل الصلوات المفروضة أو بعدها، وهي اثنتا عشرة ركعة في اليوم والليلة وفق ما ثبت في صحيح مسلم (728) عن أم حبيبة رضي الله عنها: أربع قبل الظهر، وركعتان بعدها، وركعتان بعد المغرب، وركعتان بعد العشاء، وركعتان قبل الفجر. قال ﷺ: «ما من عبد مسلم يصلي لله كل يوم ثنتي عشرة ركعة تطوعاً غير فريضة إلا بنى الله له بيتاً في الجنة».\n\nوأوكد هذه السنن ركعتا الفجر، حتى قالت عائشة رضي الله عنها لم يكن النبي ﷺ على شيء من النوافل أشد تعاهداً منه على ركعتي الفجر (صحيح البخاري: 1169). وتُجبر السنن ما قد يقع في الفريضة من نقص في الخشوع أو السهو يوم القيامة.",
+          "body_en": "The regular Sunnah prayers (Al-Rawatib) are twelve voluntary rak'ahs attached to the five daily prayers: four before Dhuhr, two after Dhuhr, two after Maghrib, two after Isha, and two before Fajr. The Prophet ﷺ promised: 'Allah will build a house in Paradise for whoever prays twelve voluntary rak'ahs every day' (Sahih Muslim 728). The most emphasized are the two rak'ahs before Fajr (Sahih Bukhari 1169). Voluntary prayers also help compensate for minor shortcomings in obligatory prayers.",
+          "reference_ar": "صحيح البخاري: 1169؛ صحيح مسلم: 728"
+        }
+      ]
+    },
+    {
+      "id": "zakat_info",
+      "title_ar": "الزكاة",
+      "title_en": "Zakat",
+      "icon": "volunteer_activism",
+      "description_ar": "أحكام الزكاة وأنواعها ومصارفها وزكاة الفطر",
+      "description_en": "Rules, categories, conditions, and Zakat al-Fitr",
+      "articles": [
+        {
+          "id": "zakat_types",
+          "title_ar": "الأموال التي تجب فيها الزكاة",
+          "title_en": "Types of Wealth Subject to Zakat",
+          "body_ar": "تجب الزكاة في أربعة أصناف رئيسة من الأموال باتفاق جمهور العلماء: النقدان (الذهب والفضة وما يقوم مقامهما من العملات الورقية والمبالغ المدخرة)، وعروض التجارة المعدّة للبيع والشراء، والزروع والثمار (مثل القمح والشعير والتمر والزبيب)، وبهيمة الأنعام السائمة (الإبل والبقر والغنم).\n\nويُخرج المسلم في النقود وعروض التجارة ربع العشر (2.5%) إذا بلغت النصاب وحال عليها حول هجري كامل، بينما تُخرج الزروع والثمار يوم حصادها بواقع العشر (10%) إن سُقيت بماء المطر أو الأنهار بلا كلفة، ونصف العشر (5%) إن سُقيت بالآلات والكلفة.",
+          "body_en": "Scholars identify four primary categories of zakatable wealth: gold, silver, and modern currencies/savings (at 2.5% after one lunar year above nisab); trade inventory held for sale (2.5%); agricultural crops and fruits (10% if rain-fed, 5% if irrigated at cost, due at harvest); and grazing livestock (camels, cattle, and sheep) meeting specified thresholds. Personal homes, everyday vehicles, and basic household items are exempt.",
+          "reference_ar": "القرآن الكريم - الأنعام: 141؛ صحيح البخاري: 1454 و1483"
+        },
+        {
+          "id": "zakat_conditions",
+          "title_ar": "شروط وجوب الزكاة ومصارفها",
+          "title_en": "Conditions and Recipients of Zakat",
+          "body_ar": "يشترط لوجوب زكاة المال: الإسلام، وتمام الملك، وبلوغ المال النصاب الشرعي (ما يعادل قيمة 85 جراماً من الذهب تقريباً في النقدين والمدخرات وفق تقدير المعاصرين)، ومرور حول هجري كامل على النصاب (عدا الزروع والثمار). ولا زكاة في المسكن الشخصي أو السيارة للاستخدام الشخصي أو أثاث البيت.\n\nوقد حدد الله تعالى مصارف الزكاة الثمانية حصراً في سورة التوبة (60): الفقراء، والمساكين، والعاملين عليها، والمؤلفة قلوبهم، وفي الرقاب، والغارمين (المدينين)، وفي سبيل الله، وابن السبيل (المسافر المنقطع). فلا يجوز صرف الزكاة في غير هذه الأبواب الثمانية.",
+          "body_en": "Obligatory wealth Zakat applies when a Muslim fully owns wealth exceeding personal debts that reaches the nisab threshold (commonly approximated as the value of 85 grams of gold for cash savings) and holds it for one full lunar year. The Quran restricts Zakat distribution to eight categories (At-Tawbah 9:60): the poor, the needy, Zakat administrators, those whose hearts are to be reconciled, freeing captives, those burdened by debt, in the cause of Allah, and the stranded traveler.",
+          "reference_ar": "القرآن الكريم - التوبة: 60؛ سنن أبي داود: 1573"
+        },
+        {
+          "id": "zakat_fitr",
+          "title_ar": "زكاة الفطر",
+          "title_en": "Zakat al-Fitr",
+          "body_ar": "زكاة الفطر صدقة واجبة فرضها النبي ﷺ في ختام شهر رمضان طُهرةً للصائم من اللغو والرفث، وطُعمةً للمساكين يوم العيد (سنن أبي داود: 1609). وتجب على كل مسلم كبير أو صغير، ذكر أو أنثى، إذا كان عنده ما يزيد عن قوت يومه وليلته.\n\nومقدارها صاع من غالب قوت البلد (نحو 2.5 إلى 3 كيلوجرامات من الأرز أو القمح أو التمر ونحوها)، والأفضل إخراجها قبل صلاة العيد، ويجوز إخراجها قبل العيد بيوم أو يومين كما كان يفعل الصحابة (صحيح البخاري: 1511)، وذهب جمهور العلماء إلى إخراجها طعاماً بينما أجاز الحنفية وبعض المعاصرين إخراج القيمة نقداً لمصلحة الفقير.",
+          "body_en": "Zakat al-Fitr is an obligatory charity at the end of Ramadan ordained to purify the fasting person from idle speech and ensure the needy celebrate Eid with dignity (Abu Dawud 1609). Due on behalf of every Muslim (including children) who possesses surplus food for the day of Eid, it measures one sa' (roughly 2.5–3 kg) of a local staple food, given before the Eid prayer or up to one or two days earlier (Sahih Bukhari 1511). The majority require food, while the Hanafi school and some contemporary scholars allow cash equivalent when more beneficial to the poor.",
+          "reference_ar": "صحيح البخاري: 1503 و1511؛ سنن أبي داود: 1609"
+        }
+      ]
+    },
+    {
+      "id": "fasting_info",
+      "title_ar": "الصيام",
+      "title_en": "Fasting",
+      "icon": "fastfood",
+      "description_ar": "أحكام رمضان والمفطرات والمستحبات",
+      "description_en": "Ramadan rulings, nullifiers, and recommended practices",
+      "articles": [
+        {
+          "id": "ramadan_virtues",
+          "title_ar": "فضائل شهر رمضان",
+          "title_en": "Virtues of Ramadan",
+          "body_ar": "شهر رمضان سيد الشهور وأعظمها بركة؛ فيه أنزل الله القرآن الكريم هدى للناس وبينات من الهدى والفرقان (البقرة: 185)، وفيه ليلة القدر التي هي خير من ألف شهر (القدر: 3). وقد ثبت في الصحيحين أن النبي ﷺ قال: «إذا دخل رمضان فُتّحت أبواب الجنة وغُلّقت أبواب جهنم وسُلسلت الشياطين» (صحيح البخاري: 1899، صحيح مسلم: 1079).\n\nويُضاعف فيه أجر الصدقة وتلاوة القرآن وقيام الليل (التراويح)، مما يجعله موسماً سنوياً ذهبياً لإصلاح القلوب، ومحو السيئات، وترسيخ العادات الصالحة التي تستمر مع المسلم بقية العام.",
+          "body_en": "Ramadan is the most blessed month of the Islamic year—the month in which the Quran was revealed as guidance for humanity (Al-Baqarah 2:185) and which contains Laylatul Qadr, better than a thousand months (Al-Qadr 97:3). The Prophet ﷺ said: 'When Ramadan begins, the gates of Paradise are opened, the gates of Hell are closed, and the devils are chained' (Sahih Bukhari 1899; Sahih Muslim 1079). It is an annual sanctuary for Quran recitation, night prayer (Tarawih), generosity, and spiritual renewal.",
+          "reference_ar": "القرآن الكريم - البقرة: 185، القدر: 1-5؛ صحيح البخاري: 1899؛ صحيح مسلم: 1079"
+        },
+        {
+          "id": "fasting_nullifiers",
+          "title_ar": "ما يفطر الصائم وما لا يفطره",
+          "title_en": "Nullifiers of the Fast",
+          "body_ar": "يفسد الصيام بالأمور المتعمدة التي ثبت النص الشرعي بها، وأهمها: الأكل والشرب عمداً، والجماع في نهار رمضان، والتقيؤ عمداً، ونزول دم الحيض أو النفاس، والإبر المغذية التي تقوم مقام الطعام والشراب عند المجامع الفقهية المعاصرة.\n\nأما من أكل أو شرب ناسياً فلا يُفسد صيامه وعليه أن يتمّ صومه، لقول النبي ﷺ: «مَن نسي وهو صائم فأكل أو شرب فليتم صومه، فإنما أطعمه الله وسقاه» (صحيح البخاري: 1933، صحيح مسلم: 1155). كما لا يُفسد الصيام السواك والمضمضة بغير مبالغة وتذوق الطعام عند الحاجة دون بلعه.",
+          "body_en": "A fast is invalidated by deliberate eating or drinking, marital relations during daylight, intentional vomiting, menstruation/postpartum bleeding, and intravenous nutritional fluids (according to contemporary fiqh councils). By contrast, eating or drinking out of genuine forgetfulness does not break the fast: 'Let him complete his fast, for it was Allah who fed him and gave him drink' (Sahih Bukhari 1933; Sahih Muslim 1155). Using a miswak or rinsing the mouth gently without swallowing is also permitted.",
+          "reference_ar": "صحيح البخاري: 1933؛ صحيح مسلم: 1155؛ سنن أبي داود: 2380"
+        },
+        {
+          "id": "fasting_sunnahs",
+          "title_ar": "آداب الصيام ومستحباته",
+          "title_en": "Recommended Acts During Fasting",
+          "body_ar": "يُستحب للصائم التمسك بهدي النبي ﷺ لينال تمام الأجر، ومن أبرز ذلك: تناول السحور وتأخيره قبل الفجر لأن فيه بركة (صحيح البخاري: 1923)، وتعجيل الفطر عند تحقق غروب الشمس (صحيح البخاري: 1957)، والفطر على رطب فإن لم يجد فعلى تمرات وإلا فعلى ماء، والدعاء عند الفطر.\n\nكما يتأكد في الصيام حفظ اللسان والجوارح عن الغيبة والنميمة والغضب واللغو، فقد قال ﷺ: «مَن لم يدع قول الزور والعمل به فليس لله حاجة في أن يدع طعامه وشرابه» (صحيح البخاري: 1903).",
+          "body_en": "Following prophetic etiquette enriches the reward of fasting: eating and delaying the pre-dawn meal (suhur) for its blessing (Sahih Bukhari 1923); breaking the fast promptly at sunset (Sahih Bukhari 1957), ideally with fresh dates, dried dates, or water; making heartfelt supplication at iftar; and guarding the tongue and limbs from falsehood, backbiting, and anger (Sahih Bukhari 1903).",
+          "reference_ar": "صحيح البخاري: 1903، 1923، 1957"
+        }
+      ]
+    },
+    {
+      "id": "hajj_umrah",
+      "title_ar": "الحج والعمرة",
+      "title_en": "Hajj & Umrah",
+      "icon": "flight",
+      "description_ar": "أركان الحج وشروطه والفرق بينه وبين العمرة",
+      "description_en": "Conditions, pillars, and distinction between Hajj and Umrah",
+      "articles": [
+        {
+          "id": "hajj_conditions",
+          "title_ar": "شروط وجوب الحج",
+          "title_en": "Conditions for Obligatory Hajj",
+          "body_ar": "يشترط لوجوب الحج على المسلم خمسة شروط رئيسة: الإسلام، والعقل، والبلوغ، والحرية، والاستطاعة (آل عمران: 97). وتشمل الاستطاعة القدرة المالية بتوافر نفقة الذهاب والإياب وما يكفي من يعولهم الحاج طوال مدة غيابه دون إرهاق أو دين، والقدرة البدنية والصحية، وأمن الطريق.\n\nوإذا توفرت الاستطاعة وجب على المسلم المبادرة إلى أداء فريضة الحج مرة واحدة في العمر، ومن كان عاجزاً بدنياً عجزاً دائماً مع قدرته المالية أناب غيره ليحج عنه بعد أن يحج النائب عن نفسه.",
+          "body_en": "Five conditions establish the obligation of Hajj: Islam, sanity, adulthood, freedom, and ability (istita'ah) (Aal-Imran 3:97). Ability encompasses financial means to cover travel and household expenses during absence, physical health, and safe passage. Hajj is obligatory once in a lifetime once these conditions are met; one who is permanently physically unable yet financially able may appoint a trustworthy proxy who has already performed their own Hajj.",
+          "reference_ar": "القرآن الكريم - آل عمران: 97؛ صحيح البخاري: 1513"
+        },
+        {
+          "id": "hajj_pillars",
+          "title_ar": "أركان الحج الأربعة",
+          "title_en": "The Four Pillars of Hajj",
+          "body_ar": "أركان الحج عند جمهور العلماء أربعة لا يصح الحج بترك واحد منها: الإحرام وهو نية الدخول في النسك، والوقوف بعرفة في اليوم التاسع من ذي الحجة لقول النبي ﷺ: «الحج عرفة» (سنن الترمذي: 889)، وطواف الإفاضة بالبيت الحرام، والسعي بين الصفا والمروة سبعة أشواط.\n\nأما الواجبات فتُجبر بدم (ذبح شاة) إذا تُركت سهواً أو اضطراراً كالإحرام من الميقات والمبيت بمزدلفة ورمي الجمار والحلق أو التقصير وطواف الوداع، بينما الأركان لا يجبرها الدم بل لا بد من الإتيان بها.",
+          "body_en": "According to the majority of scholars, Hajj has four pillars without which the pilgrimage is invalid: Ihram (entering the sacred state with intention), standing at Arafah on the 9th of Dhul-Hijjah—'Hajj is Arafah' (Tirmidhi 889)—Tawaf al-Ifadah around the Ka'bah, and Sa'i between Safa and Marwah (seven laps). Separate obligatory acts (wajibat), such as spending the night in Muzdalifah and stoning the pillars, can be compensated with a sacrificial offering if missed.",
+          "reference_ar": "القرآن الكريم - البقرة: 158 و196، الحج: 29؛ سنن الترمذي: 889"
+        },
+        {
+          "id": "hajj_vs_umrah",
+          "title_ar": "الفرق بين الحج والعمرة",
+          "title_en": "Difference Between Hajj and Umrah",
+          "body_ar": "يتفق الحج والعمرة في كونهما من أعظم شعائر الإسلام وفي اشتراط الإحرام والطواف والسعي والحلق أو التقصير. ويختلفان في أمور جوهرية أبرزها: أن الحج له وقت محدد لا يصح إلا فيه (أشهر الحج وذروتها من 8 إلى 13 ذي الحجة)، أما العمرة فتصح في جميع أوقات السنة.\n\nكما أن الحج يزيد بالوقوف بعرفة والمبيت بمزدلفة ومنى ورمي الجمار، وأن الحج ركن من أركان الإسلام واجب بالإجماع على المستطيع، بينما العمرة واجبة مرة في العمر عند الشافعية والحنابلة وسنة مؤكدة عند الحنفية والمالكية. وقد قال ﷺ: «العمرة إلى العمرة كفارة لما بينهما» (صحيح البخاري: 1773).",
+          "body_en": "Hajj and Umrah share ihram, Tawaf, Sa'i, and trimming/shaving hair, yet differ in key ways. Hajj has a fixed annual window (8th–13th of Dhul-Hijjah) and includes Arafah, Muzdalifah, Mina, and stoning the Jamarat; it is unanimously one of the five pillars of Islam. Umrah can be performed any time of year and is shorter; scholars consider it obligatory once in a lifetime (Shafi'i/Hanbali) or an emphasized sunnah (Hanafi/Maliki). The Prophet ﷺ said: 'One Umrah to the next expiates what is between them' (Sahih Bukhari 1773).",
+          "reference_ar": "القرآن الكريم - البقرة: 196-197؛ صحيح البخاري: 1773"
+        }
+      ]
+    },
+    {
+      "id": "muslim_character",
+      "title_ar": "أخلاق المسلم",
+      "title_en": "Muslim Character",
+      "icon": "diversity_3",
+      "description_ar": "فضائل الصدق والأمانة والحياء والرحمة والصلة",
+      "description_en": "Honesty, trustworthiness, modesty, mercy, and kinship",
+      "articles": [
+        {
+          "id": "char_truthfulness",
+          "title_ar": "الصدق",
+          "title_en": "Truthfulness (Sidq)",
+          "body_ar": "الصدق تاج الأخلاق الإسلامية وسمة المؤمنين الصالحين؛ وهو مطابقة القول للواقع ومطابقة الظاهر للباطن. قال تعالى: «يَا أَيُّهَا الَّذِينَ آمَنُوا اتَّقُوا اللَّهَ وَكُونُوا مَعَ الصَّادِقِينَ» (التوبة: 119). وقال النبي ﷺ: «عليكم بالصدق، فإن الصدق يهدي إلى البر، وإن البر يهدي إلى الجنة، وما يزال الرجل يصدق ويتحرى الصدق حتى يُكتب عند الله صديقاً» (صحيح البخاري: 6094، صحيح مسلم: 2607).\n\nويشمل الصدق: الصدق في الحديث، والصدق في النية والإخلاص لله، والصدق في المعاملة والوعد، مما يبني الثقة والطمأنينة في الأسرة والمجتمع.",
+          "body_en": "Truthfulness (sidq) crowns Islamic character—aligning speech with reality and outward conduct with inner intent. Allah commands: 'O you who have believed, fear Allah and be with those who are true' (At-Tawbah 9:119). The Prophet ﷺ warned and promised: 'Adhere to truthfulness, for truthfulness leads to righteousness and righteousness leads to Paradise' (Sahih Bukhari 6094; Sahih Muslim 2607). Truthfulness builds trust across speech, promises, trade, and devotion.",
+          "reference_ar": "القرآن الكريم - التوبة: 119؛ صحيح البخاري: 6094؛ صحيح مسلم: 2607"
+        },
+        {
+          "id": "char_trustworthiness",
+          "title_ar": "الأمانة",
+          "title_en": "Trustworthiness (Amanah)",
+          "body_ar": "الأمانة مفهوم شامل في الإسلام يتجاوز حفظ الودائع المالية ليشمل أداء العبادات بإتقان، وحفظ الأسرار، وإتقان العمل الوظيفي، والعدل في المسؤولية، ورعاية الأهل والأبناء. قال تعالى: «إِنَّ اللَّهَ يَأْمُرُكُمْ أَن تُؤَدُّوا الْأَمَانَاتِ إِلَىٰ أَهْلِهَا» (النساء: 58).\n\nوقد كان النبي ﷺ يُلقّب قبل بعثته بالصادق الأمين، وجعل تضييع الأمانة من علامات النفاق (صحيح البخاري: 33). فحفظ الأمانات هو ركيزة استقرار المجتمعات وصلاحها.",
+          "body_en": "Trustworthiness (amanah) extends far beyond safeguarding financial deposits to encompass sincere worship, keeping confidences, fulfilling workplace responsibilities, fair leadership, and raising children responsibly. Allah commands: 'Indeed, Allah commands you to render trusts to whom they are due' (An-Nisa 4:58). Prophet Muhammad ﷺ was famously known as Al-Amin (the Trustworthy) even before prophethood, and betraying trusts is listed among the signs of hypocrisy (Sahih Bukhari 33).",
+          "reference_ar": "القرآن الكريم - النساء: 58؛ صحيح البخاري: 33"
+        },
+        {
+          "id": "char_modesty",
+          "title_ar": "الحياء",
+          "title_en": "Modesty (Haya')",
+          "body_ar": "الحياء خُلق رفيع يبعث على ترك القبيح ويمنع من التقصير في حق الله وحق الخلق، وهو شعبة عظيمة من شعب الإيمان. قال النبي ﷺ: «الإيمان بضع وسبعون شعبة، والحياء شعبة من الإيمان» (صحيح مسلم: 35)، وقال: «الحياء لا يأتي إلا بخير» (صحيح البخاري: 6117).\n\nولا يمنع الحياء المسلم من طلب العلم أو قول الحق بأدب، بل يُكسِبه وقاراً ورفعةً في التعامل والكلام واللباس والسر والعلن.",
+          "body_en": "Modesty (haya') is a noble trait restraining a person from indecency and neglect of duties toward Allah and people. The Prophet ﷺ taught: 'Modesty is a branch of faith' (Sahih Muslim 35) and 'Modesty brings nothing except good' (Sahih Bukhari 6117). True haya' never stops a believer from seeking knowledge or defending truth politely; rather, it graces speech, dress, and private and public conduct with dignity.",
+          "reference_ar": "صحيح البخاري: 6117؛ صحيح مسلم: 35"
+        },
+        {
+          "id": "char_mercy",
+          "title_ar": "الرحمة",
+          "title_en": "Mercy (Rahmah)",
+          "body_ar": "الرحمة صفة عظيمة وصف الله بها نفسه وجعلها عنوان رسالة نبيه محمد ﷺ: «وَمَا أَرْسَلْنَاكَ إِلَّا رَحْمَةً لِّلْعَالَمِينَ» (الأنبياء: 107). وقد أرسى النبي ﷺ قاعدة إيمانية خالدة بقوله: «الراحمون يرحمهم الرحمن، ارحموا من في الأرض يرحمكم من في السماء» (سنن الترمذي: 1924)، وفي الصحيح: «لا تُنزع الرحمة إلا من شقي».\n\nوتشمل الرحمة في الإسلام الرفق بالضعفاء والأيتام وكبار السن والأطفال، بل تمتد إلى الإحسان إلى الحيوان والطير والبيئة كلها.",
+          "body_en": "Mercy defines Allah's attribute and the very mission of Prophet Muhammad ﷺ: 'And We have not sent you except as a mercy to the worlds' (Al-Anbiya 21:107). The Prophet ﷺ said: 'The merciful will be shown mercy by the Most Merciful. Be merciful to those on the earth and the One above the heavens will have mercy upon you' (Tirmidhi 1924; Sahih Bukhari 6013). Islamic mercy embraces parents, children, orphans, the weak, and even animals.",
+          "reference_ar": "القرآن الكريم - الأنبياء: 107؛ صحيح البخاري: 6013؛ سنن الترمذي: 1924"
+        },
+        {
+          "id": "char_kinship",
+          "title_ar": "صلة الرحم",
+          "title_en": "Maintaining Kinship Ties",
+          "body_ar": "أوصى الإسلام بصلة الأرحام (الأقارب) وحذّر أشد التحذير من قطيعتها. وقد بشّر النبي ﷺ الواصلين لأرحامهم بالبركة في الرزق والعمر فقال: «مَن أحبّ أن يُبسط له في رزقه ويُنسأ له في أثره فليصل رحمه» (صحيح البخاري: 5986، صحيح مسلم: 2557).\n\nوتتحقق الصلة بالزيارة والاتصال والسؤال عن الحال والهدية والمساعدة عند الحاجة، والصبر على أذى القريب إن بدر، وليس الواصل بالمكافئ فحسب، بل من إذا قطعت رحمه وصلها ابتغاء وجه الله.",
+          "body_en": "Islam commands nurturing family and kinship ties (silat al-rahim) and warns strictly against severing them. The Prophet ﷺ promised: 'Whoever wishes to have his provision expanded and his lifespan blessed, let him maintain his ties of kinship' (Sahih Bukhari 5986; Sahih Muslim 2557). Kinship is upheld through visits, kind words, checking in, practical support, and graciously reconciling even when others drift apart.",
+          "reference_ar": "القرآن الكريم - محمد: 22-23؛ صحيح البخاري: 5986؛ صحيح مسلم: 2557"
+        },
+        {
+          "id": "char_good_manners",
+          "title_ar": "حسن الخلق",
+          "title_en": "Good Character",
+          "body_ar": "حسن الخلق أثقل شيء يُوضع في ميزان المؤمن يوم القيامة، كما ثبت عن النبي ﷺ (سنن الترمذي: 2002)، وهو سبب رئيس في القرب من مجلس النبي ﷺ في الجنة؛ قال ﷺ: «إن من أحبكم إليّ وأقربكم مني مجلساً يوم القيامة أحاسنكم أخلاقاً» (سنن الترمذي: 2018).\n\nويُلخصه العلماء في ثلاث صفات: كف الأذى، وبذل الندى (الخير والعطاء)، وطلاقة الوجه، مع لين الكلام والتسامح والحلم عند الغضب.",
+          "body_en": "Good character is among the heaviest deeds placed on a believer's scale on the Day of Judgment (Tirmidhi 2002). The Prophet ﷺ said: 'Indeed, the most beloved of you to me and the closest to me in seating on the Day of Resurrection are those of you with the best character' (Tirmidhi 2018). Classical scholars summarize it as restraining harm, extending generosity, and greeting people with a gentle, cheerful face.",
+          "reference_ar": "صحيح البخاري: 6035؛ سنن الترمذي: 2002 و2018"
+        }
+      ]
+    },
+    {
+      "id": "quran_info",
+      "title_ar": "القرآن الكريم",
+      "title_en": "The Holy Quran",
+      "icon": "menu_book",
+      "description_ar": "فضائل القرآن وآداب تلاوته وأقسام سوره",
+      "description_en": "Virtues, recitation etiquette, and divisions of the Quran",
+      "articles": [
+        {
+          "id": "quran_virtue",
+          "title_ar": "فضل تعلم القرآن وتلاوته",
+          "title_en": "Virtue of Learning and Reciting the Quran",
+          "body_ar": "القرآن الكريم كلام الله المنزل على نبيه محمد ﷺ، المعجز بلفظه ومعناه، المتعبد بتلاوته. قال ﷺ: «خيركم من تعلّم القرآن وعلّمه» (صحيح البخاري: 5027)، وبشّر قارئ القرآن بأن له بكل حرف حسنة والحسنة بعشر أمثالها (سنن الترمذي: 2910).\n\nكما يأتي القرآن شفيعاً لأصحابه يوم القيامة (صحيح مسلم: 804)، وتنزل السكينة وتغشى الرحمة وتحفّ الملائكة كل مجلس يُتلى فيه كتاب الله ويُتدارس.",
+          "body_en": "The Quran is the literal, preserved Word of Allah revealed to Prophet Muhammad ﷺ. The Prophet ﷺ said: 'The best among you are those who learn the Quran and teach it' (Sahih Bukhari 5027), and affirmed that every letter recited earns ten rewards (Tirmidhi 2910). Moreover, the Quran will intercede on the Day of Resurrection for those who recite and live by it (Sahih Muslim 804).",
+          "reference_ar": "صحيح البخاري: 5027؛ صحيح مسلم: 804؛ سنن الترمذي: 2910"
+        },
+        {
+          "id": "quran_adab",
+          "title_ar": "آداب تلاوة القرآن",
+          "title_en": "Etiquette of Quran Recitation",
+          "body_ar": "من آداب تلاوة كتاب الله تعالى التي تُضاعف أجرها وأثرها في القلب: الإخلاص لله، والطهارة والسواك عند التلاوة، والبدء بالاستعاذة من الشيطان الرجيم (النحل: 98)، ثم البسملة في أول كل سورة عدا التوبة، وتلاوته بترتيل وتأنٍّ وتدبّر لمعانيه لقوله تعالى: «وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا» (المزمل: 4).\n\nكما يُستحب تحسين الصوت بالقرآن بخشوع، والسجود عند آيات السجدة، وتطبيق ما يقرؤه المسلم من أوامر ونواهٍ في حياته اليومية.",
+          "body_en": "Key etiquettes deepen one's bond with the Quran: sincere intention, cleanliness and wudu when touching the mushaf, beginning with seeking refuge in Allah from Satan (An-Nahl 16:98), reciting slowly and clearly (tartil) while reflecting on meanings (Al-Muzzammil 73:4), beautifying the voice with humility, and striving to live by its guidance.",
+          "reference_ar": "القرآن الكريم - النحل: 98، المزمل: 4، ص: 29"
+        },
+        {
+          "id": "quran_surahs",
+          "title_ar": "أقسام سور القرآن (المكي والمدني)",
+          "title_en": "Meccan and Medinan Surahs",
+          "body_ar": "يتألف القرآن الكريم من 114 سورة موزعة على 30 جزءاً، وتنقسم السور عند أهل العلم إلى مكية ومدنية. والراجح عند جمهور العلماء أن المكي هو ما نزل قبل هجرة النبي ﷺ إلى المدينة المنورة، والمدني هو ما نزل بعد الهجرة وإن نزل خارج المدينة.\n\nوتتميز السور المكية غالباً بقصر آياتها وتقرير العقيدة والتوحيد والبعث وقصص الأنبياء وبناء القلوب، بينما تتميز السور المدنية غالباً بطول آياتها وتفصيل الأحكام والتشريعات والمعاملات وبناء المجتمع المسلم.",
+          "body_en": "The Quran comprises 114 surahs arranged into 30 juz. Scholars classify them primarily by timing relative to the Hijrah: Meccan surahs were revealed before the migration to Madinah, while Medinan surahs were revealed afterward. Meccan chapters tend to be shorter and focus intensely on monotheism, the Hereafter, and stories of past prophets, whereas Medinan chapters often contain detailed laws, ethics, and guidance for building a just society.",
+          "reference_ar": "علوم القرآن الكريم - إجماع المفسرين والعلماء"
+        }
+      ]
+    },
+    {
+      "id": "prophet_info",
+      "title_ar": "النبي محمد ﷺ",
+      "title_en": "Prophet Muhammad ﷺ",
+      "icon": "person",
+      "description_ar": "نسبه ومولده وبعثته وهجرته ووفاته ﷺ",
+      "description_en": "Lineage, birth, prophethood, migration, and passing",
+      "articles": [
+        {
+          "id": "prophet_birth",
+          "title_ar": "نسبه ومولده ﷺ",
+          "title_en": "Lineage and Birth ﷺ",
+          "body_ar": "هو محمد بن عبد الله بن عبد المطلب بن هاشم من قريش، ويتصل نسبه الشريف بإسماعيل بن إبراهيم عليهما السلام. وُلد ﷺ في مكة المكرمة عام الفيل (نحو 570 م) يتيماً؛ إذ تُوفي أبوه وهو في بطن أمه، ثم توفيت أمه آمنة بنت وهب وهو في السادسة من عمره، فكفله جده عبد المطلب ثم عمه أبو طالب.\n\nوقد عصمه الله منذ نشأته من جاهلية قومه، فعُرف بينهم قبل البعثة بالصادق الأمين، واشتغل برعي الغنم ثم بالتجارة بأمانة فائقة (صحيح البخاري: 2262).",
+          "body_en": "Prophet Muhammad ﷺ was the son of Abdullah, son of Abdul-Muttalib, of the noble Quraysh tribe, tracing lineage directly back to Prophets Ismail and Ibrahim (AS). Born in Makkah in the Year of the Elephant (c. 570 CE), he grew up an orphan under the care of his grandfather and then his uncle Abu Talib. Protected from pre-Islamic corruption, he earned universal trust as As-Sadiq Al-Amin (the Truthful and Trustworthy) while working as a shepherd (Sahih Bukhari 2262) and honest merchant.",
+          "reference_ar": "صحيح البخاري: 2262؛ صحيح مسلم: 2276"
+        },
+        {
+          "id": "prophet_revelation",
+          "title_ar": "بعثته ونزول الوحي ﷺ",
+          "title_en": "Beginning of Revelation ﷺ",
+          "body_ar": "عندما بلغ النبي ﷺ الأربعين من عمره حبّب الله إليه الخلوة في غار حراء يتعبّد فيه الليالي ذوات العدد، فجاءه جبريل عليه السلام بأولى آيات القرآن الكريم: «اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ» (العلق: 1-5؛ صحيح البخاري: 3). فعاد ﷺ إلى بيته يرجف فؤاده فطمأنته زوجته الصادقة خديجة بنت خويلد رضي الله عنها قائلة: «كلا والله ما يخزيك الله أبداً، إنك لتصل الرحم وتحمل الكل وتكسب المعدوم وتقري الضيف وتعين على نوائب الحق».\n\nوبعدها انطلق ﷺ داعياً إلى التوحيد ومكارم الأخلاق ثلاث عشرة سنة في مكة صابراً محتسباً.",
+          "body_en": "At age forty, while worshipping quietly in the Cave of Hira, Angel Jibril brought the very first revelation: 'Read in the name of your Lord who created' (Al-Alaq 96:1-5; Sahih Bukhari 3). Returning home trembling, his devoted wife Khadijah (RA) reassured him of his lifelong mercy, honesty, and care for the vulnerable. For thirteen years in Makkah, he patiently proclaimed monotheism and noble ethics.",
+          "reference_ar": "القرآن الكريم - العلق: 1-5؛ صحيح البخاري: 3"
+        },
+        {
+          "id": "prophet_hijra",
+          "title_ar": "الهجرة إلى المدينة المنورة",
+          "title_en": "The Hijrah to Madinah",
+          "body_ar": "لما اشتد أذى المشركين للمسلمين في مكة وتآمرت قريش على قتل النبي ﷺ، أذن الله له ولأصحابه بالهجرة إلى المدينة المنورة (يثرب) التي كان أهلها الأنصار قد آمنوا وبايعوه على النصرة. خرج ﷺ برفقة صاحبه أبي بكر الصديق رضي الله عنه واستقرا في غار ثور ثلاثة أيام، ثم واصلا المسير حتى دخلا المدينة وسط فرح واستقبال عظيم.\n\nوشكّلت الهجرة بداية الدولة الإسلامية الأولى التي آخى فيها النبي ﷺ بين المهاجرين والأنصار وبنى مسجده الشريف وأرسى دعائم العدل والتعايش، حتى اتخذها الصحابة لاحقاً مبدأً للتقويم الهجري.",
+          "body_en": "After enduring thirteen years of persecution and an assassination plot in Makkah, Allah permitted Prophet Muhammad ﷺ to migrate to Madinah alongside his close companion Abu Bakr (RA). Taking shelter briefly in the Cave of Thawr—immortalized in Surah At-Tawbah (9:40)—they reached Madinah to a joyous welcome from the Ansar. The Hijrah established the first Muslim community grounded in brotherhood, justice, and peace, and later became the starting point of the Islamic calendar.",
+          "reference_ar": "القرآن الكريم - التوبة: 40؛ صحيح البخاري: 3905"
+        },
+        {
+          "id": "prophet_passing",
+          "title_ar": "حجة الوداع ووفاته ﷺ",
+          "title_en": "Farewell Pilgrimage and Passing ﷺ",
+          "body_ar": "في السنة العاشرة للهجرة أدّى النبي ﷺ حجة الوداع مع أكثر من مائة ألف من أصحابه، وخطب خطبته الجامعة التي أرسى فيها حرمة الدماء والأموال والأعراض والمساواة بين البشر إلا بالتقوى، وأوصى بالنساء خيراً، وبكتاب الله وسنته. وفيها نزل قوله تعالى: «الْيَوْمَ أَكْمَلْتُ لَكُمْ دِينَكُمْ وَأَتْمَمْتُ عَلَيْكُمْ نِعْمَتِي وَرَضِيتُ لَكُمُ الْإِسْلَامَ دِينًا» (المائدة: 3).\n\nوفي شهر ربيع الأول من السنة الحادية عشرة للهجرة انتقل ﷺ إلى الرفيق الأعلى وهو في الثالثة والستين من عمره، بعد أن أدى الأمانة وبلّغ الرسالة ونصح الأمة وتركنا على المحجة البيضاء ليلها كنهارها (صحيح البخاري: 4462).",
+          "body_en": "In the 10th year after Hijrah, Prophet Muhammad ﷺ performed his Farewell Pilgrimage, declaring the sanctity of life, property, and human dignity, affirming equality regardless of race, and enjoining kindness toward women. That day saw the revelation: 'This day I have perfected for you your religion and completed My favor upon you' (Al-Ma'idah 5:3). In Rabi' al-Awwal of 11 AH, aged sixty-three, he passed peacefully after fulfilling his trust completely (Sahih Bukhari 4462).",
+          "reference_ar": "القرآن الكريم - المائدة: 3؛ صحيح البخاري: 4406 و4462"
+        }
+      ]
+    }
+  ]
+}

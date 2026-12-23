@@ -61,8 +61,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.location.LocationPermissionState
+import com.logicart.sakinah.core.ui.CityPickerSheet
 import com.logicart.sakinah.core.ui.ManualLocationDialog
 import com.logicart.sakinah.core.ui.MethodPickerBottomSheet
+import com.logicart.sakinah.core.ui.isArabicLocale
 import java.util.Locale
 
 @Composable
@@ -74,8 +76,10 @@ fun OnboardingScreen(
     val colors = SakinahThemeExt.colors
     val context = LocalContext.current
 
+    var showCityPicker by remember { mutableStateOf(false) }
     var showManualDialog by remember { mutableStateOf(false) }
     var showMethodSheet by remember { mutableStateOf(false) }
+    val isArabic = isArabicLocale()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -196,7 +200,7 @@ fun OnboardingScreen(
                                 modifier = Modifier.testTag("onboarding_location_value")
                             )
                             TextButton(
-                                onClick = { showManualDialog = true },
+                                onClick = { showCityPicker = true },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("onboarding_change_location_button")
@@ -277,7 +281,7 @@ fun OnboardingScreen(
                         }
 
                         TextButton(
-                            onClick = { showManualDialog = true },
+                            onClick = { showCityPicker = true },
                             modifier = Modifier
                                 .align(Alignment.CenterHorizontally)
                                 .heightIn(min = 48.dp)
@@ -356,6 +360,20 @@ fun OnboardingScreen(
                 }
             }
         }
+    }
+
+    if (showCityPicker) {
+        CityPickerSheet(
+            onDismiss = { showCityPicker = false },
+            onCitySelected = { city ->
+                viewModel.setCityLocation(city, isArabic = isArabic)
+                showCityPicker = false
+            },
+            onAdvancedManualEntry = {
+                showCityPicker = false
+                showManualDialog = true
+            }
+        )
     }
 
     if (showManualDialog) {

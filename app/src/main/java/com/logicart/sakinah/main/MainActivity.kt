@@ -1,12 +1,17 @@
 package com.logicart.sakinah.main
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,8 +35,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -101,6 +108,26 @@ class MainActivity : AppCompatActivity() {
             }
 
             SakinahTheme(mode = themeMode) {
+                val activeFontFamily = MaterialTheme.typography.headlineLarge.fontFamily
+                SideEffect {
+                    Log.d("SakinahFont", "Typography: $activeFontFamily")
+                }
+
+                // Smooth 300ms theme transition without resetting NavController state
+                val themeAlpha = remember { Animatable(1f) }
+                LaunchedEffect(themeMode) {
+                    themeAlpha.snapTo(0.82f)
+                    themeAlpha.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                    )
+                }
+                val animatedBackground by animateColorAsState(
+                    targetValue = SakinahThemeExt.tokens.background,
+                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                    label = "theme_bg_crossfade"
+                )
+
                 val gateReady = onboardingDone != null && biometricEnabled != null
                 val gateState = when {
                     !gateReady -> GateState.LOADING
@@ -111,13 +138,18 @@ class MainActivity : AppCompatActivity() {
 
                 Crossfade(
                     targetState = gateState,
+                    animationSpec = tween(durationMillis = 300),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(animatedBackground)
+                        .graphicsLayer { alpha = themeAlpha.value },
                     label = "app_entry_gate"
                 ) { state ->
                     when (state) {
                         GateState.LOADING -> Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(SakinahThemeExt.colors.background)
+                                .background(animatedBackground)
                         )
                         GateState.ONBOARDING -> OnboardingScreen(
                             onOnboardingComplete = { /* State update drives transition */ }
@@ -129,18 +161,24 @@ class MainActivity : AppCompatActivity() {
                             val navController = rememberNavController()
                             val navBackStackEntry by navController.currentBackStackEntryAsState()
                             val currentRoute = navBackStackEntry?.destination?.route
-                            val showBottomBar = currentRoute?.startsWith("coming_soon") != true &&
-                                currentRoute?.startsWith("athkar_detail") != true &&
+                            val showBottomBar = currentRoute?.startsWith("athkar_detail") != true &&
                                 currentRoute?.startsWith("quran_surah") != true &&
                                 currentRoute?.startsWith("quran_page") != true &&
                                 currentRoute?.startsWith("quran_bookmarks") != true &&
                                 currentRoute?.startsWith("quran_juz_list") != true &&
                                 currentRoute?.startsWith("share_image") != true &&
-                                currentRoute?.startsWith("qibla") != true
+                                currentRoute?.startsWith("qibla") != true &&
+                                currentRoute?.startsWith("hadith_") != true &&
+                                currentRoute?.startsWith("stories_list") != true &&
+                                currentRoute?.startsWith("story/") != true &&
+                                currentRoute?.startsWith("islamic_info") != true &&
+                                currentRoute?.startsWith("duas") != true &&
+                                currentRoute?.startsWith("dua_detail") != true &&
+                                currentRoute?.startsWith("history") != true
 
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
-                                containerColor = SakinahThemeExt.colors.background,
+                                containerColor = animatedBackground,
                                 bottomBar = {
                                     if (showBottomBar) {
                                         SakinahBottomBar(navController)

@@ -1,11 +1,11 @@
 package com.logicart.sakinah.feature.home
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,30 +21,34 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Spa
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -59,10 +63,18 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.design.CairoFamily
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.prayer.NextPrayerData
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.prayer.PrayerTimesData
+import com.logicart.sakinah.core.ui.SakinahCard
+import com.logicart.sakinah.core.ui.SakinahIconBadge
+import com.logicart.sakinah.core.ui.SakinahPatternBackground
+import com.logicart.sakinah.core.ui.SakinahSectionDivider
+import com.logicart.sakinah.core.ui.StaggeredFadeIn
+import com.logicart.sakinah.core.ui.rememberBreathingAlpha
+import com.logicart.sakinah.core.ui.rememberPulseScale
 import com.logicart.sakinah.core.utils.AllahName
 import com.logicart.sakinah.navigation.SakinahDestination
 import java.time.Duration
@@ -76,6 +88,7 @@ private data class HomeShortcut(
     val id: String,
     @StringRes val labelRes: Int,
     val icon: ImageVector,
+    val tint: Color,
     val onClick: () -> Unit
 )
 
@@ -85,19 +98,12 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val tokens = SakinahThemeExt.tokens
     val configuration = LocalConfiguration.current
     val currentLocale = configuration.locales[0] ?: Locale.getDefault()
     val isArabic = currentLocale.language.startsWith("ar", ignoreCase = true)
 
-    var heroVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { heroVisible = true }
-    val heroAlpha by animateFloatAsState(
-        targetValue = if (heroVisible) 1f else 0f,
-        animationSpec = tween(durationMillis = 300),
-        label = "home_hero_fade"
-    )
-
-    val shortcuts = remember(navController) {
+    val shortcuts = remember(navController, tokens) {
         val navigateTab: (String) -> Unit = { route ->
             navController.navigate(route) {
                 popUpTo(navController.graph.startDestinationId) { saveState = true }
@@ -106,30 +112,54 @@ fun HomeScreen(
             }
         }
         listOf(
-            HomeShortcut("quran", R.string.shortcut_quran, Icons.AutoMirrored.Outlined.MenuBook) {
-                navigateTab(SakinahDestination.QURAN.route)
-            },
-            HomeShortcut("athkar", R.string.shortcut_athkar, Icons.Outlined.Spa) {
-                navigateTab(SakinahDestination.ATHKAR.route)
-            },
-            HomeShortcut("qibla", R.string.shortcut_qibla, Icons.Outlined.Explore) {
-                navController.navigate("qibla")
-            },
-            HomeShortcut("stories", R.string.shortcut_stories, Icons.Outlined.AutoStories) {
-                navController.navigate("coming_soon/${R.string.stories_title}")
-            },
-            HomeShortcut("hadith", R.string.shortcut_hadith, Icons.Outlined.FormatQuote) {
-                navController.navigate("coming_soon/${R.string.hadith_title}")
-            },
-            HomeShortcut("islamic_info", R.string.shortcut_islamic_info, Icons.Outlined.Info) {
-                navController.navigate("coming_soon/${R.string.islamic_info_title}")
-            },
-            HomeShortcut("history", R.string.shortcut_history, Icons.Outlined.History) {
-                navController.navigate("coming_soon/${R.string.history_title}")
-            },
-            HomeShortcut("duas", R.string.shortcut_duas, Icons.Outlined.FavoriteBorder) {
-                navController.navigate("coming_soon/${R.string.duas_title}")
-            }
+            HomeShortcut(
+                id = "quran",
+                labelRes = R.string.shortcut_quran,
+                icon = Icons.AutoMirrored.Outlined.MenuBook,
+                tint = if (tokens.isArtMode) tokens.accentMagenta else tokens.accentCyan
+            ) { navigateTab(SakinahDestination.QURAN.route) },
+            HomeShortcut(
+                id = "athkar",
+                labelRes = R.string.shortcut_athkar,
+                icon = Icons.Outlined.Spa,
+                tint = tokens.accentLime
+            ) { navigateTab(SakinahDestination.ATHKAR.route) },
+            HomeShortcut(
+                id = "qibla",
+                labelRes = R.string.shortcut_qibla,
+                icon = Icons.Outlined.Explore,
+                tint = tokens.accentWarm
+            ) { navController.navigate("qibla") },
+            HomeShortcut(
+                id = "stories",
+                labelRes = R.string.shortcut_stories,
+                icon = Icons.Outlined.AutoStories,
+                tint = tokens.accentViolet
+            ) { navController.navigate("stories_list") },
+            HomeShortcut(
+                id = "hadith",
+                labelRes = R.string.shortcut_hadith,
+                icon = Icons.Outlined.FormatQuote,
+                tint = tokens.accentSuccess
+            ) { navController.navigate("hadith_list") },
+            HomeShortcut(
+                id = "islamic_info",
+                labelRes = R.string.shortcut_islamic_info,
+                icon = Icons.Outlined.Info,
+                tint = tokens.accentCyan
+            ) { navController.navigate("islamic_info") },
+            HomeShortcut(
+                id = "history",
+                labelRes = R.string.shortcut_history,
+                icon = Icons.Outlined.History,
+                tint = tokens.accentGold
+            ) { navController.navigate("history") },
+            HomeShortcut(
+                id = "duas",
+                labelRes = R.string.shortcut_duas,
+                icon = Icons.Outlined.FavoriteBorder,
+                tint = tokens.accentMagenta
+            ) { navController.navigate("duas") }
         )
     }
 
@@ -144,39 +174,46 @@ fun HomeScreen(
             contentPadding = PaddingValues(bottom = 32.dp),
             verticalArrangement = Arrangement.Top
         ) {
-            // ═══ SECTION 1: NEXT PRAYER HERO (no header) ═══
+            // ═══ SECTION 1: NEXT PRAYER HERO ═══
             item {
                 state.nextPrayer?.let { next ->
-                    NextPrayerHero(
-                        nextPrayer = next,
-                        locale = currentLocale,
-                        modifier = Modifier.alpha(heroAlpha)
-                    )
+                    StaggeredFadeIn(index = 0) {
+                        NextPrayerHero(
+                            nextPrayer = next,
+                            locale = currentLocale
+                        )
+                    }
                 }
             }
 
-            // ═══ SECTION 2: 5 PRAYER TIMES BAR (no sunrise) ═══
+            // ═══ SECTION 2: 5 PRAYER TIMES BAR ═══
             item {
                 state.times?.let { times ->
-                    PrayerTimesBar(
-                        times = times,
-                        nextPrayer = state.nextPrayer
-                    )
+                    StaggeredFadeIn(index = 1) {
+                        PrayerTimesBar(
+                            times = times,
+                            nextPrayer = state.nextPrayer
+                        )
+                    }
                 }
             }
 
             // ═══ SECTION 3: QUICK SHORTCUTS ═══
             item {
-                QuickShortcutsSection(shortcuts = shortcuts)
+                StaggeredFadeIn(index = 2) {
+                    QuickShortcutsSection(shortcuts = shortcuts)
+                }
             }
 
             // ═══ SECTION 4: DAILY NAME OF ALLAH ═══
             item {
                 state.todayName?.let { name ->
-                    DailyNameCard(
-                        name = name,
-                        isArabic = isArabic
-                    )
+                    StaggeredFadeIn(index = 3) {
+                        DailyNameCard(
+                            name = name,
+                            isArabic = isArabic
+                        )
+                    }
                 }
             }
         }
@@ -189,52 +226,128 @@ private fun NextPrayerHero(
     locale: Locale,
     modifier: Modifier = Modifier
 ) {
+    val tokens = SakinahThemeExt.tokens
     val heroTimeFormatter = remember(locale) {
         DateTimeFormatter.ofPattern("h:mm a", locale)
     }
-    val colors = SakinahThemeExt.colors
+    // Breathing pulse strictly in Art Mode; steady crisp readout in Logic Mode
+    val countdownAlpha = rememberBreathingAlpha(
+        enabled = tokens.isArtMode,
+        minAlpha = 0.85f,
+        maxAlpha = 1f,
+        durationMillis = 1800,
+        label = "hero_countdown_breath"
+    )
+    val heroShape = RoundedCornerShape(
+        bottomStart = tokens.heroCornerRadius,
+        bottomEnd = tokens.heroCornerRadius
+    )
+    val prayerAccent = if (tokens.isArtMode) tokens.accentGold else tokens.accentPrimary
+    val countdownColor = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, top = 32.dp)
-            .testTag("home_next_prayer_hero"),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .height(280.dp)
+            .clip(heroShape)
+            .background(tokens.heroGradient)
+            .testTag("home_next_prayer_hero")
     ) {
-        Text(
-            text = stringResource(R.string.home_next_prayer_label),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.muted,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = stringResource(nextPrayer.prayer.labelRes()),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.testTag("home_next_prayer_name")
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = formatCountdown(nextPrayer.remaining),
-            fontSize = 48.sp,
-            lineHeight = 56.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.primary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.testTag("home_next_prayer_countdown")
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = nextPrayer.time.format(heroTimeFormatter),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.muted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.testTag("home_next_prayer_time")
-        )
+        SakinahPatternBackground(
+            modifier = Modifier.fillMaxSize(),
+            tileSize = 68.dp,
+            patternColor = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan,
+            alpha = if (tokens.isArtMode) 0.085f else 0.055f
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = prayerAccent.copy(alpha = if (tokens.isArtMode) 0.16f else 0.18f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_next_prayer_label).uppercase(locale),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (tokens.isArtMode) tokens.accentGold else tokens.textPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = stringResource(nextPrayer.prayer.labelRes()),
+                    fontSize = 44.sp,
+                    lineHeight = 50.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (tokens.isArtMode) tokens.textPrimary else tokens.textPrimary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("home_next_prayer_name")
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                SakinahSectionDivider(
+                    color = prayerAccent,
+                    height = 10.dp,
+                    alpha = if (tokens.isArtMode) 0.7f else 0.5f,
+                    modifier = Modifier.widthIn(max = 180.dp)
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val countdownSize = if (maxWidth < 330.dp) 48.sp else 58.sp
+                    Text(
+                        text = formatCountdown(nextPrayer.remaining),
+                        fontSize = countdownSize,
+                        lineHeight = countdownSize * 1.12f,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        color = countdownColor,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = countdownAlpha }
+                            .testTag("home_next_prayer_countdown")
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = nextPrayer.prayer.icon(),
+                        contentDescription = null,
+                        tint = tokens.accentWarm,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = nextPrayer.time.format(heroTimeFormatter),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = tokens.textSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("home_next_prayer_time")
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -243,6 +356,7 @@ private fun PrayerTimesBar(
     times: PrayerTimesData,
     nextPrayer: NextPrayerData?
 ) {
+    val tokens = SakinahThemeExt.tokens
     val prayers = listOf(
         PrayerName.FAJR to times.fajr,
         PrayerName.DHUHR to times.dhuhr,
@@ -250,46 +364,103 @@ private fun PrayerTimesBar(
         PrayerName.MAGHRIB to times.maghrib,
         PrayerName.ISHA to times.isha
     )
-    val colors = SakinahThemeExt.colors
+    val now = remember(nextPrayer) { LocalDateTime.now() }
 
-    Row(
+    SakinahCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 32.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp)
             .testTag("home_prayer_times_bar"),
-        horizontalArrangement = Arrangement.SpaceBetween
+        showPattern = true,
+        patternColor = if (tokens.isArtMode) tokens.accentMagenta else tokens.accentCyan,
+        patternAlpha = if (tokens.isArtMode) 0.06f else 0.03f,
+        accentBorderColor = if (tokens.isArtMode) {
+            tokens.accentViolet.copy(alpha = 0.4f)
+        } else {
+            tokens.cardBorder
+        }
     ) {
-        prayers.forEach { (prayer, time) ->
-            val isHighlighted = nextPrayer != null && !nextPrayer.isTomorrow && nextPrayer.prayer == prayer
-            PrayerBarItem(
-                name = stringResource(prayer.labelRes()),
-                time = time,
-                isHighlighted = isHighlighted,
-                mutedColor = colors.muted,
-                modifier = Modifier.weight(1f)
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            prayers.forEach { (prayer, time) ->
+                val isHighlighted = nextPrayer != null &&
+                    !nextPrayer.isTomorrow &&
+                    nextPrayer.prayer == prayer
+                val isPast = !isHighlighted && time.isBefore(now)
+                PrayerBarItem(
+                    prayer = prayer,
+                    name = stringResource(prayer.labelRes()),
+                    time = time,
+                    isHighlighted = isHighlighted,
+                    isPast = isPast,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun PrayerBarItem(
+    prayer: PrayerName,
     name: String,
     time: LocalDateTime,
     isHighlighted: Boolean,
-    mutedColor: androidx.compose.ui.graphics.Color,
+    isPast: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val textColor = if (isHighlighted) MaterialTheme.colorScheme.primary else mutedColor
+    val tokens = SakinahThemeExt.tokens
+    val dotScale = rememberPulseScale(
+        enabled = isHighlighted,
+        minScale = 1f,
+        maxScale = 1.35f,
+        durationMillis = 2000,
+        label = "prayer_dot_${prayer.name}"
+    )
+    val activeAccent = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan
+    val iconColor = when {
+        isHighlighted -> activeAccent
+        isPast -> tokens.textSecondary.copy(alpha = 0.45f)
+        else -> when (prayer) {
+            PrayerName.FAJR -> tokens.accentViolet
+            PrayerName.DHUHR -> tokens.accentGold
+            PrayerName.ASR -> tokens.accentWarm
+            PrayerName.MAGHRIB -> tokens.accentMagenta
+            PrayerName.ISHA -> tokens.accentCyan
+            PrayerName.SUNRISE -> tokens.accentWarm
+        }
+    }
+    val textColor = when {
+        isHighlighted -> activeAccent
+        isPast -> tokens.textSecondary.copy(alpha = 0.55f)
+        else -> tokens.textPrimary
+    }
+
     Column(
-        modifier = modifier.padding(horizontal = 2.dp, vertical = 4.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (isHighlighted) activeAccent.copy(alpha = if (tokens.isArtMode) 0.14f else 0.12f)
+                else Color.Transparent
+            )
+            .padding(horizontal = 2.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        Icon(
+            imageVector = prayer.icon(),
+            contentDescription = name,
+            tint = iconColor,
+            modifier = Modifier.size(18.dp)
+        )
         Text(
             text = name,
             style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (isHighlighted) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
             color = textColor,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -297,33 +468,59 @@ private fun PrayerBarItem(
         )
         Text(
             text = time.format(BarTimeFormatter),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
-            color = textColor,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Normal,
+            color = if (isHighlighted) activeAccent else tokens.textSecondary.copy(
+                alpha = if (isPast) 0.5f else 1f
+            ),
             textAlign = TextAlign.Center,
             maxLines = 1
         )
+        Box(
+            modifier = Modifier.height(8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isHighlighted) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .graphicsLayer {
+                            scaleX = dotScale
+                            scaleY = dotScale
+                        }
+                        .background(activeAccent, CircleShape)
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun QuickShortcutsSection(shortcuts: List<HomeShortcut>) {
-    val colors = SakinahThemeExt.colors
+    val tokens = SakinahThemeExt.tokens
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 32.dp)
+            .padding(top = 24.dp)
     ) {
-        Text(
-            text = stringResource(R.string.home_shortcuts_title),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.muted,
-            modifier = Modifier.padding(horizontal = 24.dp)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            Text(
+                text = stringResource(R.string.home_shortcuts_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = tokens.textPrimary
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            SakinahSectionDivider(
+                color = if (tokens.isArtMode) tokens.accentMagenta else tokens.accentCyan,
+                height = 10.dp,
+                alpha = 0.45f
+            )
+        }
+        Spacer(modifier = Modifier.height(14.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("home_shortcuts_row")
@@ -331,26 +528,28 @@ private fun QuickShortcutsSection(shortcuts: List<HomeShortcut>) {
             items(shortcuts, key = { it.id }) { shortcut ->
                 Column(
                     modifier = Modifier
-                        .width(80.dp)
-                        .heightIn(min = 72.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .width(88.dp)
+                        .heightIn(min = 92.dp)
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius))
                         .clickable(onClick = shortcut.onClick)
-                        .padding(vertical = 10.dp, horizontal = 4.dp)
+                        .padding(vertical = 8.dp, horizontal = 4.dp)
                         .testTag("shortcut_${shortcut.id}"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Top
                 ) {
-                    Icon(
-                        imageVector = shortcut.icon,
+                    SakinahIconBadge(
+                        icon = shortcut.icon,
+                        tint = shortcut.tint,
                         contentDescription = stringResource(shortcut.labelRes),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
+                        size = 56.dp,
+                        iconSize = 26.dp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = stringResource(shortcut.labelRes),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = tokens.textPrimary,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -366,46 +565,69 @@ private fun DailyNameCard(
     name: AllahName,
     isArabic: Boolean
 ) {
-    val colors = SakinahThemeExt.colors
-    Surface(
+    val tokens = SakinahThemeExt.tokens
+    val accent = tokens.dailyNameAccent
+
+    SakinahCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = 32.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)
             .testTag("home_daily_name_card"),
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surfaceVariant,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+        showPattern = true,
+        patternColor = accent,
+        patternAlpha = if (tokens.isArtMode) 0.085f else 0.045f,
+        accentBorderColor = accent.copy(alpha = if (tokens.isArtMode) 0.45f else 0.35f)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(20.dp)
         ) {
-            Text(
-                text = stringResource(R.string.home_daily_name_title),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.muted
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SakinahIconBadge(
+                    icon = Icons.Outlined.AutoAwesome,
+                    tint = accent,
+                    size = 40.dp,
+                    iconSize = 20.dp
+                )
+                Column {
+                    Text(
+                        text = stringResource(R.string.home_daily_name_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accent
+                    )
+                    Text(
+                        text = name.transliteration,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            SakinahSectionDivider(
+                color = accent,
+                height = 10.dp,
+                alpha = 0.4f
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = name.arabic,
-                style = MaterialTheme.typography.titleLarge,
+                fontFamily = CairoFamily,
+                fontSize = 26.sp,
+                lineHeight = 36.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = accent,
                 modifier = Modifier.testTag("home_daily_name_arabic")
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = name.transliteration,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.muted
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (isArabic) name.meaning_ar else name.meaning_en,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = tokens.textPrimary,
                 modifier = Modifier.testTag("home_daily_name_meaning")
             )
         }
@@ -419,6 +641,15 @@ private fun PrayerName.labelRes(): Int = when (this) {
     PrayerName.ASR -> R.string.prayer_asr
     PrayerName.MAGHRIB -> R.string.prayer_maghrib
     PrayerName.ISHA -> R.string.prayer_isha
+}
+
+private fun PrayerName.icon(): ImageVector = when (this) {
+    PrayerName.FAJR -> Icons.Outlined.WbTwilight
+    PrayerName.SUNRISE -> Icons.Outlined.WbTwilight
+    PrayerName.DHUHR -> Icons.Outlined.WbSunny
+    PrayerName.ASR -> Icons.Outlined.LightMode
+    PrayerName.MAGHRIB -> Icons.Outlined.WbTwilight
+    PrayerName.ISHA -> Icons.Outlined.NightsStay
 }
 
 private fun formatCountdown(duration: Duration): String {

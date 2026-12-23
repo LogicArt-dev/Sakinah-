@@ -110,6 +110,8 @@ import com.logicart.sakinah.core.quran.QuranAyah
 import com.logicart.sakinah.core.quran.QuranFontChoice
 import com.logicart.sakinah.core.quran.QuranSurah
 import com.logicart.sakinah.core.quran.WordSpacing
+import com.logicart.sakinah.core.ui.SakinahPatternBackground
+import com.logicart.sakinah.core.ui.SakinahSectionDivider
 import com.logicart.sakinah.core.utils.ArabicNumerals
 import com.logicart.sakinah.core.utils.WordSpacingHelper
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -510,68 +512,85 @@ private fun SurahReadingContent(
         }
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = 680.dp)
-            .testTag("quran_reading_list"),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)
+    val tokens = SakinahThemeExt.tokens
+    SakinahPatternBackground(
+        modifier = Modifier.fillMaxSize(),
+        tileSize = 76.dp,
+        patternColor = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan,
+        alpha = if (tokens.isArtMode) 0.04f else 0.025f
     ) {
-        if (showBismillah) {
-            item(key = "bismillah_header") {
-                val bismillahSize = (fontSize + 2f).coerceAtMost(42f)
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = stringResource(R.string.quran_bismillah),
-                            fontFamily = fontFamily,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = bismillahSize.sp,
-                            lineHeight = (bismillahSize * 1.8f * wordSpacing.multiplier).sp,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("quran_bismillah_header")
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 680.dp)
+                    .testTag("quran_reading_list"),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)
+            ) {
+                if (showBismillah) {
+                    item(key = "bismillah_header") {
+                        val bismillahSize = (fontSize + 2f).coerceAtMost(42f)
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.quran_bismillah),
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = bismillahSize.sp,
+                                    lineHeight = (bismillahSize * 1.8f * wordSpacing.multiplier).sp,
+                                    textAlign = TextAlign.Center,
+                                    color = tokens.accentGold,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("quran_bismillah_header")
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                SakinahSectionDivider(
+                                    color = tokens.accentGold,
+                                    height = 12.dp,
+                                    alpha = 0.65f,
+                                    modifier = Modifier.widthIn(max = 220.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                itemsIndexed(
+                    items = surah.ayahs,
+                    key = { _, ayah -> ayah.number }
+                ) { index, ayah ->
+                    val quranAccent = if (tokens.isArtMode) tokens.accentGold else tokens.accentWarm
+                    AyahRow(
+                        ayah = ayah,
+                        badgeColor = quranAccent,
+                        fontSize = fontSize,
+                        fontFamily = fontFamily,
+                        wordSpacing = wordSpacing,
+                        isBookmarked = ayah.number in bookmarkedAyahs,
+                        onToggleFullscreen = onToggleFullscreen,
+                        onCopy = { onCopyAyah(ayah) },
+                        onViewTafseer = { onViewTafseer(ayah) },
+                        onShare = { onShareAyah(ayah) },
+                        onShareImage = { onShareAyahImage(ayah) },
+                        onToggleBookmark = { onToggleBookmark(ayah.number) }
+                    )
+                    if (index < surah.ayahs.lastIndex) {
                         HorizontalDivider(
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                            modifier = Modifier.widthIn(max = 220.dp)
+                            color = colors.outline.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
                 }
-            }
-        }
-
-        itemsIndexed(
-            items = surah.ayahs,
-            key = { _, ayah -> ayah.number }
-        ) { index, ayah ->
-            AyahRow(
-                ayah = ayah,
-                fontSize = fontSize,
-                fontFamily = fontFamily,
-                wordSpacing = wordSpacing,
-                isBookmarked = ayah.number in bookmarkedAyahs,
-                onToggleFullscreen = onToggleFullscreen,
-                onCopy = { onCopyAyah(ayah) },
-                onViewTafseer = { onViewTafseer(ayah) },
-                onShare = { onShareAyah(ayah) },
-                onShareImage = { onShareAyahImage(ayah) },
-                onToggleBookmark = { onToggleBookmark(ayah.number) }
-            )
-            if (index < surah.ayahs.lastIndex) {
-                HorizontalDivider(
-                    color = colors.outline.copy(alpha = 0.45f),
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
             }
         }
     }
@@ -581,6 +600,7 @@ private fun SurahReadingContent(
 @Composable
 private fun AyahRow(
     ayah: QuranAyah,
+    badgeColor: androidx.compose.ui.graphics.Color,
     fontSize: Float,
     fontFamily: FontFamily,
     wordSpacing: WordSpacing,
@@ -593,6 +613,7 @@ private fun AyahRow(
     onToggleBookmark: () -> Unit
 ) {
     val badgeContentDesc = stringResource(R.string.quran_ayah_badge_cd, ayah.number)
+    val tokens = SakinahThemeExt.tokens
     val showBadge = !ayah.text.contains('﴿')
     val displayText = remember(ayah.text, wordSpacing) {
         WordSpacingHelper.apply(ayah.text, wordSpacing)
@@ -654,21 +675,21 @@ private fun AyahRow(
                         if (showBadge) {
                             Surface(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(34.dp)
                                     .semantics { contentDescription = badgeContentDesc },
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                                color = badgeColor.copy(alpha = if (tokens.isArtMode) 0.18f else 0.13f),
                                 border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                    1.2.dp,
+                                    badgeColor.copy(alpha = if (tokens.isArtMode) 0.55f else 0.45f)
                                 )
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
                                         text = ArabicNumerals.toArabicIndic(ayah.number),
                                         style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        fontWeight = FontWeight.Bold,
+                                        color = badgeColor
                                     )
                                 }
                             }
@@ -678,7 +699,7 @@ private fun AyahRow(
                             Icon(
                                 imageVector = Icons.Outlined.Bookmark,
                                 contentDescription = stringResource(R.string.quran_bookmarks),
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = tokens.accentMagenta,
                                 modifier = Modifier
                                     .size(18.dp)
                                     .testTag("quran_ayah_bookmarked_${ayah.number}")

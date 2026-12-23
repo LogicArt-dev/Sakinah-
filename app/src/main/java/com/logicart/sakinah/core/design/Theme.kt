@@ -107,7 +107,7 @@ private val ArtExtendedColors = SakinahExtendedColors(
 
 @Composable
 fun SakinahTheme(
-    mode: ThemeMode = ThemeMode.LOGIC,
+    mode: ThemeMode = ThemeMode.ART,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -127,7 +127,17 @@ fun SakinahTheme(
         ThemeMode.LOGIC -> LogicExtendedColors
         ThemeMode.ART -> ArtExtendedColors
     }
-    CompositionLocalProvider(LocalSakinahColors provides extendedColors) {
+    val tokens = when (mode) {
+        ThemeMode.LOGIC -> LogicColors
+        ThemeMode.ART -> ArtColors
+    }
+    val isArtMode = mode == ThemeMode.ART
+
+    CompositionLocalProvider(
+        LocalSakinahColors provides extendedColors,
+        LocalSakinahColors2 provides tokens,
+        LocalIsArtMode provides isArtMode
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,
@@ -140,4 +150,11 @@ fun SakinahTheme(
 object SakinahThemeExt {
     val colors: SakinahExtendedColors
         @Composable get() = LocalSakinahColors.current
+
+    val tokens: SakinahColors
+        @Composable get() = LocalSakinahColors2.current
+
+    val isArtMode: Boolean
+        @Composable get() = LocalIsArtMode.current
 }
+

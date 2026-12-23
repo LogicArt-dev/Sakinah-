@@ -1,6 +1,5 @@
 package com.logicart.sakinah.feature.athkar
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -29,12 +28,11 @@ import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.WbTwilight
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -54,6 +52,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.athkar.AthkarCategory
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.ui.SakinahCard
+import com.logicart.sakinah.core.ui.SakinahIconBadge
+import com.logicart.sakinah.core.ui.SakinahSectionDivider
+import com.logicart.sakinah.core.ui.StaggeredFadeIn
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,7 +65,8 @@ fun AthkarCategoriesScreen(
     viewModel: AthkarCategoriesViewModel = hiltViewModel()
 ) {
     val progressByCategory by viewModel.progressByCategory.collectAsStateWithLifecycle()
-    val colors = SakinahThemeExt.colors
+    val tokens = SakinahThemeExt.tokens
+    val athkarAccent = tokens.accentPrimary
     val currentLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val isArabic = currentLocale.language.startsWith("ar", ignoreCase = true)
 
@@ -76,12 +79,12 @@ fun AthkarCategoriesScreen(
                     Text(
                         text = stringResource(R.string.athkar_title),
                         style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = athkarAccent
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
-                    titleContentColor = MaterialTheme.colorScheme.primary
+                    titleContentColor = athkarAccent
                 )
             )
         }
@@ -97,75 +100,94 @@ fun AthkarCategoriesScreen(
                     .fillMaxWidth()
                     .widthIn(max = 640.dp)
                     .testTag("athkar_categories_list"),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(viewModel.categories, key = { it.id }) { category ->
+                item(key = "athkar_divider") {
+                    SakinahSectionDivider(
+                        color = athkarAccent,
+                        height = 10.dp,
+                        alpha = 0.45f,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
+
+                itemsIndexed(viewModel.categories, key = { _, it -> it.id }) { index, category ->
                     val progressPair = progressByCategory[category.id]
                     val title = if (isArabic) category.title_ar else category.title_en
                     val description = if (isArabic) category.description_ar else category.description_en
 
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 72.dp)
-                            .clickable { onCategoryClick(category) }
-                            .testTag("athkar_category_${category.id}"),
-                        colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
+                    StaggeredFadeIn(index = index) {
+                        SakinahCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .heightIn(min = 76.dp)
+                                .testTag("athkar_category_${category.id}"),
+                            showPattern = true,
+                            accentBorderColor = tokens.cardBorder,
+                            patternColor = athkarAccent,
+                            patternAlpha = if (tokens.isArtMode) 0.06f else 0.03f,
+                            onClick = { onCategoryClick(category) }
                         ) {
-                            Icon(
-                                imageVector = category.icon.toAthkarIcon(),
-                                contentDescription = title,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(32.dp)
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onBackground
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SakinahIconBadge(
+                                    icon = category.icon.toAthkarIcon(),
+                                    tint = athkarAccent,
+                                    containerColor = athkarAccent.copy(alpha = 0.12f),
+                                    contentDescription = title,
+                                    size = 50.dp,
+                                    iconSize = 24.dp
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.muted
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.textPrimary
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = tokens.textTertiary
+                                    )
+                                }
+                                if (progressPair != null) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = athkarAccent.copy(alpha = 0.14f)
+                                    ) {
+                                        Text(
+                                            text = String.format(
+                                                Locale.US,
+                                                "%d/%d",
+                                                progressPair.first,
+                                                progressPair.second
+                                            ),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = athkarAccent,
+                                            modifier = Modifier
+                                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                                .testTag("athkar_category_progress_${category.id}")
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = tokens.textTertiary,
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
-                            if (progressPair != null) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = String.format(
-                                        Locale.US,
-                                        "%d/%d",
-                                        progressPair.first,
-                                        progressPair.second
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (progressPair.first >= progressPair.second && progressPair.second > 0) {
-                                        colors.success
-                                    } else {
-                                        colors.muted
-                                    },
-                                    modifier = Modifier.testTag("athkar_category_progress_${category.id}")
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = colors.muted,
-                                modifier = Modifier.size(24.dp)
-                            )
                         }
                     }
                 }

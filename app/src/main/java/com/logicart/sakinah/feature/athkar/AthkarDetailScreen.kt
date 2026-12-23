@@ -1,6 +1,9 @@
 package com.logicart.sakinah.feature.athkar
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -19,14 +22,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,10 +40,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -59,6 +67,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.athkar.AthkarItem
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.ui.SakinahCard
+import com.logicart.sakinah.core.ui.SakinahSectionDivider
+import com.logicart.sakinah.core.ui.StaggeredFadeIn
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,13 +80,14 @@ fun AthkarDetailScreen(
     viewModel: AthkarDetailViewModel = hiltViewModel()
 ) {
     val progressMap by viewModel.progress.collectAsStateWithLifecycle()
-    val colors = SakinahThemeExt.colors
+    val tokens = SakinahThemeExt.tokens
     val currentLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val isArabic = currentLocale.language.startsWith("ar", ignoreCase = true)
 
     val categoryTitle = viewModel.category?.let {
         if (isArabic) it.title_ar else it.title_en
     } ?: stringResource(R.string.athkar_title)
+    val categoryAccent = tokens.accentPrimary
 
     val totalItems = viewModel.items.size
     val completedItems = viewModel.items.count { progressMap[it.id]?.completed == true }
@@ -82,14 +95,14 @@ fun AthkarDetailScreen(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = colors.background,
+        containerColor = tokens.background,
         topBar = {
             TopAppBar(
                 title = {
                     Text(
                         text = categoryTitle,
                         style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = categoryAccent
                     )
                 },
                 navigationIcon = {
@@ -100,13 +113,13 @@ fun AthkarDetailScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.back),
-                            tint = MaterialTheme.colorScheme.onBackground
+                            tint = tokens.textPrimary
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                    containerColor = tokens.background,
+                    titleContentColor = categoryAccent
                 )
             )
         }
@@ -121,10 +134,10 @@ fun AthkarDetailScreen(
                 progress = { progressFraction },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.dp)
+                    .height(3.dp)
                     .testTag("athkar_detail_progress_bar"),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = colors.surfaceVariant
+                color = if (progressFraction >= 1f && totalItems > 0) tokens.accentSuccess else categoryAccent,
+                trackColor = tokens.surfaceVariant
             )
 
             LazyColumn(
@@ -134,21 +147,24 @@ fun AthkarDetailScreen(
                     .weight(1f)
                     .testTag("athkar_detail_list"),
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(viewModel.items, key = { it.id }) { item ->
+                itemsIndexed(viewModel.items, key = { _, it -> it.id }) { index, item ->
                     val entity = progressMap[item.id]
                     val currentCount = entity?.currentCount ?: 0
                     val isCompleted = entity?.completed == true
 
-                    AthkarItemCard(
-                        item = item,
-                        currentCount = currentCount,
-                        isCompleted = isCompleted,
-                        showEnglishTranslation = !isArabic,
-                        onIncrement = { viewModel.incrementItem(item) },
-                        onReset = { viewModel.resetItem(item) }
-                    )
+                    StaggeredFadeIn(index = index.coerceAtMost(6)) {
+                        AthkarItemCard(
+                            item = item,
+                            categoryAccent = categoryAccent,
+                            currentCount = currentCount,
+                            isCompleted = isCompleted,
+                            showEnglishTranslation = !isArabic,
+                            onIncrement = { viewModel.incrementItem(item) },
+                            onReset = { viewModel.resetItem(item) }
+                        )
+                    }
                 }
             }
         }
@@ -159,51 +175,72 @@ fun AthkarDetailScreen(
 @Composable
 private fun AthkarItemCard(
     item: AthkarItem,
+    categoryAccent: Color,
     currentCount: Int,
     isCompleted: Boolean,
     showEnglishTranslation: Boolean,
     onIncrement: () -> Unit,
     onReset: () -> Unit
 ) {
-    val colors = SakinahThemeExt.colors
+    val tokens = SakinahThemeExt.tokens
     val view = LocalView.current
-    val cardContainer = if (isCompleted) {
-        colors.success.copy(alpha = 0.10f)
-    } else {
-        colors.surfaceVariant
+    val scope = rememberCoroutineScope()
+
+    val buttonScale = remember { Animatable(1f) }
+    val checkmarkScale = remember { Animatable(if (isCompleted) 1f else 0.7f) }
+
+    LaunchedEffect(isCompleted) {
+        if (isCompleted) {
+            checkmarkScale.snapTo(0.75f)
+            checkmarkScale.animateTo(1.22f, animationSpec = tween(140, easing = FastOutSlowInEasing))
+            checkmarkScale.animateTo(1f, animationSpec = tween(140, easing = FastOutSlowInEasing))
+        }
     }
 
-    Card(
+    val borderAccent = if (isCompleted) {
+        tokens.accentSuccess.copy(alpha = 0.55f)
+    } else {
+        categoryAccent.copy(alpha = if (tokens.isArtMode) 0.35f else 0.25f)
+    }
+
+    SakinahCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("athkar_item_card_${item.id}"),
-        colors = CardDefaults.cardColors(containerColor = cardContainer),
-        shape = RoundedCornerShape(12.dp)
+        showPattern = isCompleted || tokens.isArtMode,
+        accentBorderColor = borderAccent,
+        patternColor = if (isCompleted) tokens.accentSuccess else categoryAccent,
+        patternAlpha = if (isCompleted) 0.06f else 0.04f,
+        containerColor = if (isCompleted && !tokens.isArtMode) {
+            tokens.accentSuccess.copy(alpha = 0.08f)
+        } else {
+            null
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(18.dp)
         ) {
             // Arabic dhikr text (always RTL)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(
                     text = item.arabic,
-                    fontSize = 20.sp,
-                    lineHeight = 32.sp,
+                    fontSize = 21.sp,
+                    lineHeight = 34.sp,
                     textAlign = TextAlign.Right,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = tokens.textPrimary,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
             if (item.transliteration.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = item.transliteration,
                     style = MaterialTheme.typography.bodySmall,
                     fontStyle = FontStyle.Italic,
-                    color = colors.muted
+                    color = tokens.textSecondary
                 )
             }
 
@@ -212,17 +249,34 @@ private fun AthkarItemCard(
                 Text(
                     text = item.translation_en,
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.muted
+                    color = tokens.textSecondary
                 )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "— ${item.reference}",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.muted
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                    contentDescription = null,
+                    tint = categoryAccent.copy(alpha = 0.8f),
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = item.reference,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.textSecondary
+                )
+            }
 
+            Spacer(modifier = Modifier.height(12.dp))
+            SakinahSectionDivider(
+                color = if (isCompleted) tokens.accentSuccess else categoryAccent,
+                height = 10.dp,
+                alpha = 0.35f
+            )
             Spacer(modifier = Modifier.height(12.dp))
 
             if (!isCompleted) {
@@ -243,22 +297,58 @@ private fun AthkarItemCard(
                             ),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = categoryAccent,
                             modifier = Modifier.testTag("athkar_counter_${item.id}")
                         )
                     }
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    // 64dp circular tap-to-count button with CLOCK_TICK haptic & long-press reset
+                    // 80dp circular tap-to-count button with 150ms scale pulse & CLOCK_TICK haptic
+                    val buttonBgModifier = if (tokens.isArtMode) {
+                        Modifier.background(
+                            Brush.linearGradient(
+                                colors = listOf(categoryAccent, tokens.accentPrimary)
+                            )
+                        )
+                    } else {
+                        Modifier.background(categoryAccent)
+                    }
+                    val shadowModifier = if (tokens.isArtMode) {
+                        Modifier.shadow(
+                            elevation = 6.dp,
+                            shape = CircleShape,
+                            ambientColor = categoryAccent.copy(alpha = 0.35f),
+                            spotColor = categoryAccent.copy(alpha = 0.45f)
+                        )
+                    } else {
+                        Modifier
+                    }
+
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .graphicsLayer {
+                                scaleX = buttonScale.value
+                                scaleY = buttonScale.value
+                            }
+                            .then(shadowModifier)
+                            .size(80.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
+                            .then(buttonBgModifier)
                             .combinedClickable(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    scope.launch {
+                                        buttonScale.snapTo(1f)
+                                        buttonScale.animateTo(
+                                            targetValue = 1.15f,
+                                            animationSpec = tween(75, easing = FastOutSlowInEasing)
+                                        )
+                                        buttonScale.animateTo(
+                                            targetValue = 1f,
+                                            animationSpec = tween(75, easing = FastOutSlowInEasing)
+                                        )
+                                    }
                                     onIncrement()
                                 },
                                 onLongClick = { onReset() }
@@ -268,9 +358,9 @@ private fun AthkarItemCard(
                     ) {
                         Text(
                             text = "+1",
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            color = tokens.onAccentPrimary
                         )
                     }
                 }
@@ -285,15 +375,20 @@ private fun AthkarItemCard(
                     Icon(
                         imageVector = Icons.Outlined.CheckCircle,
                         contentDescription = stringResource(R.string.athkar_completed_indicator),
-                        tint = colors.success,
-                        modifier = Modifier.size(32.dp)
+                        tint = tokens.accentSuccess,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .graphicsLayer {
+                                scaleX = checkmarkScale.value
+                                scaleY = checkmarkScale.value
+                            }
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.athkar_done),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.success,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.accentSuccess,
                         modifier = Modifier.testTag("athkar_done_${item.id}")
                     )
                     Spacer(modifier = Modifier.width(16.dp))
@@ -305,7 +400,7 @@ private fun AthkarItemCard(
                     ) {
                         Text(
                             text = stringResource(R.string.athkar_reset),
-                            color = colors.muted
+                            color = tokens.textSecondary
                         )
                     }
                 }

@@ -31,11 +31,15 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.design.CairoFamily
 import com.logicart.sakinah.core.design.QuranFontFamily
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.quran.MushafPage
 import com.logicart.sakinah.core.quran.PageAyahRef
 import com.logicart.sakinah.core.quran.QuranDataLoader
+import com.logicart.sakinah.core.ui.SakinahCard
+import com.logicart.sakinah.core.ui.SakinahPatternBackground
+import com.logicart.sakinah.core.ui.SakinahSectionDivider
 import com.logicart.sakinah.core.utils.ArabicNumerals
 
 @Composable
@@ -45,6 +49,7 @@ fun MushafPageView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val tokens = SakinahThemeExt.tokens
 
     val pageSections = remember(page.pageNumber) {
         val refs = buildAyahRefsForPage(context, page)
@@ -55,96 +60,106 @@ fun MushafPageView(
         }
     }
 
-    Column(
+    SakinahPatternBackground(
         modifier = modifier
             .fillMaxSize()
-            .background(SakinahThemeExt.colors.background)
-            .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 88.dp)
-            .testTag("mushaf_page_${page.pageNumber}"),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(tokens.background),
+        tileSize = 76.dp,
+        patternColor = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan,
+        alpha = if (tokens.isArtMode) 0.04f else 0.025f
     ) {
-        pageSections.forEachIndexed { sectionIndex, (surah, refs, startsSurah) ->
-            if (sectionIndex > 0) {
-                Spacer(modifier = Modifier.height(20.dp))
-            }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 88.dp)
+                .testTag("mushaf_page_${page.pageNumber}"),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            pageSections.forEachIndexed { sectionIndex, (surah, refs, startsSurah) ->
+                if (sectionIndex > 0) {
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
 
-            if (startsSurah) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                        .testTag("mushaf_surah_header_${surah.number}"),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                    )
-                ) {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        Text(
-                            text = surah.name,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                if (startsSurah) {
+                    val surahAccent = if (tokens.isArtMode) tokens.accentGold else tokens.accentWarm
+                    SakinahCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                            .testTag("mushaf_surah_header_${surah.number}"),
+                        showPattern = true,
+                        accentBorderColor = surahAccent.copy(alpha = 0.45f),
+                        patternColor = surahAccent,
+                        patternAlpha = if (tokens.isArtMode) 0.08f else 0.04f
+                    ) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            Text(
+                                text = surah.name,
+                                fontFamily = CairoFamily,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = surahAccent,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+
+                    // Surah 1 already includes Bismillah as ayah 1; Surah 9 (At-Tawbah) has none
+                    if (surah.number != 1 && surah.number != 9) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            Text(
+                                text = stringResource(R.string.quran_bismillah),
+                                fontFamily = QuranFontFamily,
+                                fontSize = (fontSize * 1.1f).coerceAtMost(38f).sp,
+                                lineHeight = (fontSize * 1.85f).sp,
+                                color = tokens.accentGold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp)
+                                    .testTag("mushaf_bismillah_${surah.number}")
+                            )
+                        }
+                        SakinahSectionDivider(
+                            color = tokens.accentGold,
+                            height = 10.dp,
+                            alpha = 0.55f,
+                            modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp)
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
 
-                // Surah 1 already includes Bismillah as ayah 1; Surah 9 (At-Tawbah) has none
-                if (surah.number != 1 && surah.number != 9) {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        Text(
-                            text = stringResource(R.string.quran_bismillah),
-                            fontFamily = QuranFontFamily,
-                            fontSize = (fontSize * 1.1f).coerceAtMost(38f).sp,
-                            lineHeight = (fontSize * 1.85f).sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                                .testTag("mushaf_bismillah_${surah.number}")
-                        )
+                val flowingText = remember(surah.number, refs) {
+                    buildString {
+                        refs.forEachIndexed { index, ref ->
+                            val ayah = surah.ayahs.firstOrNull { it.number == ref.ayahNumber }
+                            val text = ayah?.text ?: return@forEachIndexed
+                            if (index > 0) append(' ')
+                            append(text)
+                            append(" ﴿")
+                            append(ArabicNumerals.toArabicIndic(ref.ayahNumber))
+                            append('﴾')
+                        }
                     }
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp)
+                }
+
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Text(
+                        text = flowingText,
+                        fontFamily = QuranFontFamily,
+                        fontSize = fontSize.sp,
+                        lineHeight = (fontSize * 1.9f).sp,
+                        color = tokens.textPrimary,
+                        textAlign = TextAlign.Justify,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-
-                Spacer(modifier = Modifier.height(6.dp))
-            }
-
-            val flowingText = remember(surah.number, refs) {
-                buildString {
-                    refs.forEachIndexed { index, ref ->
-                        val ayah = surah.ayahs.firstOrNull { it.number == ref.ayahNumber }
-                        val text = ayah?.text ?: return@forEachIndexed
-                        if (index > 0) append(' ')
-                        append(text)
-                        append(" ﴿")
-                        append(ArabicNumerals.toArabicIndic(ref.ayahNumber))
-                        append('﴾')
-                    }
-                }
-            }
-
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text(
-                    text = flowingText,
-                    fontFamily = QuranFontFamily,
-                    fontSize = fontSize.sp,
-                    lineHeight = (fontSize * 1.9f).sp,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Justify,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
     }

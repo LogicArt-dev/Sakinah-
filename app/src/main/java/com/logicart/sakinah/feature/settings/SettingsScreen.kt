@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -64,6 +67,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -79,14 +85,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.data.prefs.UserLocation
+import com.logicart.sakinah.core.design.ArtColors
 import com.logicart.sakinah.core.design.LogicBlack
+import com.logicart.sakinah.core.design.LogicColors
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.core.notifications.ExactAlarmHelper
 import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.security.BiometricAuthManager
+import com.logicart.sakinah.core.ui.CityPickerSheet
 import com.logicart.sakinah.core.ui.ManualLocationDialog
 import com.logicart.sakinah.core.ui.MethodPickerBottomSheet
+import com.logicart.sakinah.core.ui.SakinahIconBadge
+import com.logicart.sakinah.core.ui.SakinahSectionDivider
+import com.logicart.sakinah.core.ui.isArabicLocale
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -116,6 +128,7 @@ fun SettingsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val tokens = SakinahThemeExt.tokens
 
     val shareText = stringResource(R.string.share_app_text)
     val shareSubject = stringResource(R.string.share_app_subject)
@@ -125,7 +138,9 @@ fun SettingsScreen(
 
     var showMethodSheet by remember { mutableStateOf(false) }
     var showMadhabSheet by remember { mutableStateOf(false) }
+    var showCityPicker by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
+    val isArabic = isArabicLocale()
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showPreAdhanSheet by remember { mutableStateOf(false) }
     var showVolumeSheet by remember { mutableStateOf(false) }
@@ -197,11 +212,12 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // ═══ SECTION 1: PRAYER ═══
-            item { SettingsSectionHeader(stringResource(R.string.settings_section_prayer)) }
+            // ═══ SECTION 1: PRAYER (LogicCyan) ═══
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_prayer), tokens.accentCyan) }
             item {
                 SettingsItemRow(
                     icon = Icons.Outlined.Schedule,
+                    accent = tokens.accentCyan,
                     title = stringResource(R.string.settings_method),
                     trailingText = stringResource(method.displayNameRes),
                     showChevron = true,
@@ -212,6 +228,7 @@ fun SettingsScreen(
             item {
                 SettingsItemRow(
                     icon = Icons.Outlined.AccessTime,
+                    accent = tokens.accentCyan,
                     title = stringResource(R.string.settings_madhab),
                     trailingText = stringResource(madhab.displayNameRes),
                     showChevron = true,
@@ -222,20 +239,22 @@ fun SettingsScreen(
             item {
                 SettingsItemRow(
                     icon = Icons.Outlined.LocationOn,
+                    accent = tokens.accentCyan,
                     title = stringResource(R.string.settings_location),
                     trailingText = userLocation?.name
                         ?: stringResource(R.string.settings_location_not_set),
                     showChevron = true,
                     testTag = "settings_location_item",
-                    onClick = { showLocationDialog = true }
+                    onClick = { showCityPicker = true }
                 )
             }
 
-            // ═══ SECTION 2: APPEARANCE ═══
-            item { SettingsSectionHeader(stringResource(R.string.settings_section_appearance)) }
+            // ═══ SECTION 2: APPEARANCE (ArtMagenta) ═══
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_appearance), tokens.accentMagenta) }
             item {
                 ThemeModeRow(
                     selected = themeMode,
+                    accent = tokens.accentMagenta,
                     onSelect = { viewModel.setThemeMode(it) }
                 )
             }
@@ -247,6 +266,7 @@ fun SettingsScreen(
                 }
                 SettingsItemRow(
                     icon = Icons.Outlined.Language,
+                    accent = tokens.accentMagenta,
                     title = stringResource(R.string.settings_language),
                     trailingText = langLabel,
                     showChevron = true,
@@ -255,11 +275,12 @@ fun SettingsScreen(
                 )
             }
 
-            // ═══ SECTION 3: AUDIO ═══
-            item { SettingsSectionHeader(stringResource(R.string.settings_section_audio)) }
+            // ═══ SECTION 3: AUDIO (SakinahOrange) ═══
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_audio), tokens.accentWarm) }
             item {
                 SettingsSwitchRow(
                     icon = Icons.Outlined.MusicNote,
+                    accent = tokens.accentWarm,
                     title = stringResource(R.string.settings_adhan_audio_toggle),
                     subtitle = stringResource(R.string.settings_adhan_audio_subtitle),
                     checked = adhanAudioEnabled,
@@ -273,6 +294,7 @@ fun SettingsScreen(
             item {
                 SettingsItemRow(
                     icon = Icons.Outlined.PlayArrow,
+                    accent = tokens.accentWarm,
                     title = stringResource(R.string.settings_adhan_test),
                     showChevron = true,
                     enabled = true,
@@ -284,6 +306,7 @@ fun SettingsScreen(
                 val volumePercent = (adhanVolume * 100f).roundToInt()
                 SettingsItemRow(
                     icon = Icons.AutoMirrored.Outlined.VolumeUp,
+                    accent = tokens.accentWarm,
                     title = stringResource(R.string.settings_volume),
                     trailingText = stringResource(
                         R.string.settings_adhan_volume_value,
@@ -296,11 +319,12 @@ fun SettingsScreen(
                 )
             }
 
-            // ═══ SECTION 4: SECURITY ═══
-            item { SettingsSectionHeader(stringResource(R.string.settings_section_security)) }
+            // ═══ SECTION 4: SECURITY (CreativeViolet) ═══
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_security), tokens.accentViolet) }
             item {
                 SettingsSwitchRow(
                     icon = Icons.Outlined.Lock,
+                    accent = tokens.accentViolet,
                     title = stringResource(R.string.settings_app_lock),
                     checked = biometricEnabled,
                     enabled = true,
@@ -328,11 +352,12 @@ fun SettingsScreen(
                 )
             }
 
-            // ═══ SECTION 5: NOTIFICATIONS ═══
-            item { SettingsSectionHeader(stringResource(R.string.settings_section_notifications)) }
+            // ═══ SECTION 5: NOTIFICATIONS (SignalLime) ═══
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_notifications), tokens.accentSuccess) }
             item {
                 SettingsSwitchRow(
                     icon = Icons.Outlined.Notifications,
+                    accent = tokens.accentSuccess,
                     title = stringResource(R.string.settings_enable_notifications),
                     checked = notificationsEnabled,
                     enabled = true,
@@ -363,6 +388,7 @@ fun SettingsScreen(
             item {
                 SettingsSwitchRow(
                     icon = Icons.Outlined.NotificationsActive,
+                    accent = tokens.accentSuccess,
                     title = stringResource(R.string.settings_pre_adhan),
                     checked = preAdhanEnabled,
                     enabled = notificationsEnabled,
@@ -376,6 +402,7 @@ fun SettingsScreen(
                 item {
                     SettingsItemRow(
                         icon = Icons.Outlined.Alarm,
+                        accent = tokens.accentSuccess,
                         title = stringResource(R.string.settings_pre_adhan_minutes),
                         trailingText = stringResource(
                             R.string.settings_pre_adhan_minutes_value,
@@ -391,6 +418,7 @@ fun SettingsScreen(
                 item {
                     SettingsItemRow(
                         icon = Icons.Outlined.AlarmOn,
+                        accent = tokens.accentSuccess,
                         title = stringResource(R.string.settings_exact_alarm_title),
                         subtitle = stringResource(R.string.settings_exact_alarm_notice),
                         showChevron = true,
@@ -404,6 +432,7 @@ fun SettingsScreen(
             item {
                 SettingsSwitchRow(
                     icon = Icons.Outlined.DoNotDisturbOn,
+                    accent = tokens.accentSuccess,
                     title = stringResource(R.string.settings_focus_mode),
                     subtitle = stringResource(R.string.settings_focus_mode_subtitle),
                     checked = focusModeEnabled,
@@ -427,6 +456,7 @@ fun SettingsScreen(
                 item {
                     SettingsItemRow(
                         icon = Icons.Outlined.Timer,
+                        accent = tokens.accentSuccess,
                         title = stringResource(R.string.settings_focus_mode_duration),
                         trailingText = stringResource(
                             R.string.settings_focus_mode_duration_value,
@@ -442,6 +472,7 @@ fun SettingsScreen(
             item {
                 SettingsItemRow(
                     icon = Icons.Outlined.PlayArrow,
+                    accent = tokens.accentSuccess,
                     title = stringResource(R.string.settings_focus_mode_test),
                     subtitle = stringResource(R.string.settings_focus_mode_test_subtitle),
                     showChevron = true,
@@ -462,6 +493,7 @@ fun SettingsScreen(
             item {
                 SettingsSwitchRow(
                     icon = Icons.Outlined.Spa,
+                    accent = tokens.accentSuccess,
                     title = stringResource(R.string.settings_daily_dhikr),
                     subtitle = stringResource(R.string.settings_daily_dhikr_subtitle),
                     checked = dailyDhikrEnabled,
@@ -499,6 +531,7 @@ fun SettingsScreen(
                     )
                     SettingsItemRow(
                         icon = Icons.Outlined.Schedule,
+                        accent = tokens.accentSuccess,
                         title = stringResource(R.string.settings_daily_dhikr_time),
                         trailingText = formattedTime,
                         showChevron = true,
@@ -510,6 +543,7 @@ fun SettingsScreen(
                 item {
                     SettingsItemRow(
                         icon = Icons.Outlined.Notifications,
+                        accent = tokens.accentSuccess,
                         title = stringResource(R.string.settings_daily_dhikr_test),
                         showChevron = true,
                         testTag = "settings_daily_dhikr_test_item",
@@ -523,11 +557,12 @@ fun SettingsScreen(
                 }
             }
 
-            // ═══ SECTION 6: GENERAL ═══
-            item { SettingsSectionHeader(stringResource(R.string.settings_section_general)) }
+            // ═══ SECTION 6: GENERAL (SakinahGold) ═══
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_general), tokens.accentGold) }
             item {
                 SettingsItemRow(
                     icon = Icons.Outlined.Share,
+                    accent = tokens.accentGold,
                     title = stringResource(R.string.settings_share_app),
                     showChevron = true,
                     testTag = "settings_share_item",
@@ -544,6 +579,7 @@ fun SettingsScreen(
             item {
                 SettingsItemRow(
                     icon = Icons.Outlined.Info,
+                    accent = tokens.accentGold,
                     title = stringResource(R.string.settings_about),
                     showChevron = true,
                     testTag = "settings_about_item",
@@ -553,6 +589,7 @@ fun SettingsScreen(
             item {
                 SettingsItemRow(
                     icon = Icons.Outlined.PrivacyTip,
+                    accent = tokens.accentGold,
                     title = stringResource(R.string.settings_privacy),
                     showChevron = true,
                     testTag = "settings_privacy_item",
@@ -582,6 +619,20 @@ fun SettingsScreen(
             selected = madhab,
             onSelect = { viewModel.setMadhab(it) },
             onDismiss = { showMadhabSheet = false }
+        )
+    }
+
+    if (showCityPicker) {
+        CityPickerSheet(
+            onDismiss = { showCityPicker = false },
+            onCitySelected = { city ->
+                viewModel.setCityLocation(city, isArabic = isArabic)
+                showCityPicker = false
+            },
+            onAdvancedManualEntry = {
+                showCityPicker = false
+                showLocationDialog = true
+            }
         )
     }
 
@@ -663,78 +714,150 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsSectionHeader(title: String) {
+private fun SettingsSectionHeader(
+    title: String,
+    accent: Color
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 16.dp, bottom = 8.dp, start = 12.dp, end = 12.dp)
+            .padding(top = 18.dp, bottom = 8.dp, start = 12.dp, end = 12.dp)
     ) {
         Text(
             text = title.uppercase(),
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = SakinahThemeExt.colors.primaryAccent
+            fontWeight = FontWeight.Bold,
+            color = accent
         )
         Spacer(modifier = Modifier.height(6.dp))
-        HorizontalDivider(color = SakinahThemeExt.colors.outline)
+        SakinahSectionDivider(
+            color = accent,
+            height = 10.dp,
+            alpha = 0.55f
+        )
     }
 }
 
 @Composable
 private fun ThemeModeRow(
     selected: ThemeMode,
+    accent: Color,
     onSelect: (ThemeMode) -> Unit
 ) {
-    val colors = SakinahThemeExt.colors
-    Row(
+    val tokens = SakinahThemeExt.tokens
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Icon(
-            imageVector = Icons.Outlined.Palette,
-            contentDescription = null,
-            tint = colors.primaryAccent,
-            modifier = Modifier.size(24.dp)
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(
-            text = stringResource(R.string.settings_theme_mode),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f)
-        )
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier.width(164.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            val modes = listOf(
-                ThemeMode.LOGIC to R.string.settings_theme_logic,
-                ThemeMode.ART to R.string.settings_theme_art
+            SakinahIconBadge(
+                icon = Icons.Outlined.Palette,
+                tint = accent,
+                size = 38.dp,
+                iconSize = 20.dp
             )
-            modes.forEachIndexed { index, (mode, labelRes) ->
-                SegmentedButton(
-                    selected = selected == mode,
-                    onClick = { onSelect(mode) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = colors.primaryAccent.copy(alpha = 0.20f),
-                        activeContentColor = colors.primaryAccent,
-                        inactiveContainerColor = colors.card,
-                        inactiveContentColor = colors.muted,
-                        activeBorderColor = colors.primaryAccent,
-                        inactiveBorderColor = colors.outline
-                    ),
-                    modifier = Modifier.testTag("theme_segment_${mode.name}")
-                ) {
-                    Text(
-                        text = stringResource(labelRes),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1
+            Spacer(modifier = Modifier.width(14.dp))
+            Text(
+                text = stringResource(R.string.settings_theme_mode),
+                style = MaterialTheme.typography.bodyLarge,
+                color = tokens.textPrimary,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ThemeSwatchOption(
+                label = stringResource(R.string.settings_theme_logic),
+                swatches = listOf(LogicColors.background, LogicColors.accentCyan, LogicColors.accentLime),
+                selected = selected == ThemeMode.LOGIC,
+                activeBrush = LogicColors.accentGradient,
+                onClick = { onSelect(ThemeMode.LOGIC) },
+                testTag = "theme_segment_${ThemeMode.LOGIC.name}",
+                modifier = Modifier.weight(1f)
+            )
+            ThemeSwatchOption(
+                label = stringResource(R.string.settings_theme_art),
+                swatches = listOf(ArtColors.background, ArtColors.accentMagenta, ArtColors.accentGold),
+                selected = selected == ThemeMode.ART,
+                activeBrush = ArtColors.accentGradient,
+                onClick = { onSelect(ThemeMode.ART) },
+                testTag = "theme_segment_${ThemeMode.ART.name}",
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThemeSwatchOption(
+    label: String,
+    swatches: List<Color>,
+    selected: Boolean,
+    activeBrush: Brush,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val tokens = SakinahThemeExt.tokens
+    val shape = RoundedCornerShape(tokens.cardCornerRadius)
+    Surface(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        shape = shape,
+        color = Color.Transparent,
+        border = if (selected) {
+            BorderStroke(1.5.dp, activeBrush)
+        } else {
+            BorderStroke(1.dp, tokens.cardBorder)
+        }
+    ) {
+        val bgModifier = if (selected) {
+            Modifier.background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        swatches.getOrElse(1) { tokens.accentPrimary }.copy(alpha = 0.22f),
+                        swatches.getOrElse(2) { tokens.accentSecondary }.copy(alpha = 0.16f)
                     )
+                )
+            )
+        } else {
+            Modifier.background(tokens.surfaceVariant.copy(alpha = 0.6f))
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(bgModifier)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                swatches.forEach { swatch ->
+                    Surface(
+                        modifier = Modifier.size(12.dp),
+                        shape = CircleShape,
+                        color = swatch,
+                        border = BorderStroke(0.75.dp, tokens.textSecondary.copy(alpha = 0.45f))
+                    ) {}
                 }
             }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) tokens.textPrimary else tokens.textSecondary,
+                maxLines = 1
+            )
         }
     }
 }
@@ -742,6 +865,7 @@ private fun ThemeModeRow(
 @Composable
 private fun SettingsItemRow(
     icon: ImageVector,
+    accent: Color,
     title: String,
     subtitle: String? = null,
     trailingText: String? = null,
@@ -751,7 +875,7 @@ private fun SettingsItemRow(
     testTag: String,
     onClick: (() -> Unit)? = null
 ) {
-    val colors = SakinahThemeExt.colors
+    val tokens = SakinahThemeExt.tokens
     val rowModifier = Modifier
         .fillMaxWidth()
         .heightIn(min = 56.dp)
@@ -769,24 +893,24 @@ private fun SettingsItemRow(
         modifier = rowModifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (enabled) colors.primaryAccent else colors.muted,
-            modifier = Modifier.size(24.dp)
+        SakinahIconBadge(
+            icon = icon,
+            tint = if (enabled) accent else tokens.textSecondary,
+            size = 38.dp,
+            iconSize = 20.dp
         )
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (enabled) MaterialTheme.colorScheme.onBackground else colors.muted
+                color = if (enabled) tokens.textPrimary else tokens.textSecondary
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.muted
+                    color = tokens.textSecondary
                 )
             }
         }
@@ -802,7 +926,7 @@ private fun SettingsItemRow(
                     Text(
                         text = trailingText,
                         style = MaterialTheme.typography.labelLarge,
-                        color = colors.muted,
+                        color = tokens.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 148.dp)
@@ -812,7 +936,7 @@ private fun SettingsItemRow(
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = colors.muted,
+                        tint = accent.copy(alpha = 0.7f),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -824,6 +948,7 @@ private fun SettingsItemRow(
 @Composable
 private fun SettingsSwitchRow(
     icon: ImageVector,
+    accent: Color,
     title: String,
     subtitle: String? = null,
     checked: Boolean,
@@ -833,7 +958,7 @@ private fun SettingsSwitchRow(
     switchTestTag: String,
     onCheckedChange: ((Boolean) -> Unit)?
 ) {
-    val colors = SakinahThemeExt.colors
+    val tokens = SakinahThemeExt.tokens
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -842,13 +967,13 @@ private fun SettingsSwitchRow(
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (enabled) colors.primaryAccent else colors.muted,
-            modifier = Modifier.size(24.dp)
+        SakinahIconBadge(
+            icon = icon,
+            tint = if (enabled) accent else tokens.textSecondary,
+            size = 38.dp,
+            iconSize = 20.dp
         )
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -857,7 +982,7 @@ private fun SettingsSwitchRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (enabled) MaterialTheme.colorScheme.onBackground else colors.muted
+                    color = if (enabled) tokens.textPrimary else tokens.textSecondary
                 )
                 if (showComingSoonBadge) {
                     ComingSoonBadge()
@@ -867,7 +992,7 @@ private fun SettingsSwitchRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.muted
+                    color = tokens.textSecondary
                 )
             }
         }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
+import com.logicart.sakinah.core.location.City
 import com.logicart.sakinah.core.location.LocationPermissionState
 import com.logicart.sakinah.core.location.LocationProvider
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
@@ -101,6 +102,17 @@ class OnboardingViewModel @Inject constructor(
                 latitude = lat,
                 longitude = lng,
                 locationName = name,
+                errorMessageRes = null
+            )
+        }
+    }
+
+    fun setCityLocation(city: City, isArabic: Boolean) {
+        _state.update {
+            it.copy(
+                latitude = city.lat,
+                longitude = city.lng,
+                locationName = if (isArabic) city.name_ar else city.name_en,
                 errorMessageRes = null
             )
         }

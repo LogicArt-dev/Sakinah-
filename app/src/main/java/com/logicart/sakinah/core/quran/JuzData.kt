@@ -60,4 +60,16 @@ object JuzData {
         val ordinal = arabicOrdinals.getOrNull(juzNumber)
         return if (!ordinal.isNullOrEmpty()) "الجزء $ordinal" else "الجزء $juzNumber"
     }
+
+    fun juzForAyah(surahNumber: Int, ayahNumber: Int): Int {
+        for (juz in all) {
+            val afterStart = surahNumber > juz.startSurah ||
+                (surahNumber == juz.startSurah && ayahNumber >= juz.startAyah)
+            val beforeEnd = surahNumber < juz.endSurah ||
+                (surahNumber == juz.endSurah && ayahNumber <= juz.endAyah)
+            if (afterStart && beforeEnd) return juz.number
+        }
+        return 1
+    }
 }
+

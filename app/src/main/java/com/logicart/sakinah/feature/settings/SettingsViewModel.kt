@@ -8,6 +8,7 @@ import com.logicart.sakinah.core.audio.AdhanPlayerService
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.design.ThemeMode
+import com.logicart.sakinah.core.location.City
 import com.logicart.sakinah.core.notifications.DailyDhikrNotifier
 import com.logicart.sakinah.core.notifications.DailyDhikrScheduler
 import com.logicart.sakinah.core.notifications.FocusModeHelper
@@ -129,6 +130,11 @@ class SettingsViewModel @Inject constructor(
             focusModeScheduler.rescheduleAll()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
+    }
+
+    fun setCityLocation(city: City, isArabic: Boolean) {
+        val name = if (isArabic) city.name_ar else city.name_en
+        setUserLocation(UserLocation(city.lat, city.lng, name))
     }
 
     fun checkBiometricAvailability(): BiometricAuthManager.Availability =

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="12dp"
+    android:viewportWidth="120"
+    android:viewportHeight="12">
+    <path
+        android:pathData="M2,6 L42,6"
+        android:strokeWidth="1"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M78,6 L118,6"
+        android:strokeWidth="1"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Left and right diamond accents -->
+    <path
+        android:pathData="M48,6 L51,3.5 L54,6 L51,8.5 Z"
+        android:strokeWidth="0.9"
+        android:strokeColor="#FFFFFFFF"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M66,6 L69,3.5 L72,6 L69,8.5 Z"
+        android:strokeWidth="0.9"
+        android:strokeColor="#FFFFFFFF"
+        android:fillColor="#00000000" />
+    <!-- Center dot rendered via path arcs (AAPT2 compatible) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M58.2,6 a1.8,1.8 0,1,0 3.6,0 a1.8,1.8 0,1,0 -3.6,0" />
+</vector>
