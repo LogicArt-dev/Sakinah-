@@ -1,0 +1,126 @@
+package com.logicart.sakinah.core.notifications
+
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.test.core.app.ApplicationProvider
+import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.data.prefs.UserLocation
+import com.logicart.sakinah.core.prayer.PrayerEngine
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class NotificationSchedulingTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private fun createRepository(scope: TestScope): SettingsRepository {
+        val file = tempFolder.newFile("notif_prefs_${System.nanoTime()}.preferences_pb")
+        val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
+            scope = scope.backgroundScope,
+            produceFile = { file }
+        )
+        return SettingsRepository(dataStore)
+    }
+
+    @Test
+    fun `prayer alarm scheduler skips when disabled and schedules future alarms when enabled`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val shadowAlarm = shadowOf(alarmManager)
+            val repo = createRepository(this)
+            val scheduler = PrayerAlarmScheduler(context, repo, PrayerEngine())
+
+            scheduler.rescheduleAll()
+            assertEquals(0, shadowAlarm.scheduledAlarms.size)
+
+            repo.setUserLocation(UserLocation(30.0444, 31.2357, "Cairo"))
+            repo.setNotificationsEnabled(true)
+            scheduler.rescheduleAll()
+
+            assertTrue("Expected at least tomorrow's 5 prayer alarms", shadowAlarm.scheduledAlarms.size >= 5)
+            val nowMs = System.currentTimeMillis()
+            assertTrue(
+                "All scheduled prayer alarms should be in the future",
+                shadowAlarm.scheduledAlarms.all { it.triggerAtTime > nowMs }
+            )
+
+            scheduler.cancelAll()
+            assertEquals(0, shadowAlarm.scheduledAlarms.size)
+        }
+
+    @Test
+    fun `focus mode scheduler skips without DND permission and schedules when granted`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val shadowAlarm = shadowOf(alarmManager)
+            val shadowNm = shadowOf(notificationManager)
+            val repo = createRepository(this)
+            val scheduler = FocusModeScheduler(context, repo, PrayerEngine())
+
+            repo.setFocusModeEnabled(true)
+            shadowNm.setNotificationPolicyAccessGranted(false)
+            assertFalse(FocusModeHelper.hasPermission(context))
+
+            scheduler.rescheduleAll()
+            assertEquals("Should not schedule without DND policy permission", 0, shadowAlarm.scheduledAlarms.size)
+
+            shadowNm.setNotificationPolicyAccessGranted(true)
+            assertTrue(FocusModeHelper.hasPermission(context))
+
+            scheduler.rescheduleAll()
+            assertTrue("Expected Focus Mode alarms when permission is granted", shadowAlarm.scheduledAlarms.size >= 5)
+        }
+
+    @Test
+    fun `daily dhikr scheduler picks future firing time for enabled reminder`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val shadowAlarm = shadowOf(alarmManager)
+            val repo = createRepository(this)
+            val scheduler = DailyDhikrScheduler(context, repo)
+
+            val now = LocalDateTime.now()
+            val pastTime = now.minusMinutes(10)
+            repo.setDailyDhikrEnabled(true)
+            repo.setDailyDhikrTime(pastTime.hour, pastTime.minute)
+
+            scheduler.rescheduleAll()
+            assertEquals(1, shadowAlarm.scheduledAlarms.size)
+
+            val triggerAt = shadowAlarm.scheduledAlarms.first().triggerAtTime
+            val scheduledTime = Instant.ofEpochMilli(triggerAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
+            assertTrue("Daily dhikr alarm should be scheduled in the future", scheduledTime.isAfter(now))
+            assertEquals(pastTime.hour, scheduledTime.hour)
+            assertEquals(pastTime.minute, scheduledTime.minute)
+
+            scheduler.cancel()
+            assertEquals(0, shadowAlarm.scheduledAlarms.size)
+        }
+}

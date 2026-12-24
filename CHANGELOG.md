@@ -5,6 +5,20 @@ All notable changes to Sakinah will be documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.0.3] — 2025-12-24
+
+### Added
+- **Ayah of the Day** — Curated 60-entry daily rotating ayah card on Home with dedicated detail view (Tafsir Al-Muyassar, Arabic & English Tadabbur, Read in Mushaf, Share as Image, Share as Text, Copy)
+
+### Changed
+- Updated `share_app_text` (EN & AR) to remove Ruqyah mention and point to `https://logicart.app/sakinah`
+- Excluded large audio binaries and build artifacts from Git via `.gitignore` and added `scripts/setup_audio.sh` + `docs/AUDIO_ASSETS.md`
+
+### Removed
+- Ruqyah feature (temporarily removed for v1.0.x — will return in v2.0 with improved implementation)
+
+---
+
 ## [1.0.0] — 2025-12-22
 
 ### Added

@@ -174,7 +174,8 @@ class MainActivity : AppCompatActivity() {
                                 currentRoute?.startsWith("islamic_info") != true &&
                                 currentRoute?.startsWith("duas") != true &&
                                 currentRoute?.startsWith("dua_detail") != true &&
-                                currentRoute?.startsWith("history") != true
+                                currentRoute?.startsWith("history") != true &&
+                                currentRoute?.startsWith("ayah_of_day") != true
 
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),

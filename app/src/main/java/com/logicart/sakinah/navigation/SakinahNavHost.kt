@@ -26,6 +26,7 @@ import com.logicart.sakinah.feature.islamicinfo.IslamicInfoArticlesScreen
 import com.logicart.sakinah.feature.islamicinfo.IslamicInfoCategoriesScreen
 import com.logicart.sakinah.feature.islamicinfo.IslamicInfoDetailScreen
 import com.logicart.sakinah.feature.qibla.QiblaScreen
+import com.logicart.sakinah.feature.quran.AyahOfDayDetailScreen
 import com.logicart.sakinah.feature.quran.QuranBookmarksScreen
 import com.logicart.sakinah.feature.quran.QuranJuzListScreen
 import com.logicart.sakinah.feature.quran.QuranPageScreen
@@ -60,6 +61,7 @@ const val ROUTE_DUA_DETAIL = "dua_detail/{categoryId}/{duaId}"
 const val ROUTE_HISTORY = "history"
 const val ROUTE_HISTORY_CATEGORY = "history_category/{categoryId}"
 const val ROUTE_HISTORY_ARTICLE = "history_article/{categoryId}/{articleId}"
+const val ROUTE_AYAH_OF_DAY = "ayah_of_day"
 
 @Composable
 fun SakinahNavHost(navController: NavHostController) {
@@ -387,6 +389,17 @@ fun SakinahNavHost(navController: NavHostController) {
                 categoryId = categoryId,
                 articleId = articleId,
                 onBack = { navController.popBackStack() }
+            )
+        }
+        composable(ROUTE_AYAH_OF_DAY) {
+            AyahOfDayDetailScreen(
+                onBack = { navController.popBackStack() },
+                onReadInMushaf = { surah, ayah ->
+                    navController.navigate("quran_surah/$surah?ayah=$ayah")
+                },
+                onShareAsImage = { surah, ayah ->
+                    navController.navigate("share_image/$surah/$ayah")
+                }
             )
         }
     }

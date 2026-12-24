@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
@@ -42,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -51,12 +53,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -64,11 +68,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.CairoFamily
+import com.logicart.sakinah.core.design.LocalSakinahColors2
+import com.logicart.sakinah.core.design.QuranFontFamily
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.prayer.NextPrayerData
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.prayer.PrayerTimesData
+import com.logicart.sakinah.core.quran.ResolvedAyahOfDay
 import com.logicart.sakinah.core.ui.SakinahCard
+import com.logicart.sakinah.core.utils.ArabicNumerals
 import com.logicart.sakinah.core.ui.SakinahIconBadge
 import com.logicart.sakinah.core.ui.SakinahPatternBackground
 import com.logicart.sakinah.core.ui.SakinahSectionDivider
@@ -205,10 +213,23 @@ fun HomeScreen(
                 }
             }
 
-            // ═══ SECTION 4: DAILY NAME OF ALLAH ═══
+            // ═══ SECTION 4: AYAH OF THE DAY ═══
+            item {
+                state.todayAyah?.let { resolved ->
+                    StaggeredFadeIn(index = 3) {
+                        AyahOfDayCard(
+                            resolved = resolved,
+                            isArabic = isArabic,
+                            onClick = { navController.navigate("ayah_of_day") }
+                        )
+                    }
+                }
+            }
+
+            // ═══ SECTION 5: DAILY NAME OF ALLAH ═══
             item {
                 state.todayName?.let { name ->
-                    StaggeredFadeIn(index = 3) {
+                    StaggeredFadeIn(index = 4) {
                         DailyNameCard(
                             name = name,
                             isArabic = isArabic
@@ -561,6 +582,122 @@ private fun QuickShortcutsSection(shortcuts: List<HomeShortcut>) {
 }
 
 @Composable
+private fun AyahOfDayCard(
+    resolved: ResolvedAyahOfDay,
+    isArabic: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = LocalSakinahColors2.current
+    val surahDisplay = if (isArabic) resolved.surahNameAr else resolved.surahNameLatin.ifBlank { resolved.surahNameAr }
+    val ayahDisplay = if (isArabic) ArabicNumerals.toArabicIndic(resolved.meta.ayah) else resolved.meta.ayah.toString()
+    val tadabburPreview = if (isArabic) {
+        resolved.meta.tadabburAr
+    } else {
+        resolved.meta.tadabburEn.ifBlank { resolved.meta.tadabburAr }
+    }
+
+    SakinahCard(
+        showPattern = true,
+        patternColor = colors.accentSecondary,
+        patternAlpha = if (colors.isArtMode) 0.08f else 0.045f,
+        accentBorderColor = colors.accentSecondary.copy(alpha = if (colors.isArtMode) 0.45f else 0.35f),
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 0.dp)
+            .testTag("home_ayah_of_day_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SakinahIconBadge(
+                    icon = Icons.AutoMirrored.Outlined.MenuBook,
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                    containerColor = colors.accentSecondary.copy(alpha = 0.15f),
+                    tint = colors.accentSecondary
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.ayah_of_day_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.accentSecondary,
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.ayah_of_day_surah_ayah_format,
+                            surahDisplay,
+                            ayahDisplay
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textTertiary
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                    contentDescription = null,
+                    tint = colors.accentSecondary.copy(alpha = 0.7f),
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            SakinahSectionDivider(
+                color = colors.accentSecondary,
+                height = 10.dp,
+                alpha = 0.4f
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(
+                    text = resolved.ayahText,
+                    fontFamily = QuranFontFamily,
+                    fontSize = 20.sp,
+                    lineHeight = 36.sp,
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_ayah_of_day_text")
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = tadabburPreview,
+                fontFamily = if (isArabic) CairoFamily else MaterialTheme.typography.bodySmall.fontFamily,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = stringResource(R.string.ayah_of_day_read_more),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.accentSecondary
+            )
+        }
+    }
+}
+
+@Composable
 private fun DailyNameCard(
     name: AllahName,
     isArabic: Boolean
@@ -571,7 +708,7 @@ private fun DailyNameCard(
     SakinahCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
             .testTag("home_daily_name_card"),
         showPattern = true,
         patternColor = accent,

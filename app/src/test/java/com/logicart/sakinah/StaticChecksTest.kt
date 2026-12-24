@@ -1,0 +1,138 @@
+package com.logicart.sakinah
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class StaticChecksTest {
+
+    private fun filePath(relative: String): File = File("src/main/$relative")
+
+    @Test
+    fun `manifest has all required permissions`() {
+        val manifest = filePath("AndroidManifest.xml").readText()
+        val required = listOf(
+            "ACCESS_FINE_LOCATION",
+            "ACCESS_COARSE_LOCATION",
+            "POST_NOTIFICATIONS",
+            "USE_BIOMETRIC",
+            "FOREGROUND_SERVICE",
+            "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+            "VIBRATE",
+            "WAKE_LOCK",
+            "SCHEDULE_EXACT_ALARM",
+            "RECEIVE_BOOT_COMPLETED"
+        )
+        required.forEach { perm ->
+            assertTrue("Missing permission: $perm", manifest.contains(perm))
+        }
+    }
+
+    @Test
+    fun `manifest registers core services`() {
+        val manifest = filePath("AndroidManifest.xml").readText()
+        assertTrue("AdhanPlayerService missing", manifest.contains("AdhanPlayerService"))
+        assertFalse("RuqyahPlayerService should be removed", manifest.contains("RuqyahPlayerService"))
+    }
+
+    @Test
+    fun `manifest registers core receivers`() {
+        val manifest = filePath("AndroidManifest.xml").readText()
+        listOf(
+            "PrayerAlarmReceiver",
+            "BootReceiver",
+            "FocusModeStartReceiver",
+            "FocusModeEndReceiver",
+            "DailyDhikrReceiver",
+            "NextPrayerWidgetProvider"
+        ).forEach { name ->
+            assertTrue("Receiver $name missing", manifest.contains(name))
+        }
+    }
+
+    @Test
+    fun `all required assets exist`() {
+        val assets = listOf(
+            "assets/quran/quran.json",
+            "assets/quran/ayah_of_day.json",
+            "assets/names_of_allah/99_names.json",
+            "assets/athkar/categories.json",
+            "assets/dhikr/daily_dhikr.json",
+            "assets/hadith/nawawi40.json",
+            "assets/hadith/qudsi40.json",
+            "assets/hadith/riyad.json",
+            "assets/stories/prophets.json",
+            "assets/islamic_info/info.json",
+            "assets/duas/duas.json",
+            "assets/history/history.json",
+            "assets/locations/cities.json"
+        )
+        assets.forEach { rel ->
+            val f = filePath(rel)
+            assertTrue("Missing or empty asset: $rel", f.exists() && f.length() > 100)
+        }
+    }
+
+    @Test
+    fun `all fonts exist`() {
+        val fonts = listOf(
+            "res/font/cairo_bold.ttf",
+            "res/font/tajawal_regular.ttf",
+            "res/font/tajawal_medium.ttf",
+            "res/font/space_grotesk_semibold.ttf",
+            "res/font/plus_jakarta_sans_regular.ttf",
+            "res/font/plus_jakarta_sans_medium.ttf",
+            "res/font/amiri_quran.ttf"
+        )
+        fonts.forEach { rel ->
+            val f = filePath(rel)
+            assertTrue("Missing font: $rel", f.exists() && f.length() > 1000)
+        }
+    }
+
+    @Test
+    fun `no raw hex colors in kotlin except allowed files`() {
+        val javaDir = filePath("java")
+        val regex = Regex("Color\\(0x[0-9A-Fa-f]{6,8}")
+        javaDir.walkTopDown()
+            .filter { it.extension == "kt" }
+            .filter { !it.path.contains("core/design/Color.kt") }
+            .filter { !it.path.contains("core/design/SakinahTokens.kt") }
+            .forEach { file ->
+                val content = file.readText()
+                assertFalse("Raw hex in ${file.path}", regex.containsMatchIn(content))
+            }
+    }
+
+    @Test
+    fun `arabic strings match english count`() {
+        val en = parseStrings(filePath("res/values/strings.xml"))
+        val ar = parseStrings(filePath("res/values-ar/strings.xml"))
+        val missingInAr = en.keys - ar.keys
+        assertTrue("Missing Arabic translations: $missingInAr", missingInAr.isEmpty())
+        assertFalse("Ruqyah English strings should be removed", en.keys.any { it.startsWith("ruqyah_") || it == "shortcut_ruqyah" })
+        assertFalse("Ruqyah Arabic strings should be removed", ar.keys.any { it.startsWith("ruqyah_") || it == "shortcut_ruqyah" })
+    }
+
+    @Test
+    fun `ruqyah files removed`() {
+        assertFalse(filePath("assets/ruqyah/ruqyah_text.json").exists())
+        assertFalse(filePath("assets/audio/ruqyah").exists())
+        assertFalse(filePath("java/com/logicart/sakinah/feature/ruqyah").exists())
+        assertFalse(filePath("java/com/logicart/sakinah/core/ruqyah").exists())
+        assertFalse(filePath("java/com/logicart/sakinah/core/audio/RuqyahPlayerService.kt").exists())
+    }
+
+    @Test
+    fun `no internet permission in manifest`() {
+        val manifest = filePath("AndroidManifest.xml").readText()
+        assertFalse("Unexpected INTERNET permission", manifest.contains("android.permission.INTERNET"))
+    }
+
+    private fun parseStrings(file: File): Map<String, String> {
+        val regex = Regex("""<string name="([^"]+)">(.*?)</string>""")
+        return regex.findAll(file.readText())
+            .associate { it.groupValues[1] to it.groupValues[2] }
+    }
+}

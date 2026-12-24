@@ -84,7 +84,7 @@
     <string name="about_version">الإصدار 1.0.0</string>
     <string name="about_copyright">© 2025 LogicArt</string>
     <string name="privacy_text">يعمل التطبيق بدون إنترنت تماماً. لا يجمع أي بيانات. لا يحتوي على إعلانات.</string>
-    <string name="share_app_text">جرّب سَكينة — مواقيت الصلاة والمصحف والأذكار. [URL placeholder]</string>
+    <string name="share_app_text">جرّب سَكينة — مواقيت الصلاة، المصحف، الأذكار، الأحاديث، الأدعية، والمزيد.\n\nhttps://logicart.app/sakinah</string>
     <string name="share_app_subject">سَكينة</string>
     <string name="home_next_prayer_label">الصلاة القادمة</string>
     <string name="home_shortcuts_title">اختصارات</string>
@@ -297,4 +297,16 @@
     <string name="history_articles_count">%1$d مقالاً</string>
     <string name="history_sources_label">المصادر</string>
     <string name="history_read_more">اقرأ المقال كاملاً</string>
+    <string name="ayah_of_day_title">آية اليوم</string>
+    <string name="ayah_of_day_read_more">اقرأ التفسير والتدبر</string>
+    <string name="ayah_of_day_screen_title">آية اليوم</string>
+    <string name="ayah_of_day_tafsir_label">التفسير</string>
+    <string name="ayah_of_day_tadabbur_label">التدبر</string>
+    <string name="ayah_of_day_read_in_mushaf">اقرأ في المصحف</string>
+    <string name="ayah_of_day_share_image">مشاركة كصورة</string>
+    <string name="ayah_of_day_share_text">مشاركة كنص</string>
+    <string name="ayah_of_day_copy_ayah">نسخ الآية</string>
+    <string name="ayah_of_day_copied">تم النسخ</string>
+    <string name="ayah_of_day_share_title">مشاركة آية اليوم</string>
+    <string name="ayah_of_day_surah_ayah_format">سورة %1$s · آية %2$s</string>
 </resources>

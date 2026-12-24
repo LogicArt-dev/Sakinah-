@@ -4,14 +4,20 @@
 
 An offline-first Islamic companion app for Android, built with Kotlin and Jetpack Compose.
 
-## Features (v1.0.0)
+## Features (v1.0.3)
 
 - **Prayer Times** — Accurate offline calculation using Adhan library, 12 calculation methods, DST-aware
-- **Notifications** — Silent prayer alerts, pre-adhan reminders, no internet needed
-- **Adhan Audio** — Sheikh Nasr El-Din Tobar's Adhan (bundled offline)
+- **Notifications** — Silent prayer alerts, pre-adhan reminders, daily dhikr, no internet needed
+- **Adhan Audio** — Sheikh Nasr El-Din Tobar's Adhan (via `./scripts/setup_audio.sh`)
 - **Quran** — Full Madinah Mushaf (604 pages) + Ayah view + Amiri Quran font
+- **Ayah of the Day** — Daily rotating verse with Tafseer Muyassar and Tadabbur
 - **Qibla** — Live compass with calibration prompt + manual mode
 - **Athkar** — 62 authentic athkar in 8 categories with tap counter + haptics
+- **Hadith** — 40 Nawawi, 40 Qudsi, and Riyad as-Salihin
+- **Prophet & Quranic Stories** — Curated stories with sources
+- **Islamic Info** — Categorized foundational Islamic articles
+- **Duas** — Categorized authentic supplications with transliteration and translation
+- **History of the Ummah** — Thematic Islamic history articles with classical sources
 - **Themes** — Logic Mode (calm/light) + Art Mode (dark/glow)
 - **Bilingual** — Arabic + English with auto-detection and manual switch
 - **App Lock** — Biometric protection
@@ -43,6 +49,7 @@ An offline-first Islamic companion app for Android, built with Kotlin and Jetpac
 ## Building
 
 ```bash
+./scripts/setup_audio.sh
 ./gradlew assembleDebug
 ```
 

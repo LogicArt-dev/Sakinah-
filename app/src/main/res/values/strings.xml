@@ -84,7 +84,7 @@
     <string name="about_version">Version 1.0.0</string>
     <string name="about_copyright">© 2025 LogicArt</string>
     <string name="privacy_text">Sakinah works completely offline. It does not collect any data. It contains no ads.</string>
-    <string name="share_app_text">Try Sakinah — prayer times, Quran, and athkar. [URL placeholder]</string>
+    <string name="share_app_text">Try Sakinah — prayer times, Quran, athkar, hadith, duas, and more.\n\nhttps://logicart.app/sakinah</string>
     <string name="share_app_subject">Sakinah</string>
     <string name="home_next_prayer_label">Next Prayer</string>
     <string name="home_shortcuts_title">Shortcuts</string>
@@ -297,4 +297,16 @@
     <string name="history_articles_count">%1$d articles</string>
     <string name="history_sources_label">Sources</string>
     <string name="history_read_more">Read full article</string>
+    <string name="ayah_of_day_title">Ayah of the Day</string>
+    <string name="ayah_of_day_read_more">Read tafsir &amp; reflection</string>
+    <string name="ayah_of_day_screen_title">Ayah of the Day</string>
+    <string name="ayah_of_day_tafsir_label">Tafsir</string>
+    <string name="ayah_of_day_tadabbur_label">Reflection</string>
+    <string name="ayah_of_day_read_in_mushaf">Read in Mushaf</string>
+    <string name="ayah_of_day_share_image">Share as Image</string>
+    <string name="ayah_of_day_share_text">Share as Text</string>
+    <string name="ayah_of_day_copy_ayah">Copy Ayah</string>
+    <string name="ayah_of_day_copied">Copied</string>
+    <string name="ayah_of_day_share_title">Share Ayah of the Day</string>
+    <string name="ayah_of_day_surah_ayah_format">Surah %1$s · Ayah %2$s</string>
 </resources>

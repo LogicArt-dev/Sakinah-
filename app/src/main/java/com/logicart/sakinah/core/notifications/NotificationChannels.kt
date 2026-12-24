@@ -60,7 +60,12 @@ object NotificationChannels {
         }
 
         manager.createNotificationChannels(
-            listOf(prayerChannel, preAdhanChannel, dailyDhikrChannel, adhanPlaybackChannel)
+            listOf(
+                prayerChannel,
+                preAdhanChannel,
+                dailyDhikrChannel,
+                adhanPlaybackChannel
+            )
         )
     }
 }

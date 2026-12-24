@@ -7,6 +7,8 @@ import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.NextPrayerData
 import com.logicart.sakinah.core.prayer.PrayerEngine
 import com.logicart.sakinah.core.prayer.PrayerTimesData
+import com.logicart.sakinah.core.quran.AyahOfDayLoader
+import com.logicart.sakinah.core.quran.ResolvedAyahOfDay
 import com.logicart.sakinah.core.utils.AllahName
 import com.logicart.sakinah.core.utils.NamesOfAllahLoader
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,6 +42,7 @@ class HomeViewModel @Inject constructor(
         val times: PrayerTimesData? = null,
         val now: LocalDateTime = LocalDateTime.now(),
         val todayName: AllahName? = null,
+        val todayAyah: ResolvedAyahOfDay? = null,
         val locationName: String = "",
         val isInitialLoading: Boolean = true
     )
@@ -56,15 +59,36 @@ class HomeViewModel @Inject constructor(
         val times = prayerEngine.calculate(lat, lng, now.toLocalDate(), method, madhab)
         val next = prayerEngine.nextPrayer(lat, lng, now, method, madhab)
         val todayName = NamesOfAllahLoader.todayName(context, now.dayOfYear)
+        val todayAyah = getOrLoadTodayAyah(now.dayOfYear)
         UiState(
             nextPrayer = next,
             times = times,
             now = now,
             todayName = todayName,
+            todayAyah = todayAyah,
             locationName = locName,
             isInitialLoading = false
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState())
+
+    @Volatile
+    private var cachedDayOfYear: Int = -1
+    @Volatile
+    private var cachedTodayAyah: ResolvedAyahOfDay? = null
+
+    private fun getOrLoadTodayAyah(dayOfYear: Int): ResolvedAyahOfDay? {
+        if (cachedDayOfYear == dayOfYear && cachedTodayAyah != null) {
+            return cachedTodayAyah
+        }
+        val resolved = runCatching {
+            AyahOfDayLoader.todayAyah(context, dayOfYear)?.let { meta ->
+                AyahOfDayLoader.resolve(context, meta)
+            }
+        }.getOrNull()
+        cachedDayOfYear = dayOfYear
+        cachedTodayAyah = resolved
+        return resolved
+    }
 
     fun refreshLocation() {
         // Placeholder for future manual refresh; currently reads reactively from DataStore.
