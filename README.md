@@ -44,13 +44,18 @@ An offline-first Islamic companion app for Android, built with Kotlin and Jetpac
 ## Requirements
 
 - Android 7.0+ (API 24+)
+- JDK 21 (Temurin) for building from source
 - No internet required for core features
 
 ## Building
 
 ```bash
+# Optional: fetch tobar_adhan.mp3 if not already present in app/src/main/assets/audio/
 ./scripts/setup_audio.sh
+
+# Build Debug APK and run unit tests
 ./gradlew assembleDebug
+./gradlew :app:testDebugUnitTest
 ```
 
 The APK will be at `app/build/outputs/apk/debug/app-debug.apk`.

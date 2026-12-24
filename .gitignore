@@ -1,16 +1,8 @@
-*.iml
+# Gradle & Kotlin
 .gradle
 .gradle/
 .kotlin
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-Thumbs.db
+.kotlin/
 /build
 build/
 app/build/
@@ -18,26 +10,36 @@ app/build/
 /captures
 .externalNativeBuild
 .cxx
+.cxx/
+*.log
+
+# IDE & OS
+.idea/
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local secrets & signing
+/local.properties
 local.properties
 .env
 debug.keystore
-.android-preview/
-
-# Large audio assets (kept on disk for APK builds; fetch via scripts/setup_audio.sh)
-*.mp3
-*.m4a
-*.wav
-*.ogg
-*.aac
-*.flac
-
-# Chat uploads / build artifacts
-public/
-*.apk
-*.aab
 *.keystore
 *.jks
 
-# Android Studio
-.idea/
+# Build outputs (do NOT ignore source assets in app/src/main/assets/)
+*.apk
+*.aab
+.android-preview/
 
+# Chat uploads
+public/
+
+# Keep all app assets tracked (including audio/*.mp3)
+!app/src/main/assets/**
