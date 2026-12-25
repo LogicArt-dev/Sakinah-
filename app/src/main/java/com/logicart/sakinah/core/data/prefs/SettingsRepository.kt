@@ -6,12 +6,15 @@ import androidx.datastore.preferences.core.edit
 import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.core.prayer.AsrMadhab
 import com.logicart.sakinah.core.prayer.PrayerMethod
+import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.quran.QuranFontChoice
 import com.logicart.sakinah.core.quran.QuranViewMode
 import com.logicart.sakinah.core.quran.WordSpacing
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -350,7 +353,107 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[PreferenceKeys.QURAN_LAST_PAGE] = page.coerceIn(1, 604) }
     }
 
+    // Per-Prayer Settings
+    fun perPrayerSettingsFlow(prayer: PrayerName): Flow<PerPrayerSettings> =
+        dataStore.data.map { prefs -> resolvePerPrayerSettings(prefs, prayer) }
+
+    fun allPerPrayerSettingsFlow(): Flow<Map<PrayerName, PerPrayerSettings>> =
+        dataStore.data.map { prefs ->
+            PerPrayerSettings.CONFIGURABLE_PRAYERS.associateWith { prayer ->
+                resolvePerPrayerSettings(prefs, prayer)
+            }
+        }
+
+    suspend fun getPerPrayerSettings(prayer: PrayerName): PerPrayerSettings {
+        ensurePerPrayerMigrated()
+        return dataStore.data.map { prefs -> resolvePerPrayerSettings(prefs, prayer) }.first()
+    }
+
+    suspend fun setPerPrayerSettings(prayer: PrayerName, settings: PerPrayerSettings) {
+        val key = preferenceKeyFor(prayer) ?: return
+        val sanitized = settings.copy(
+            preReminderMinutes = settings.preReminderMinutes.coerceIn(5, 60)
+        )
+        dataStore.edit { prefs ->
+            prefs[key] = json.encodeToString(sanitized)
+            prefs[PreferenceKeys.PRAYER_SETTINGS_MIGRATED] = true
+        }
+    }
+
+    suspend fun ensurePerPrayerMigrated() {
+        val alreadyMigrated = dataStore.data.map {
+            it[PreferenceKeys.PRAYER_SETTINGS_MIGRATED] ?: false
+        }.first()
+        if (alreadyMigrated) return
+
+        dataStore.edit { prefs ->
+            if (prefs[PreferenceKeys.PRAYER_SETTINGS_MIGRATED] == true) return@edit
+            PerPrayerSettings.CONFIGURABLE_PRAYERS.forEach { prayer ->
+                val key = preferenceKeyFor(prayer) ?: return@forEach
+                if (prefs[key] == null) {
+                    val migrated = computeMigratedDefaults(prefs, prayer)
+                    prefs[key] = json.encodeToString(migrated)
+                }
+            }
+            prefs[PreferenceKeys.PRAYER_SETTINGS_MIGRATED] = true
+        }
+    }
+
+    private fun resolvePerPrayerSettings(prefs: Preferences, prayer: PrayerName): PerPrayerSettings {
+        val key = preferenceKeyFor(prayer) ?: return PerPrayerSettings()
+        val raw = prefs[key]
+        if (raw != null) {
+            return runCatching { json.decodeFromString<PerPrayerSettings>(raw) }
+                .getOrElse { computeMigratedDefaults(prefs, prayer) }
+        }
+        return computeMigratedDefaults(prefs, prayer)
+    }
+
+    private fun computeMigratedDefaults(prefs: Preferences, prayer: PrayerName): PerPrayerSettings {
+        val legacyAdhan = prefs[PreferenceKeys.ADHAN_AUDIO_ENABLED] ?: false
+        val legacyPrepMaster = prefs[PreferenceKeys.PREP_REMINDERS_ENABLED] ?: false
+        val legacyPreAdhan = prefs[PreferenceKeys.PRE_ADHAN_ENABLED] ?: false
+        val legacyPrepPerPrayer = when (prayer) {
+            PrayerName.FAJR -> prefs[PreferenceKeys.PREP_FAJR_ENABLED] ?: true
+            PrayerName.DHUHR -> prefs[PreferenceKeys.PREP_DHUHR_ENABLED] ?: true
+            PrayerName.ASR -> prefs[PreferenceKeys.PREP_ASR_ENABLED] ?: true
+            PrayerName.MAGHRIB -> prefs[PreferenceKeys.PREP_MAGHRIB_ENABLED] ?: true
+            PrayerName.ISHA -> prefs[PreferenceKeys.PREP_ISHA_ENABLED] ?: true
+            PrayerName.SUNRISE -> false
+        }
+        val preEnabled = when {
+            legacyPrepMaster -> legacyPrepPerPrayer
+            legacyPreAdhan -> true
+            else -> false
+        }
+        val preMinutes = when {
+            legacyPrepMaster -> (prefs[PreferenceKeys.PREP_LEAD_MINUTES] ?: DEFAULT_PREP_LEAD_MINUTES).coerceIn(5, 60)
+            legacyPreAdhan -> (prefs[PreferenceKeys.PRE_ADHAN_MINUTES] ?: 10).coerceIn(5, 60)
+            else -> PerPrayerSettings.DEFAULT_PRE_REMINDER_MINUTES
+        }
+        return PerPrayerSettings(
+            adhanEnabled = legacyAdhan,
+            muezzinId = PerPrayerSettings.DEFAULT_MUEZZIN_ID,
+            preReminderEnabled = preEnabled,
+            preReminderMinutes = preMinutes,
+            notificationEnabled = true
+        )
+    }
+
+    private fun preferenceKeyFor(prayer: PrayerName) = when (prayer) {
+        PrayerName.FAJR -> PreferenceKeys.PRAYER_SETTINGS_FAJR
+        PrayerName.DHUHR -> PreferenceKeys.PRAYER_SETTINGS_DHUHR
+        PrayerName.ASR -> PreferenceKeys.PRAYER_SETTINGS_ASR
+        PrayerName.MAGHRIB -> PreferenceKeys.PRAYER_SETTINGS_MAGHRIB
+        PrayerName.ISHA -> PreferenceKeys.PRAYER_SETTINGS_ISHA
+        PrayerName.SUNRISE -> null
+    }
+
     companion object {
+        private val json = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
         const val DEFAULT_ADHAN_VOLUME = 0.9f
         const val DEFAULT_SALAWAT_START_HOUR = 8
         const val DEFAULT_SALAWAT_END_HOUR = 22

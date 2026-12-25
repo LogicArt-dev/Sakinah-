@@ -18,8 +18,11 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.notifications.NotificationChannels
+import com.logicart.sakinah.core.notifications.PrayerColors
+import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -67,12 +70,16 @@ class AdhanPlayerService : Service() {
 
             ACTION_PLAY_ADHAN -> {
                 val previewMode = intent.getBooleanExtra(EXTRA_PREVIEW_MODE, false)
-                if (!promoteToForeground()) {
+                val muezzinId = intent.getStringExtra(EXTRA_MUEZZIN_ID) ?: PerPrayerSettings.DEFAULT_MUEZZIN_ID
+                val prayerNameStr = intent.getStringExtra(EXTRA_PRAYER_NAME)
+                val muezzin = MuezzinRegistry.byId(muezzinId)
+                val prayer = prayerNameStr?.let { runCatching { PrayerName.valueOf(it) }.getOrNull() }
+                if (!promoteToForeground(muezzin, prayer)) {
                     postErrorNotification()
                     stopAndSelf()
                     return START_NOT_STICKY
                 }
-                startAdhanPlayback(previewMode)
+                startAdhanPlayback(previewMode = previewMode, requestedMuezzin = muezzin)
                 return START_NOT_STICKY
             }
 
@@ -83,9 +90,9 @@ class AdhanPlayerService : Service() {
         }
     }
 
-    private fun promoteToForeground(): Boolean {
+    private fun promoteToForeground(muezzin: Muezzin, prayer: PrayerName?): Boolean {
         return try {
-            val notification = buildNotification()
+            val notification = buildNotification(muezzin, prayer)
             val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             } else {
@@ -99,7 +106,7 @@ class AdhanPlayerService : Service() {
         }
     }
 
-    private fun startAdhanPlayback(previewMode: Boolean) {
+    private fun startAdhanPlayback(previewMode: Boolean, requestedMuezzin: Muezzin) {
         if (mediaPlayer?.isPlaying == true || !isPreparingOrPlaying.compareAndSet(false, true)) {
             Timber.d("Adhan already playing or preparing; ignoring duplicate trigger")
             return
@@ -123,9 +130,9 @@ class AdhanPlayerService : Service() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
 
-                val cachedFile = resolvePlayableAdhanFile(this@AdhanPlayerService)
+                val cachedFile = resolvePlayableAdhanFileWithFallback(this@AdhanPlayerService, requestedMuezzin)
                 if (cachedFile == null) {
-                    Timber.w("Adhan audio file missing: %s", ASSET_PATH)
+                    Timber.w("Adhan audio file missing for requested=%s and fallback=%s", requestedMuezzin.assetPath, MuezzinRegistry.TOBAR.assetPath)
                     withContext(Dispatchers.Main.immediate) {
                         postErrorNotification()
                         stopAndSelf()
@@ -195,18 +202,29 @@ class AdhanPlayerService : Service() {
         }
     }
 
-    private fun resolvePlayableAdhanFile(context: Context): File? {
-        val outFile = File(context.cacheDir, CACHE_FILE_NAME)
+    private fun resolvePlayableAdhanFileWithFallback(context: Context, requested: Muezzin): File? {
+        resolvePlayableAdhanFile(context, requested)?.let { return it }
+        if (requested.id != MuezzinRegistry.TOBAR.id) {
+            Timber.w("Muezzin asset %s missing; falling back to %s", requested.assetPath, MuezzinRegistry.TOBAR.assetPath)
+            return resolvePlayableAdhanFile(context, MuezzinRegistry.TOBAR)
+        }
+        return null
+    }
+
+    private fun resolvePlayableAdhanFile(context: Context, muezzin: Muezzin): File? {
+        val outFile = File(context.cacheDir, muezzin.cacheFileName)
         if (outFile.exists() && outFile.length() > MIN_VALID_CACHE_BYTES) {
             Timber.d("Reusing cached Adhan file: %s (%d bytes)", outFile.absolutePath, outFile.length())
             return outFile
         }
-        val bundledFiles = runCatching { context.assets.list(ASSET_DIR) }.getOrNull().orEmpty()
-        if (!bundledFiles.contains(CACHE_FILE_NAME)) {
+        val dir = muezzin.assetPath.substringBeforeLast('/', ASSET_DIR)
+        val fileName = muezzin.assetPath.substringAfterLast('/')
+        val bundledFiles = runCatching { context.assets.list(dir) }.getOrNull().orEmpty()
+        if (!bundledFiles.contains(fileName)) {
             return null
         }
         return try {
-            context.assets.open(ASSET_PATH).use { input ->
+            context.assets.open(muezzin.assetPath).use { input ->
                 FileOutputStream(outFile).use { output ->
                     val buffer = ByteArray(8 * 1024)
                     var read: Int
@@ -224,7 +242,7 @@ class AdhanPlayerService : Service() {
                 null
             }
         } catch (err: Exception) {
-            Timber.w(err, "Unable to copy Adhan asset %s to cache", ASSET_PATH)
+            Timber.w(err, "Unable to copy Adhan asset %s to cache", muezzin.assetPath)
             runCatching { if (outFile.exists()) outFile.delete() }
             null
         }
@@ -238,10 +256,21 @@ class AdhanPlayerService : Service() {
             ) == PackageManager.PERMISSION_GRANTED
             if (!granted) return
         }
+        val errorColor = PrayerColors.argbForError()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(
+            context = this,
+            cacheKey = "adhan_error",
+            accentArgb = errorColor
+        )
+        val body = getString(R.string.adhan_error_body)
         val notification = NotificationCompat.Builder(this, NotificationChannels.CHANNEL_PRAYER)
             .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(errorColor)
+            .setColorized(true)
             .setContentTitle(getString(R.string.adhan_error_title))
-            .setContentText(getString(R.string.adhan_error_body))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(createOpenAppPendingIntent())
@@ -326,7 +355,7 @@ class AdhanPlayerService : Service() {
         )
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(muezzin: Muezzin, prayer: PrayerName?): Notification {
         val stopPendingIntent = PendingIntent.getService(
             this,
             STOP_REQUEST_CODE,
@@ -334,10 +363,17 @@ class AdhanPlayerService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val accentColor = prayer?.let { PrayerColors.argbFor(it) } ?: PrayerColors.argbForSalawat()
+        val largeIcon = prayer?.let { PrayerColors.renderPrayerLargeIcon(this, it) }
+            ?: PrayerColors.renderBrandedLargeIcon(this, "adhan_default", accentColor)
+
         return NotificationCompat.Builder(this, NotificationChannels.CHANNEL_ADHAN_PLAYBACK)
             .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
             .setContentTitle(getString(R.string.adhan_playing_title))
-            .setContentText(getString(R.string.adhan_playing_body))
+            .setContentText(getString(muezzin.nameRes))
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -357,12 +393,12 @@ class AdhanPlayerService : Service() {
         const val ACTION_PLAY_ADHAN = "com.logicart.sakinah.action.PLAY_ADHAN"
         const val ACTION_STOP_ADHAN = "com.logicart.sakinah.action.STOP_ADHAN"
         const val EXTRA_PREVIEW_MODE = "extra_preview_mode"
+        const val EXTRA_MUEZZIN_ID = "extra_muezzin_id"
+        const val EXTRA_PRAYER_NAME = "extra_prayer_name"
         const val NOTIFICATION_ID = 9001
         const val NOTIFICATION_ID_ERROR = 9004
 
         private const val ASSET_DIR = "audio"
-        private const val CACHE_FILE_NAME = "tobar_adhan.mp3"
-        private const val ASSET_PATH = "$ASSET_DIR/$CACHE_FILE_NAME"
         private const val MIN_VALID_CACHE_BYTES = 10_000L
         private const val DEFAULT_VOLUME = 0.9f
         private const val WAKE_LOCK_TAG = "sakinah:adhan_playback"
@@ -371,10 +407,19 @@ class AdhanPlayerService : Service() {
         private const val CONTENT_REQUEST_CODE = 9002
         private const val STOP_REQUEST_CODE = 9003
 
-        fun startIntent(context: Context, previewMode: Boolean = false): Intent {
+        fun startIntent(
+            context: Context,
+            muezzinId: String = PerPrayerSettings.DEFAULT_MUEZZIN_ID,
+            previewMode: Boolean = false,
+            prayerName: String? = null
+        ): Intent {
             return Intent(context, AdhanPlayerService::class.java).apply {
                 action = ACTION_PLAY_ADHAN
+                putExtra(EXTRA_MUEZZIN_ID, muezzinId)
                 putExtra(EXTRA_PREVIEW_MODE, previewMode)
+                if (prayerName != null) {
+                    putExtra(EXTRA_PRAYER_NAME, prayerName)
+                }
             }
         }
 

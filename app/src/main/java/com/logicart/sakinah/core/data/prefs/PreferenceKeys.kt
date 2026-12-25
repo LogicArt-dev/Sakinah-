@@ -54,4 +54,12 @@ object PreferenceKeys {
     val PREP_QIYAM_ENABLED = booleanPreferencesKey("prep_qiyam_enabled")
     val PREP_LEAD_MINUTES = intPreferencesKey("prep_lead_minutes")         // default 15
     val PREP_QIYAM_LEAD_MINUTES = intPreferencesKey("prep_qiyam_lead_minutes") // default 30
+
+    // Per-Prayer Settings
+    val PRAYER_SETTINGS_FAJR = stringPreferencesKey("prayer_settings_fajr")
+    val PRAYER_SETTINGS_DHUHR = stringPreferencesKey("prayer_settings_dhuhr")
+    val PRAYER_SETTINGS_ASR = stringPreferencesKey("prayer_settings_asr")
+    val PRAYER_SETTINGS_MAGHRIB = stringPreferencesKey("prayer_settings_maghrib")
+    val PRAYER_SETTINGS_ISHA = stringPreferencesKey("prayer_settings_isha")
+    val PRAYER_SETTINGS_MIGRATED = booleanPreferencesKey("prayer_settings_migrated_v1")
 }

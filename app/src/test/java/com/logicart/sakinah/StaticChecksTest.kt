@@ -78,6 +78,8 @@ class StaticChecksTest {
             "assets/history/history.json",
             "assets/locations/cities.json",
             "assets/audio/tobar_adhan.mp3",
+            "assets/audio/warda_adhan.mp3",
+            "assets/audio/jazi_adhan.mp3",
             "assets/audio/reminders/salawat.mp3",
             "assets/audio/reminders/prep_fajr.mp3",
             "assets/audio/reminders/prep_dhuhr.mp3",
@@ -141,7 +143,9 @@ class StaticChecksTest {
         val en = parseStrings(filePath("res/values/strings.xml"))
         val ar = parseStrings(filePath("res/values-ar/strings.xml"))
         val missingInAr = en.keys - ar.keys
+        val extraInAr = ar.keys - en.keys
         assertTrue("Missing Arabic translations: $missingInAr", missingInAr.isEmpty())
+        assertTrue("Extra Arabic keys missing in English: $extraInAr", extraInAr.isEmpty())
         assertFalse("Ruqyah English strings should be removed", en.keys.any { it.startsWith("ruqyah_") || it == "shortcut_ruqyah" })
         assertFalse("Ruqyah Arabic strings should be removed", ar.keys.any { it.startsWith("ruqyah_") || it == "shortcut_ruqyah" })
     }
@@ -153,6 +157,15 @@ class StaticChecksTest {
         assertFalse(filePath("java/com/logicart/sakinah/feature/ruqyah").exists())
         assertFalse(filePath("java/com/logicart/sakinah/core/ruqyah").exists())
         assertFalse(filePath("java/com/logicart/sakinah/core/audio/RuqyahPlayerService.kt").exists())
+    }
+
+    @Test
+    fun `settings test buttons removed`() {
+        val settingsScreen = filePath("java/com/logicart/sakinah/feature/settings/SettingsScreen.kt").readText()
+        assertFalse(settingsScreen.contains("settings_adhan_test_item"))
+        assertFalse(settingsScreen.contains("settings_adhan_test_now_item"))
+        assertFalse(settingsScreen.contains("settings_salawat_test_item"))
+        assertFalse(settingsScreen.contains("settings_prep_test_item"))
     }
 
     @Test

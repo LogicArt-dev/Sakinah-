@@ -21,6 +21,8 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.notifications.NotificationChannels
+import com.logicart.sakinah.core.notifications.PrayerColors
+import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.main.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,22 +64,23 @@ class ReminderAudioService : Service() {
 
         val type = intent.getStringExtra(EXTRA_TYPE) ?: TYPE_SALAWAT
         val prayer = intent.getStringExtra(EXTRA_PRAYER)
+        val suppressAlert = intent.getBooleanExtra(EXTRA_SUPPRESS_ALERT_NOTIFICATION, false)
         val isFriday = LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY
         val title = resolveNotificationTitle(this, type, prayer, isFriday)
         val bodyText = resolveReminderText(this, type, prayer, isFriday)
 
-        if (!promoteToForeground(title, bodyText)) {
+        if (!promoteToForeground(title, bodyText, type, prayer)) {
             stopAndSelf()
             return START_NOT_STICKY
         }
 
-        playReminder(title, bodyText, type, prayer, isFriday)
+        playReminder(title, bodyText, type, prayer, isFriday, suppressAlert)
         return START_NOT_STICKY
     }
 
-    private fun promoteToForeground(title: String, body: String): Boolean {
+    private fun promoteToForeground(title: String, body: String, type: String, prayer: String?): Boolean {
         return try {
-            val notification = buildNotification(title, body, ongoing = true)
+            val notification = buildNotification(title, body, type, prayer, ongoing = true)
             val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             } else {
@@ -96,7 +99,8 @@ class ReminderAudioService : Service() {
         bodyText: String,
         type: String,
         prayer: String?,
-        isFriday: Boolean
+        isFriday: Boolean,
+        suppressAlert: Boolean
     ) {
         if (!isActive.compareAndSet(false, true)) {
             Timber.d("ReminderAudioService already active; ignoring duplicate trigger")
@@ -104,7 +108,9 @@ class ReminderAudioService : Service() {
         }
 
         acquireWakeLock()
-        postAlertNotification(title, bodyText)
+        if (!suppressAlert) {
+            postAlertNotification(title, bodyText, type, prayer)
+        }
 
         timeoutJob?.cancel()
         timeoutJob = serviceScope.launch {
@@ -263,7 +269,7 @@ class ReminderAudioService : Service() {
         }
     }
 
-    private fun postAlertNotification(title: String, body: String) {
+    private fun postAlertNotification(title: String, body: String, type: String, prayer: String?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 this,
@@ -271,7 +277,7 @@ class ReminderAudioService : Service() {
             ) == PackageManager.PERMISSION_GRANTED
             if (!granted) return
         }
-        val alert = buildNotification(title, body, ongoing = false)
+        val alert = buildNotification(title, body, type, prayer, ongoing = false)
         runCatching {
             NotificationManagerCompat.from(this).notify(NOTIFICATION_ID_ALERT, alert)
         }.onFailure { err ->
@@ -279,7 +285,13 @@ class ReminderAudioService : Service() {
         }
     }
 
-    private fun buildNotification(title: String, body: String, ongoing: Boolean): Notification {
+    private fun buildNotification(
+        title: String,
+        body: String,
+        type: String,
+        prayer: String?,
+        ongoing: Boolean
+    ): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -289,8 +301,23 @@ class ReminderAudioService : Service() {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val parsedPrayer = prayer?.let { runCatching { PrayerName.valueOf(it) }.getOrNull() }
+        val accentColor = when {
+            type == TYPE_SALAWAT -> PrayerColors.argbForSalawat()
+            prayer == "QIYAM" -> PrayerColors.argbForQiyam()
+            parsedPrayer != null -> PrayerColors.argbFor(parsedPrayer)
+            else -> PrayerColors.argbForSalawat()
+        }
+        val largeIcon = when {
+            parsedPrayer != null -> PrayerColors.renderPrayerLargeIcon(this, parsedPrayer)
+            prayer == "QIYAM" -> PrayerColors.renderBrandedLargeIcon(this, "reminder_qiyam", accentColor)
+            else -> PrayerColors.renderBrandedLargeIcon(this, "reminder_salawat", accentColor)
+        }
         return NotificationCompat.Builder(this, NotificationChannels.CHANNEL_AUDIO_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -356,6 +383,7 @@ class ReminderAudioService : Service() {
         const val ACTION_PLAY_REMINDER = "com.logicart.sakinah.action.PLAY_REMINDER"
         const val EXTRA_TYPE = "extra_type"
         const val EXTRA_PRAYER = "extra_prayer"
+        const val EXTRA_SUPPRESS_ALERT_NOTIFICATION = "extra_suppress_alert_notification"
         const val TYPE_SALAWAT = "SALAWAT"
         const val TYPE_PREP = "PREP"
 
@@ -370,10 +398,16 @@ class ReminderAudioService : Service() {
         private const val SAFETY_TIMEOUT_MS = 30_000L
         private const val REMINDER_VOLUME = 0.9f
 
-        fun startIntent(context: Context, type: String, prayer: String? = null): Intent {
+        fun startIntent(
+            context: Context,
+            type: String,
+            prayer: String? = null,
+            suppressAlertNotification: Boolean = false
+        ): Intent {
             return Intent(context, ReminderAudioService::class.java).apply {
                 action = ACTION_PLAY_REMINDER
                 putExtra(EXTRA_TYPE, type)
+                putExtra(EXTRA_SUPPRESS_ALERT_NOTIFICATION, suppressAlertNotification)
                 if (prayer != null) {
                     putExtra(EXTRA_PRAYER, prayer)
                 }

@@ -1,11 +1,9 @@
 package com.logicart.sakinah.feature.settings
 
 import android.content.Context
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.logicart.sakinah.core.audio.AdhanPlayerService
-import com.logicart.sakinah.core.audio.ReminderAudioService
+import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.data.prefs.SalawatIntensity
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
@@ -20,6 +18,7 @@ import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
 import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
 import com.logicart.sakinah.core.prayer.AsrMadhab
 import com.logicart.sakinah.core.prayer.PrayerMethod
+import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.security.AppLockState
 import com.logicart.sakinah.core.security.BiometricAuthManager
 import com.logicart.sakinah.core.utils.SakinahLocaleManager
@@ -31,7 +30,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
@@ -69,17 +67,16 @@ class SettingsViewModel @Inject constructor(
     val notificationsEnabled: StateFlow<Boolean> = settingsRepository.notificationsEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    val preAdhanEnabled: StateFlow<Boolean> = settingsRepository.preAdhanEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    val preAdhanMinutes: StateFlow<Int> = settingsRepository.preAdhanMinutes
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 10)
-
-    val adhanAudioEnabled: StateFlow<Boolean> = settingsRepository.adhanAudioEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
     val adhanVolume: StateFlow<Float> = settingsRepository.adhanVolume
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_ADHAN_VOLUME)
+
+    val allPerPrayerSettings: StateFlow<Map<PrayerName, PerPrayerSettings>> =
+        settingsRepository.allPerPrayerSettingsFlow()
+            .stateIn(
+                viewModelScope,
+                SharingStarted.Eagerly,
+                PerPrayerSettings.CONFIGURABLE_PRAYERS.associateWith { PerPrayerSettings() }
+            )
 
     val focusModeEnabled: StateFlow<Boolean> = settingsRepository.focusModeEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -109,30 +106,9 @@ class SettingsViewModel @Inject constructor(
     val salawatEndHour: StateFlow<Int> = settingsRepository.salawatEndHour
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_SALAWAT_END_HOUR)
 
-    // Pre-Prayer Preparation Reminders
-    val prepRemindersEnabled: StateFlow<Boolean> = settingsRepository.prepRemindersEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    val prepFajrEnabled: StateFlow<Boolean> = settingsRepository.prepFajrEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
-    val prepDhuhrEnabled: StateFlow<Boolean> = settingsRepository.prepDhuhrEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
-    val prepAsrEnabled: StateFlow<Boolean> = settingsRepository.prepAsrEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
-    val prepMaghribEnabled: StateFlow<Boolean> = settingsRepository.prepMaghribEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
-    val prepIshaEnabled: StateFlow<Boolean> = settingsRepository.prepIshaEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
+    // Qiyam Preparation Reminder
     val prepQiyamEnabled: StateFlow<Boolean> = settingsRepository.prepQiyamEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    val prepLeadMinutes: StateFlow<Int> = settingsRepository.prepLeadMinutes
-        .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_PREP_LEAD_MINUTES)
 
     val prepQiyamLeadMinutes: StateFlow<Int> = settingsRepository.prepQiyamLeadMinutes
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_PREP_QIYAM_LEAD_MINUTES)
@@ -207,53 +183,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setPreAdhanEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setPreAdhanEnabled(enabled)
-            alarmScheduler.rescheduleAll()
-        }
-    }
-
-    fun setPreAdhanMinutes(minutes: Int) {
-        viewModelScope.launch {
-            settingsRepository.setPreAdhanMinutes(minutes)
-            alarmScheduler.rescheduleAll()
-        }
-    }
-
-    fun setAdhanAudioEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setAdhanAudioEnabled(enabled)
-            alarmScheduler.rescheduleAll()
-            NextPrayerWidgetProvider.requestUpdate(appContext)
-        }
-    }
-
     fun setAdhanVolume(volume: Float) {
         viewModelScope.launch {
             settingsRepository.setAdhanVolume(volume.coerceIn(0f, 1f))
-        }
-    }
-
-    fun testAdhanSound(context: Context) {
-        try {
-            ContextCompat.startForegroundService(
-                context,
-                AdhanPlayerService.startIntent(context, previewMode = true)
-            )
-        } catch (err: Exception) {
-            Timber.e(err, "Failed to start Adhan preview playback")
-        }
-    }
-
-    fun testAdhanNow(context: Context) {
-        try {
-            ContextCompat.startForegroundService(
-                context,
-                AdhanPlayerService.startIntent(context, previewMode = false)
-            )
-        } catch (err: Exception) {
-            Timber.e(err, "Failed to start full Adhan test playback")
         }
     }
 
@@ -324,70 +256,10 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun testSalawatReminder(context: Context) {
-        try {
-            ContextCompat.startForegroundService(
-                context,
-                ReminderAudioService.startIntent(context, type = ReminderAudioService.TYPE_SALAWAT)
-            )
-        } catch (err: Exception) {
-            Timber.e(err, "Failed to start Salawat reminder test")
-        }
-    }
-
-    // Pre-Prayer Preparation Reminders controls
-    fun setPrepRemindersEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setPrepRemindersEnabled(enabled)
-            preparationReminderScheduler.rescheduleAll()
-        }
-    }
-
-    fun setPrepFajrEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setPrepFajrEnabled(enabled)
-            preparationReminderScheduler.rescheduleAll()
-        }
-    }
-
-    fun setPrepDhuhrEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setPrepDhuhrEnabled(enabled)
-            preparationReminderScheduler.rescheduleAll()
-        }
-    }
-
-    fun setPrepAsrEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setPrepAsrEnabled(enabled)
-            preparationReminderScheduler.rescheduleAll()
-        }
-    }
-
-    fun setPrepMaghribEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setPrepMaghribEnabled(enabled)
-            preparationReminderScheduler.rescheduleAll()
-        }
-    }
-
-    fun setPrepIshaEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setPrepIshaEnabled(enabled)
-            preparationReminderScheduler.rescheduleAll()
-        }
-    }
-
+    // Qiyam Preparation Reminder controls
     fun setPrepQiyamEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setPrepQiyamEnabled(enabled)
-            preparationReminderScheduler.rescheduleAll()
-        }
-    }
-
-    fun setPrepLeadMinutes(minutes: Int) {
-        viewModelScope.launch {
-            settingsRepository.setPrepLeadMinutes(minutes)
             preparationReminderScheduler.rescheduleAll()
         }
     }
@@ -396,21 +268,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setPrepQiyamLeadMinutes(minutes)
             preparationReminderScheduler.rescheduleAll()
-        }
-    }
-
-    fun testPrepReminder(context: Context, prayer: String = "FAJR") {
-        try {
-            ContextCompat.startForegroundService(
-                context,
-                ReminderAudioService.startIntent(
-                    context,
-                    type = ReminderAudioService.TYPE_PREP,
-                    prayer = prayer
-                )
-            )
-        } catch (err: Exception) {
-            Timber.e(err, "Failed to start Preparation reminder test")
         }
     }
 }

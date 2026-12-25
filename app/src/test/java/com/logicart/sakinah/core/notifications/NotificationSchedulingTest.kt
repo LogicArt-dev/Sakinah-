@@ -7,9 +7,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.test.core.app.ApplicationProvider
+import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.prayer.PrayerEngine
+import com.logicart.sakinah.core.prayer.PrayerName
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -70,6 +72,59 @@ class NotificationSchedulingTest {
 
             scheduler.cancelAll()
             assertEquals(0, shadowAlarm.scheduledAlarms.size)
+        }
+
+    @Test
+    fun `prayer alarm scheduler schedules per-prayer adhan and pre-reminder with muezzin id`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val shadowAlarm = shadowOf(alarmManager)
+            val repo = createRepository(this)
+            val scheduler = PrayerAlarmScheduler(context, repo, PrayerEngine())
+
+            repo.setUserLocation(UserLocation(30.0444, 31.2357, "Cairo"))
+            repo.setNotificationsEnabled(true)
+
+            PerPrayerSettings.CONFIGURABLE_PRAYERS.forEach { prayer ->
+                repo.setPerPrayerSettings(
+                    prayer,
+                    PerPrayerSettings(
+                        adhanEnabled = prayer == PrayerName.FAJR,
+                        muezzinId = if (prayer == PrayerName.FAJR) "warda" else "tobar",
+                        preReminderEnabled = prayer == PrayerName.FAJR,
+                        preReminderMinutes = 20,
+                        notificationEnabled = prayer == PrayerName.FAJR
+                    )
+                )
+            }
+
+            scheduler.rescheduleAll()
+
+            val scheduled = shadowAlarm.scheduledAlarms
+            assertTrue("Expected >= 6 future alarms for Fajr (main + pre)", scheduled.size >= 12)
+            val mainFajrAlarms = scheduled.filter { alarm ->
+                val intent = shadowOf(alarm.operation).savedIntent
+                intent.getStringExtra(PrayerAlarmReceiver.EXTRA_PRAYER_NAME) == PrayerName.FAJR.name &&
+                    !intent.getBooleanExtra(PrayerAlarmReceiver.EXTRA_IS_PRE_ADHAN, false)
+            }
+            val preFajrAlarms = scheduled.filter { alarm ->
+                val intent = shadowOf(alarm.operation).savedIntent
+                intent.getStringExtra(PrayerAlarmReceiver.EXTRA_PRAYER_NAME) == PrayerName.FAJR.name &&
+                    intent.getBooleanExtra(PrayerAlarmReceiver.EXTRA_IS_PRE_ADHAN, false)
+            }
+            assertTrue(mainFajrAlarms.isNotEmpty())
+            assertTrue(preFajrAlarms.isNotEmpty())
+            assertEquals(
+                "warda",
+                shadowOf(mainFajrAlarms.first().operation).savedIntent
+                    .getStringExtra(PrayerAlarmReceiver.EXTRA_MUEZZIN_ID)
+            )
+            assertEquals(
+                20,
+                shadowOf(preFajrAlarms.first().operation).savedIntent
+                    .getIntExtra(PrayerAlarmReceiver.EXTRA_MINUTES, 0)
+            )
         }
 
     @Test

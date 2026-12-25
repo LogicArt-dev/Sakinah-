@@ -10,10 +10,14 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.audio.MuezzinRegistry
+import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import timber.log.Timber
+import java.time.DayOfWeek
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,21 +28,35 @@ class PrayerNotifier @Inject constructor(
     private val manager: NotificationManagerCompat
         get() = NotificationManagerCompat.from(context)
 
-    fun notifyPrayer(prayer: PrayerName) {
+    fun notifyPrayer(
+        prayer: PrayerName,
+        muezzinId: String = PerPrayerSettings.DEFAULT_MUEZZIN_ID
+    ) {
         if (prayer == PrayerName.SUNRISE) return
         if (!hasNotificationPermission()) {
             Timber.d("POST_NOTIFICATIONS not granted; skipping prayer notification for %s", prayer)
             return
         }
 
-        val prayerLabel = context.getString(prayer.displayNameRes())
-        val title = context.getString(R.string.notification_prayer_title, prayerLabel)
-        val body = context.getString(R.string.notification_prayer_body)
+        val isFriday = LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY
+        val title = if (prayer == PrayerName.DHUHR && isFriday) {
+            context.getString(R.string.notif_prayer_jumuah_title)
+        } else {
+            context.getString(prayer.richTitleRes())
+        }
+        val muezzinName = context.getString(MuezzinRegistry.byId(muezzinId).nameRes)
+        val body = context.getString(R.string.notif_prayer_body_enhanced, muezzinName)
+        val accentColor = PrayerColors.argbFor(prayer)
+        val largeIcon = PrayerColors.renderPrayerLargeIcon(context, prayer)
 
         val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRAYER)
             .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
             .setContentTitle(title)
             .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
@@ -57,19 +75,26 @@ class PrayerNotifier @Inject constructor(
             return
         }
 
-        val prayerLabel = context.getString(prayer.displayNameRes())
-        val title = context.getString(
-            R.string.notification_pre_adhan_title,
-            prayerLabel,
-            minutesBefore
-        )
-        val body = context.getString(R.string.notification_pre_adhan_body)
+        val isFriday = LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY
+        val title = if (prayer == PrayerName.DHUHR && isFriday) {
+            context.getString(R.string.notif_prep_jumuah_title, minutesBefore)
+        } else {
+            val prayerLabel = context.getString(prayer.displayNameRes())
+            context.getString(R.string.notification_pre_adhan_title, prayerLabel, minutesBefore)
+        }
+        val body = context.getString(R.string.notif_prep_enhanced)
+        val accentColor = PrayerColors.argbFor(prayer)
+        val largeIcon = PrayerColors.renderPrayerLargeIcon(context, prayer)
 
         val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRE_ADHAN)
             .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
             .setContentTitle(title)
             .setContentText(body)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setSilent(true)
@@ -115,6 +140,15 @@ class PrayerNotifier @Inject constructor(
         PrayerName.ASR -> R.string.prayer_asr
         PrayerName.MAGHRIB -> R.string.prayer_maghrib
         PrayerName.ISHA -> R.string.prayer_isha
+    }
+
+    private fun PrayerName.richTitleRes(): Int = when (this) {
+        PrayerName.FAJR -> R.string.notif_prayer_fajr_title
+        PrayerName.SUNRISE -> R.string.prayer_sunrise
+        PrayerName.DHUHR -> R.string.notif_prayer_dhuhr_title
+        PrayerName.ASR -> R.string.notif_prayer_asr_title
+        PrayerName.MAGHRIB -> R.string.notif_prayer_maghrib_title
+        PrayerName.ISHA -> R.string.notif_prayer_isha_title
     }
 
     companion object {

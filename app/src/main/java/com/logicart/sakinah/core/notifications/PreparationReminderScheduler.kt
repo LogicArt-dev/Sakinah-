@@ -32,8 +32,8 @@ class PreparationReminderScheduler @Inject constructor(
         val manager = alarmManager ?: return@withLock
         cancelAllLocked(manager)
 
-        if (!settingsRepository.isPrepRemindersEnabled()) {
-            Timber.d("Preparation reminders disabled; alarms cleared")
+        if (!settingsRepository.isPrepQiyamEnabled()) {
+            Timber.d("Qiyam preparation reminders disabled; alarms cleared")
             return@withLock
         }
 
@@ -46,12 +46,12 @@ class PreparationReminderScheduler @Inject constructor(
         val madhab = settingsRepository.getCurrentMadhab()
         val config = PrepConfig(
             enabled = true,
-            fajr = settingsRepository.isPrepFajrEnabled(),
-            dhuhr = settingsRepository.isPrepDhuhrEnabled(),
-            asr = settingsRepository.isPrepAsrEnabled(),
-            maghrib = settingsRepository.isPrepMaghribEnabled(),
-            isha = settingsRepository.isPrepIshaEnabled(),
-            qiyam = settingsRepository.isPrepQiyamEnabled(),
+            fajr = false,
+            dhuhr = false,
+            asr = false,
+            maghrib = false,
+            isha = false,
+            qiyam = true,
             leadMinutes = settingsRepository.getPrepLeadMinutes(),
             qiyamLeadMinutes = settingsRepository.getPrepQiyamLeadMinutes()
         )

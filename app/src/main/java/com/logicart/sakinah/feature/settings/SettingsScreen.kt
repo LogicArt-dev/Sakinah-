@@ -24,16 +24,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AccessTime
-import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.AlarmOn
 import androidx.compose.material.icons.outlined.BatteryChargingFull
-import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
@@ -42,7 +41,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PrivacyTip
@@ -50,12 +49,8 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -87,6 +82,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.audio.MuezzinRegistry
+import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.data.prefs.SalawatIntensity
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.design.ArtColors
@@ -97,6 +94,8 @@ import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.core.notifications.ExactAlarmHelper
 import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.PowerReliabilityHelper
+import com.logicart.sakinah.core.notifications.PrayerColors
+import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.security.BiometricAuthManager
 import com.logicart.sakinah.core.ui.CityPickerSheet
 import com.logicart.sakinah.core.ui.ManualLocationDialog
@@ -110,6 +109,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
+    onOpenPrayerSettings: (PrayerName) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -119,10 +119,8 @@ fun SettingsScreen(
     val userLocation by viewModel.userLocation.collectAsStateWithLifecycle()
     val biometricEnabled by viewModel.biometricEnabled.collectAsStateWithLifecycle()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
-    val preAdhanEnabled by viewModel.preAdhanEnabled.collectAsStateWithLifecycle()
-    val preAdhanMinutes by viewModel.preAdhanMinutes.collectAsStateWithLifecycle()
-    val adhanAudioEnabled by viewModel.adhanAudioEnabled.collectAsStateWithLifecycle()
     val adhanVolume by viewModel.adhanVolume.collectAsStateWithLifecycle()
+    val allPerPrayerSettings by viewModel.allPerPrayerSettings.collectAsStateWithLifecycle()
     val focusModeEnabled by viewModel.focusModeEnabled.collectAsStateWithLifecycle()
     val focusModeDurationMinutes by viewModel.focusModeDurationMinutes.collectAsStateWithLifecycle()
     val dailyDhikrEnabled by viewModel.dailyDhikrEnabled.collectAsStateWithLifecycle()
@@ -132,14 +130,7 @@ fun SettingsScreen(
     val salawatIntensity by viewModel.salawatIntensity.collectAsStateWithLifecycle()
     val salawatStartHour by viewModel.salawatStartHour.collectAsStateWithLifecycle()
     val salawatEndHour by viewModel.salawatEndHour.collectAsStateWithLifecycle()
-    val prepRemindersEnabled by viewModel.prepRemindersEnabled.collectAsStateWithLifecycle()
-    val prepFajrEnabled by viewModel.prepFajrEnabled.collectAsStateWithLifecycle()
-    val prepDhuhrEnabled by viewModel.prepDhuhrEnabled.collectAsStateWithLifecycle()
-    val prepAsrEnabled by viewModel.prepAsrEnabled.collectAsStateWithLifecycle()
-    val prepMaghribEnabled by viewModel.prepMaghribEnabled.collectAsStateWithLifecycle()
-    val prepIshaEnabled by viewModel.prepIshaEnabled.collectAsStateWithLifecycle()
     val prepQiyamEnabled by viewModel.prepQiyamEnabled.collectAsStateWithLifecycle()
-    val prepLeadMinutes by viewModel.prepLeadMinutes.collectAsStateWithLifecycle()
     val prepQiyamLeadMinutes by viewModel.prepQiyamLeadMinutes.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
@@ -153,8 +144,6 @@ fun SettingsScreen(
     val permissionDeniedMsg = stringResource(R.string.settings_notifications_permission_denied)
     val focusTestSnackbarMsg = stringResource(R.string.settings_focus_mode_test_snackbar)
     val dhikrTestSnackbarMsg = stringResource(R.string.settings_daily_dhikr_test_snackbar)
-    val adhanTestSnackbarMsg = stringResource(R.string.settings_adhan_test_now_snackbar)
-    val reminderTestSnackbarMsg = stringResource(R.string.settings_reminder_test_snackbar)
 
     var showMethodSheet by remember { mutableStateOf(false) }
     var showMadhabSheet by remember { mutableStateOf(false) }
@@ -162,7 +151,6 @@ fun SettingsScreen(
     var showLocationDialog by remember { mutableStateOf(false) }
     val isArabic = isArabicLocale()
     var showLanguageSheet by remember { mutableStateOf(false) }
-    var showPreAdhanSheet by remember { mutableStateOf(false) }
     var showVolumeSheet by remember { mutableStateOf(false) }
     var showFocusPermissionDialog by remember { mutableStateOf(false) }
     var showFocusDurationSheet by remember { mutableStateOf(false) }
@@ -170,7 +158,6 @@ fun SettingsScreen(
     var showReliabilityDialog by remember { mutableStateOf(false) }
     var showSalawatIntensitySheet by remember { mutableStateOf(false) }
     var showSalawatHoursSheet by remember { mutableStateOf(false) }
-    var showPrepLeadSheet by remember { mutableStateOf(false) }
     var showPrepQiyamLeadSheet by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
@@ -307,48 +294,6 @@ fun SettingsScreen(
             // ═══ SECTION 3: AUDIO (SakinahOrange) ═══
             item { SettingsSectionHeader(stringResource(R.string.settings_section_audio), tokens.accentWarm) }
             item {
-                SettingsSwitchRow(
-                    icon = Icons.Outlined.MusicNote,
-                    accent = tokens.accentWarm,
-                    title = stringResource(R.string.settings_adhan_audio_toggle),
-                    subtitle = stringResource(R.string.settings_adhan_audio_subtitle),
-                    checked = adhanAudioEnabled,
-                    enabled = true,
-                    showComingSoonBadge = false,
-                    testTag = "settings_adhan_sound_item",
-                    switchTestTag = "settings_adhan_sound_switch",
-                    onCheckedChange = { viewModel.setAdhanAudioEnabled(it) }
-                )
-            }
-            item {
-                SettingsItemRow(
-                    icon = Icons.Outlined.PlayArrow,
-                    accent = tokens.accentWarm,
-                    title = stringResource(R.string.settings_adhan_test),
-                    showChevron = true,
-                    enabled = true,
-                    testTag = "settings_adhan_test_item",
-                    onClick = { viewModel.testAdhanSound(context) }
-                )
-            }
-            item {
-                SettingsItemRow(
-                    icon = Icons.Outlined.Campaign,
-                    accent = tokens.accentWarm,
-                    title = stringResource(R.string.settings_adhan_test_now),
-                    subtitle = stringResource(R.string.settings_adhan_test_now_subtitle),
-                    showChevron = true,
-                    enabled = true,
-                    testTag = "settings_adhan_test_now_item",
-                    onClick = {
-                        viewModel.testAdhanNow(context)
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar(adhanTestSnackbarMsg)
-                        }
-                    }
-                )
-            }
-            item {
                 val volumePercent = (adhanVolume * 100f).roundToInt()
                 SettingsItemRow(
                     icon = Icons.AutoMirrored.Outlined.VolumeUp,
@@ -379,6 +324,52 @@ fun SettingsScreen(
                     enabled = true,
                     testTag = "settings_background_reliability_item",
                     onClick = { showReliabilityDialog = true }
+                )
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.settings_per_prayer_section),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tokens.accentWarm,
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)
+                )
+            }
+            items(
+                items = PerPrayerSettings.CONFIGURABLE_PRAYERS,
+                key = { it.name }
+            ) { prayer ->
+                val prayerSettings = allPerPrayerSettings[prayer] ?: PerPrayerSettings()
+                val prayerColor = PrayerColors.colorFor(prayer)
+                val muezzinName = stringResource(MuezzinRegistry.byId(prayerSettings.muezzinId).nameRes)
+                val subtitleText = buildString {
+                    append(
+                        if (prayerSettings.adhanEnabled) muezzinName
+                        else stringResource(R.string.settings_per_prayer_adhan_off)
+                    )
+                    if (prayerSettings.preReminderEnabled) {
+                        append(" · ")
+                        append(
+                            stringResource(
+                                R.string.settings_pre_adhan_minutes_value,
+                                prayerSettings.preReminderMinutes
+                            )
+                        )
+                    }
+                }
+                val badgeText = stringResource(
+                    if (prayerSettings.adhanEnabled) R.string.settings_per_prayer_badge_on
+                    else R.string.settings_per_prayer_badge_off
+                )
+                SettingsItemRow(
+                    icon = Icons.Outlined.MusicNote,
+                    accent = prayerColor,
+                    title = stringResource(prayer.settingsLabelRes()),
+                    subtitle = subtitleText,
+                    trailingText = badgeText,
+                    showChevron = true,
+                    testTag = "settings_prayer_${prayer.name.lowercase(Locale.ROOT)}_item",
+                    onClick = { onOpenPrayerSettings(prayer) }
                 )
             }
 
@@ -426,129 +417,35 @@ fun SettingsScreen(
                         onClick = { showSalawatHoursSheet = true }
                     )
                 }
-                item {
-                    SettingsItemRow(
-                        icon = Icons.Outlined.PlayArrow,
-                        accent = tokens.accentGold,
-                        title = stringResource(R.string.settings_salawat_test),
-                        showChevron = true,
-                        testTag = "settings_salawat_test_item",
-                        onClick = {
-                            viewModel.testSalawatReminder(context)
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar(reminderTestSnackbarMsg)
-                            }
-                        }
-                    )
-                }
             }
 
             item {
                 SettingsSwitchRow(
-                    icon = Icons.Outlined.NotificationsActive,
+                    icon = Icons.Outlined.NightsStay,
                     accent = tokens.accentGold,
-                    title = stringResource(R.string.settings_prep_title),
-                    subtitle = stringResource(R.string.settings_prep_subtitle),
-                    checked = prepRemindersEnabled,
+                    title = stringResource(R.string.settings_prep_qiyam),
+                    subtitle = stringResource(R.string.settings_prep_qiyam_subtitle),
+                    checked = prepQiyamEnabled,
                     enabled = true,
                     showComingSoonBadge = false,
-                    testTag = "settings_prep_reminders_item",
-                    switchTestTag = "settings_prep_reminders_switch",
-                    onCheckedChange = { viewModel.setPrepRemindersEnabled(it) }
+                    testTag = "settings_prep_qiyam_item",
+                    switchTestTag = "settings_prep_qiyam_switch",
+                    onCheckedChange = { viewModel.setPrepQiyamEnabled(it) }
                 )
             }
-            if (prepRemindersEnabled) {
+            if (prepQiyamEnabled) {
                 item {
                     SettingsItemRow(
-                        icon = Icons.Outlined.Alarm,
+                        icon = Icons.Outlined.Timer,
                         accent = tokens.accentGold,
-                        title = stringResource(R.string.settings_prep_lead_minutes),
+                        title = stringResource(R.string.settings_prep_qiyam_lead),
                         trailingText = stringResource(
                             R.string.settings_pre_adhan_minutes_value,
-                            prepLeadMinutes
+                            prepQiyamLeadMinutes
                         ),
                         showChevron = true,
-                        testTag = "settings_prep_lead_minutes_item",
-                        onClick = { showPrepLeadSheet = true }
-                    )
-                }
-                item {
-                    CompactPrayerToggleRow(
-                        label = stringResource(R.string.prayer_fajr),
-                        checked = prepFajrEnabled,
-                        testTag = "settings_prep_fajr_switch",
-                        onCheckedChange = { viewModel.setPrepFajrEnabled(it) }
-                    )
-                }
-                item {
-                    CompactPrayerToggleRow(
-                        label = stringResource(R.string.settings_prep_dhuhr_jumuah),
-                        checked = prepDhuhrEnabled,
-                        testTag = "settings_prep_dhuhr_switch",
-                        onCheckedChange = { viewModel.setPrepDhuhrEnabled(it) }
-                    )
-                }
-                item {
-                    CompactPrayerToggleRow(
-                        label = stringResource(R.string.prayer_asr),
-                        checked = prepAsrEnabled,
-                        testTag = "settings_prep_asr_switch",
-                        onCheckedChange = { viewModel.setPrepAsrEnabled(it) }
-                    )
-                }
-                item {
-                    CompactPrayerToggleRow(
-                        label = stringResource(R.string.prayer_maghrib),
-                        checked = prepMaghribEnabled,
-                        testTag = "settings_prep_maghrib_switch",
-                        onCheckedChange = { viewModel.setPrepMaghribEnabled(it) }
-                    )
-                }
-                item {
-                    CompactPrayerToggleRow(
-                        label = stringResource(R.string.prayer_isha),
-                        checked = prepIshaEnabled,
-                        testTag = "settings_prep_isha_switch",
-                        onCheckedChange = { viewModel.setPrepIshaEnabled(it) }
-                    )
-                }
-                item {
-                    CompactPrayerToggleRow(
-                        label = stringResource(R.string.settings_prep_qiyam),
-                        checked = prepQiyamEnabled,
-                        testTag = "settings_prep_qiyam_switch",
-                        onCheckedChange = { viewModel.setPrepQiyamEnabled(it) }
-                    )
-                }
-                if (prepQiyamEnabled) {
-                    item {
-                        SettingsItemRow(
-                            icon = Icons.Outlined.Timer,
-                            accent = tokens.accentGold,
-                            title = stringResource(R.string.settings_prep_qiyam_lead),
-                            trailingText = stringResource(
-                                R.string.settings_pre_adhan_minutes_value,
-                                prepQiyamLeadMinutes
-                            ),
-                            showChevron = true,
-                            testTag = "settings_prep_qiyam_lead_item",
-                            onClick = { showPrepQiyamLeadSheet = true }
-                        )
-                    }
-                }
-                item {
-                    SettingsItemRow(
-                        icon = Icons.Outlined.PlayArrow,
-                        accent = tokens.accentGold,
-                        title = stringResource(R.string.settings_prep_test),
-                        showChevron = true,
-                        testTag = "settings_prep_test_item",
-                        onClick = {
-                            viewModel.testPrepReminder(context)
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar(reminderTestSnackbarMsg)
-                            }
-                        }
+                        testTag = "settings_prep_qiyam_lead_item",
+                        onClick = { showPrepQiyamLeadSheet = true }
                     )
                 }
             }
@@ -618,35 +515,6 @@ fun SettingsScreen(
                         }
                     }
                 )
-            }
-            item {
-                SettingsSwitchRow(
-                    icon = Icons.Outlined.NotificationsActive,
-                    accent = tokens.accentSuccess,
-                    title = stringResource(R.string.settings_pre_adhan),
-                    checked = preAdhanEnabled,
-                    enabled = notificationsEnabled,
-                    showComingSoonBadge = false,
-                    testTag = "settings_pre_adhan_item",
-                    switchTestTag = "settings_pre_adhan_switch",
-                    onCheckedChange = { viewModel.setPreAdhanEnabled(it) }
-                )
-            }
-            if (notificationsEnabled && preAdhanEnabled) {
-                item {
-                    SettingsItemRow(
-                        icon = Icons.Outlined.Alarm,
-                        accent = tokens.accentSuccess,
-                        title = stringResource(R.string.settings_pre_adhan_minutes),
-                        trailingText = stringResource(
-                            R.string.settings_pre_adhan_minutes_value,
-                            preAdhanMinutes
-                        ),
-                        showChevron = true,
-                        testTag = "settings_pre_adhan_minutes_item",
-                        onClick = { showPreAdhanSheet = true }
-                    )
-                }
             }
             if (notificationsEnabled && !canScheduleExact) {
                 item {
@@ -891,14 +759,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showPreAdhanSheet) {
-        PreAdhanMinutesBottomSheet(
-            selectedMinutes = preAdhanMinutes,
-            onSelect = { viewModel.setPreAdhanMinutes(it) },
-            onDismiss = { showPreAdhanSheet = false }
-        )
-    }
-
     if (showVolumeSheet) {
         VolumeSliderBottomSheet(
             currentVolume = adhanVolume,
@@ -963,17 +823,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showPrepLeadSheet) {
-        PrepLeadMinutesBottomSheet(
-            title = stringResource(R.string.settings_prep_lead_minutes),
-            selectedMinutes = prepLeadMinutes,
-            options = listOf(5, 10, 15, 20, 30, 45),
-            testTagPrefix = "prep_lead_option",
-            onSelect = { viewModel.setPrepLeadMinutes(it) },
-            onDismiss = { showPrepLeadSheet = false }
-        )
-    }
-
     if (showPrepQiyamLeadSheet) {
         PrepLeadMinutesBottomSheet(
             title = stringResource(R.string.settings_prep_qiyam_lead),
@@ -992,6 +841,15 @@ fun SettingsScreen(
     if (showPrivacyDialog) {
         PrivacyDialog(onDismiss = { showPrivacyDialog = false })
     }
+}
+
+private fun PrayerName.settingsLabelRes(): Int = when (this) {
+    PrayerName.FAJR -> R.string.prayer_fajr
+    PrayerName.SUNRISE -> R.string.prayer_sunrise
+    PrayerName.DHUHR -> R.string.prayer_dhuhr
+    PrayerName.ASR -> R.string.prayer_asr
+    PrayerName.MAGHRIB -> R.string.prayer_maghrib
+    PrayerName.ISHA -> R.string.prayer_isha
 }
 
 @Composable

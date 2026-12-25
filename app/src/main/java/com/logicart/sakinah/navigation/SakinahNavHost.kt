@@ -33,6 +33,7 @@ import com.logicart.sakinah.feature.quran.QuranPageScreen
 import com.logicart.sakinah.feature.quran.ShareImageScreen
 import com.logicart.sakinah.feature.quran.SurahListScreen
 import com.logicart.sakinah.feature.quran.SurahReadingScreen
+import com.logicart.sakinah.feature.settings.PerPrayerSettingsScreen
 import com.logicart.sakinah.feature.settings.SettingsScreen
 import com.logicart.sakinah.feature.stories.StoriesListScreen
 import com.logicart.sakinah.feature.stories.StoryDetailScreen
@@ -62,6 +63,7 @@ const val ROUTE_HISTORY = "history"
 const val ROUTE_HISTORY_CATEGORY = "history_category/{categoryId}"
 const val ROUTE_HISTORY_ARTICLE = "history_article/{categoryId}/{articleId}"
 const val ROUTE_AYAH_OF_DAY = "ayah_of_day"
+const val ROUTE_PRAYER_SETTINGS = "prayer_settings/{prayerName}"
 
 @Composable
 fun SakinahNavHost(navController: NavHostController) {
@@ -170,7 +172,19 @@ fun SakinahNavHost(navController: NavHostController) {
             )
         }
         composable(SakinahDestination.SETTINGS.route) {
-            SettingsScreen()
+            SettingsScreen(
+                onOpenPrayerSettings = { prayer ->
+                    navController.navigate("prayer_settings/${prayer.name}")
+                }
+            )
+        }
+        composable(
+            route = ROUTE_PRAYER_SETTINGS,
+            arguments = listOf(navArgument("prayerName") { type = NavType.StringType })
+        ) {
+            PerPrayerSettingsScreen(
+                onBack = { navController.popBackStack() }
+            )
         }
         composable(ROUTE_QIBLA) {
             QiblaScreen(

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.core.audio.AdhanPlayerService
+import com.logicart.sakinah.core.audio.ReminderAudioService
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
@@ -35,37 +36,34 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         val prayer = runCatching { PrayerName.valueOf(prayerNameStr) }.getOrNull() ?: return
         val isPreAdhan = intent.getBooleanExtra(EXTRA_IS_PRE_ADHAN, false)
         val minutes = intent.getIntExtra(EXTRA_MINUTES, 0)
+        val intentMuezzinId = intent.getStringExtra(EXTRA_MUEZZIN_ID)
 
-        Timber.d("PrayerAlarmReceiver fired: prayer=%s preAdhan=%s minutes=%d", prayer, isPreAdhan, minutes)
+        Timber.d(
+            "PrayerAlarmReceiver fired: prayer=%s preAdhan=%s minutes=%d muezzin=%s",
+            prayer,
+            isPreAdhan,
+            minutes,
+            intentMuezzinId
+        )
 
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val notificationsEnabled = settingsRepository.areNotificationsEnabled()
+                val config = settingsRepository.getPerPrayerSettings(prayer)
                 if (isPreAdhan) {
-                    if (notificationsEnabled) {
-                        prayerNotifier.notifyPreAdhan(prayer, minutes)
+                    if (notificationsEnabled && config.preReminderEnabled) {
+                        val effectiveMinutes = if (minutes > 0) minutes else config.preReminderMinutes
+                        prayerNotifier.notifyPreAdhan(prayer, effectiveMinutes)
+                        startReminderAudio(context, prayer)
                     }
                 } else {
-                    val adhanAudioEnabled = settingsRepository.isAdhanAudioEnabled()
-                    if (notificationsEnabled) {
-                        prayerNotifier.notifyPrayer(prayer)
+                    val muezzinId = config.muezzinId.ifBlank { intentMuezzinId.orEmpty() }
+                    if (notificationsEnabled && config.notificationEnabled) {
+                        prayerNotifier.notifyPrayer(prayer, muezzinId)
                     }
-                    if (adhanAudioEnabled) {
-                        try {
-                            ContextCompat.startForegroundService(
-                                context,
-                                AdhanPlayerService.startIntent(context, previewMode = false)
-                            )
-                        } catch (err: Exception) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                                err is ForegroundServiceStartNotAllowedException
-                            ) {
-                                Timber.e(err, "Foreground service start blocked for Adhan (%s)", prayer)
-                            } else {
-                                Timber.e(err, "Failed to start AdhanPlayerService for %s", prayer)
-                            }
-                        }
+                    if (config.adhanEnabled) {
+                        startAdhanService(context, prayer, muezzinId)
                     }
                     alarmScheduler.rescheduleAll()
                     NextPrayerWidgetProvider.requestUpdate(context)
@@ -78,9 +76,54 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         }
     }
 
+    private fun startAdhanService(context: Context, prayer: PrayerName, muezzinId: String) {
+        try {
+            ContextCompat.startForegroundService(
+                context,
+                AdhanPlayerService.startIntent(
+                    context = context,
+                    muezzinId = muezzinId,
+                    previewMode = false,
+                    prayerName = prayer.name
+                )
+            )
+        } catch (err: Exception) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                err is ForegroundServiceStartNotAllowedException
+            ) {
+                Timber.e(err, "Foreground service start blocked for Adhan (%s)", prayer)
+            } else {
+                Timber.e(err, "Failed to start AdhanPlayerService for %s", prayer)
+            }
+        }
+    }
+
+    private fun startReminderAudio(context: Context, prayer: PrayerName) {
+        try {
+            ContextCompat.startForegroundService(
+                context,
+                ReminderAudioService.startIntent(
+                    context = context,
+                    type = ReminderAudioService.TYPE_PREP,
+                    prayer = prayer.name,
+                    suppressAlertNotification = true
+                )
+            )
+        } catch (err: Exception) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                err is ForegroundServiceStartNotAllowedException
+            ) {
+                Timber.e(err, "Foreground service start blocked for pre-prayer reminder (%s)", prayer)
+            } else {
+                Timber.e(err, "Failed to start ReminderAudioService for %s", prayer)
+            }
+        }
+    }
+
     companion object {
         const val EXTRA_PRAYER_NAME = "extra_prayer_name"
         const val EXTRA_IS_PRE_ADHAN = "extra_is_pre_adhan"
         const val EXTRA_MINUTES = "extra_minutes"
+        const val EXTRA_MUEZZIN_ID = "extra_muezzin_id"
     }
 }

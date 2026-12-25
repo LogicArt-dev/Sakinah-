@@ -1,0 +1,34 @@
+package com.logicart.sakinah.core.data.prefs
+
+import com.logicart.sakinah.core.prayer.PrayerName
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class PerPrayerSettings(
+    @SerialName("adhan_enabled")
+    val adhanEnabled: Boolean = false,
+    @SerialName("muezzin_id")
+    val muezzinId: String = DEFAULT_MUEZZIN_ID,
+    @SerialName("pre_reminder_enabled")
+    val preReminderEnabled: Boolean = false,
+    @SerialName("pre_reminder_minutes")
+    val preReminderMinutes: Int = DEFAULT_PRE_REMINDER_MINUTES,
+    @SerialName("notification_enabled")
+    val notificationEnabled: Boolean = true
+) {
+    companion object {
+        const val DEFAULT_MUEZZIN_ID = "tobar"
+        const val DEFAULT_PRE_REMINDER_MINUTES = 15
+
+        val CONFIGURABLE_PRAYERS: List<PrayerName> = listOf(
+            PrayerName.FAJR,
+            PrayerName.DHUHR,
+            PrayerName.ASR,
+            PrayerName.MAGHRIB,
+            PrayerName.ISHA
+        )
+
+        val PRE_REMINDER_MINUTE_OPTIONS: List<Int> = listOf(5, 10, 15, 20, 30, 45, 60)
+    }
+}

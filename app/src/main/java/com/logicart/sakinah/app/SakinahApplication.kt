@@ -3,6 +3,7 @@ package com.logicart.sakinah.app
 import android.app.Application
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.logicart.sakinah.BuildConfig
+import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.notifications.DailyDhikrScheduler
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.NotificationChannels
@@ -42,6 +43,9 @@ class SakinahApplication : Application() {
     @Inject
     lateinit var appLifecycleObserver: SakinahAppLifecycleObserver
 
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
@@ -52,6 +56,11 @@ class SakinahApplication : Application() {
         NotificationChannels.createAll(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(appLifecycleObserver)
         applicationScope.launch {
+            runCatching {
+                settingsRepository.ensurePerPrayerMigrated()
+            }.onFailure { err ->
+                Timber.w(err, "Failed to migrate per-prayer settings on app launch")
+            }
             runCatching {
                 alarmScheduler.rescheduleAll()
             }.onFailure { err ->

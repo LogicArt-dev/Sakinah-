@@ -51,8 +51,17 @@ class DailyDhikrNotifier @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val accentColor = PrayerColors.argbForDailyDhikr()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(
+            context = context,
+            cacheKey = "daily_dhikr",
+            accentArgb = accentColor
+        )
         val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_DAILY_DHIKR)
             .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
             .setContentTitle(title)
             .setContentText(item.arabic)
             .setStyle(NotificationCompat.BigTextStyle().bigText(item.arabic))

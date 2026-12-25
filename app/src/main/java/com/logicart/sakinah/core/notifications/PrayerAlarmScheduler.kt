@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerEngine
 import com.logicart.sakinah.core.prayer.PrayerName
@@ -36,10 +37,18 @@ class PrayerAlarmScheduler @Inject constructor(
 
         cancelAllLocked(manager)
 
-        val notificationsEnabled = settingsRepository.areNotificationsEnabled()
-        val adhanAudioEnabled = settingsRepository.isAdhanAudioEnabled()
-        if (!notificationsEnabled && !adhanAudioEnabled) {
-            Timber.d("Both prayer notifications and Adhan audio disabled; alarms cleared")
+        val globalNotificationsEnabled = settingsRepository.areNotificationsEnabled()
+        val perPrayerMap = PerPrayerSettings.CONFIGURABLE_PRAYERS.associateWith { prayer ->
+            settingsRepository.getPerPrayerSettings(prayer)
+        }
+
+        val anyActive = perPrayerMap.values.any { config ->
+            config.adhanEnabled ||
+                (globalNotificationsEnabled && config.notificationEnabled) ||
+                (globalNotificationsEnabled && config.preReminderEnabled && config.preReminderMinutes > 0)
+        }
+        if (!anyActive) {
+            Timber.d("All per-prayer adhans, notifications, and pre-reminders disabled; alarms cleared")
             return@withLock
         }
 
@@ -50,8 +59,6 @@ class PrayerAlarmScheduler @Inject constructor(
 
         val method = settingsRepository.getCurrentMethod()
         val madhab = settingsRepository.getCurrentMadhab()
-        val preAdhanEnabled = settingsRepository.isPreAdhanEnabled()
-        val preAdhanMinutes = settingsRepository.getPreAdhanMinutes()
 
         val zone = ZoneId.systemDefault()
         val now = LocalDateTime.now(zone)
@@ -78,7 +85,11 @@ class PrayerAlarmScheduler @Inject constructor(
             )
 
             for ((prayer, time) in entries) {
-                if (time.isAfter(now)) {
+                val config = perPrayerMap[prayer] ?: continue
+                val shouldSchedulePrayer = config.adhanEnabled ||
+                    (globalNotificationsEnabled && config.notificationEnabled)
+
+                if (shouldSchedulePrayer && time.isAfter(now)) {
                     val triggerAtMillis = time.atZone(zone).toInstant().toEpochMilli()
                     val reqCode = requestCode(dayOffset, prayer, isPreAdhan = false)
                     scheduleSingle(
@@ -87,13 +98,17 @@ class PrayerAlarmScheduler @Inject constructor(
                         triggerAtMillis = triggerAtMillis,
                         prayer = prayer,
                         isPreAdhan = false,
-                        minutesBefore = 0
+                        minutesBefore = 0,
+                        muezzinId = config.muezzinId
                     )
                     scheduledCount++
                 }
 
-                if (notificationsEnabled && preAdhanEnabled && preAdhanMinutes > 0) {
-                    val preTime = time.minusMinutes(preAdhanMinutes.toLong())
+                if (globalNotificationsEnabled &&
+                    config.preReminderEnabled &&
+                    config.preReminderMinutes > 0
+                ) {
+                    val preTime = time.minusMinutes(config.preReminderMinutes.toLong())
                     if (preTime.isAfter(now)) {
                         val triggerAtMillis = preTime.atZone(zone).toInstant().toEpochMilli()
                         val reqCode = requestCode(dayOffset, prayer, isPreAdhan = true)
@@ -103,7 +118,8 @@ class PrayerAlarmScheduler @Inject constructor(
                             triggerAtMillis = triggerAtMillis,
                             prayer = prayer,
                             isPreAdhan = true,
-                            minutesBefore = preAdhanMinutes
+                            minutesBefore = config.preReminderMinutes,
+                            muezzinId = config.muezzinId
                         )
                         scheduledCount++
                     }
@@ -112,7 +128,7 @@ class PrayerAlarmScheduler @Inject constructor(
         }
 
         Timber.d(
-            "Scheduled %d prayer/pre-adhan alarms across %d days (exact=%s)",
+            "Scheduled %d per-prayer/pre-reminder alarms across %d days (exact=%s)",
             scheduledCount,
             HORIZON_DAYS,
             canExact
@@ -126,19 +142,15 @@ class PrayerAlarmScheduler @Inject constructor(
 
     private fun cancelAllLocked(manager: AlarmManager) {
         val baseIntent = Intent(context, PrayerAlarmReceiver::class.java)
-        for (reqCode in 0..MAX_CANCEL_REQUEST_CODE) {
-            val pending = PendingIntent.getBroadcast(
-                context,
-                reqCode,
-                baseIntent,
-                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-            )
-            if (pending != null) {
-                manager.cancel(pending)
-                pending.cancel()
+        for (reqCode in 0..MAX_LEGACY_CANCEL_CODE) {
+            cancelCodeIfExists(manager, baseIntent, reqCode)
+        }
+        for (dayOffset in 0 until HORIZON_DAYS) {
+            for (prayer in SCHEDULED_PRAYERS) {
+                cancelCodeIfExists(manager, baseIntent, requestCode(dayOffset, prayer, isPreAdhan = false))
+                cancelCodeIfExists(manager, baseIntent, requestCode(dayOffset, prayer, isPreAdhan = true))
             }
         }
-        // Clean up any legacy 4000-series alarms from earlier builds
         for (dayOffset in 0..1) {
             for (prayer in SCHEDULED_PRAYERS) {
                 for (isPreAdhan in listOf(false, true)) {
@@ -146,18 +158,22 @@ class PrayerAlarmScheduler @Inject constructor(
                         (dayOffset * 100) +
                         (prayer.ordinal * 2) +
                         (if (isPreAdhan) 1 else 0)
-                    val pending = PendingIntent.getBroadcast(
-                        context,
-                        legacyCode,
-                        baseIntent,
-                        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-                    )
-                    if (pending != null) {
-                        manager.cancel(pending)
-                        pending.cancel()
-                    }
+                    cancelCodeIfExists(manager, baseIntent, legacyCode)
                 }
             }
+        }
+    }
+
+    private fun cancelCodeIfExists(manager: AlarmManager, baseIntent: Intent, reqCode: Int) {
+        val pending = PendingIntent.getBroadcast(
+            context,
+            reqCode,
+            baseIntent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pending != null) {
+            manager.cancel(pending)
+            pending.cancel()
         }
     }
 
@@ -167,12 +183,14 @@ class PrayerAlarmScheduler @Inject constructor(
         triggerAtMillis: Long,
         prayer: PrayerName,
         isPreAdhan: Boolean,
-        minutesBefore: Int
+        minutesBefore: Int,
+        muezzinId: String
     ) {
         val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
             putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_NAME, prayer.name)
             putExtra(PrayerAlarmReceiver.EXTRA_IS_PRE_ADHAN, isPreAdhan)
             putExtra(PrayerAlarmReceiver.EXTRA_MINUTES, minutesBefore)
+            putExtra(PrayerAlarmReceiver.EXTRA_MUEZZIN_ID, muezzinId)
         }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
@@ -207,21 +225,15 @@ class PrayerAlarmScheduler @Inject constructor(
         )
     }
 
-    private fun requestCode(dayOffset: Int, prayer: PrayerName, isPreAdhan: Boolean): Int {
-        return prayer.ordinal + (dayOffset * 10) + (if (isPreAdhan) 100 else 0)
+    fun requestCode(dayOffset: Int, prayer: PrayerName, isPreAdhan: Boolean): Int {
+        return (prayer.ordinal * 100) + (dayOffset * 10) + (if (isPreAdhan) 1 else 0)
     }
 
     companion object {
         const val HORIZON_DAYS = 7
-        private const val MAX_CANCEL_REQUEST_CODE = 200
+        private const val MAX_LEGACY_CANCEL_CODE = 200
         private const val LEGACY_REQUEST_CODE_BASE = 4000
         private const val SHOW_INTENT_REQUEST_CODE = 4999
-        private val SCHEDULED_PRAYERS = listOf(
-            PrayerName.FAJR,
-            PrayerName.DHUHR,
-            PrayerName.ASR,
-            PrayerName.MAGHRIB,
-            PrayerName.ISHA
-        )
+        private val SCHEDULED_PRAYERS = PerPrayerSettings.CONFIGURABLE_PRAYERS
     }
 }
