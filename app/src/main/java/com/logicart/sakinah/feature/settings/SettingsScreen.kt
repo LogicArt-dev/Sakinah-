@@ -32,7 +32,10 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.AlarmOn
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LocationOn
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Spa
@@ -84,6 +88,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.data.prefs.SalawatIntensity
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.design.ArtColors
 import com.logicart.sakinah.core.design.LogicBlack
@@ -92,6 +97,7 @@ import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.core.notifications.ExactAlarmHelper
 import com.logicart.sakinah.core.notifications.FocusModeHelper
+import com.logicart.sakinah.core.notifications.PowerReliabilityHelper
 import com.logicart.sakinah.core.security.BiometricAuthManager
 import com.logicart.sakinah.core.ui.CityPickerSheet
 import com.logicart.sakinah.core.ui.ManualLocationDialog
@@ -123,6 +129,20 @@ fun SettingsScreen(
     val dailyDhikrEnabled by viewModel.dailyDhikrEnabled.collectAsStateWithLifecycle()
     val dailyDhikrHour by viewModel.dailyDhikrHour.collectAsStateWithLifecycle()
     val dailyDhikrMinute by viewModel.dailyDhikrMinute.collectAsStateWithLifecycle()
+    val salawatRemindersEnabled by viewModel.salawatRemindersEnabled.collectAsStateWithLifecycle()
+    val salawatIntensity by viewModel.salawatIntensity.collectAsStateWithLifecycle()
+    val salawatStartHour by viewModel.salawatStartHour.collectAsStateWithLifecycle()
+    val salawatEndHour by viewModel.salawatEndHour.collectAsStateWithLifecycle()
+    val prepRemindersEnabled by viewModel.prepRemindersEnabled.collectAsStateWithLifecycle()
+    val prepFajrEnabled by viewModel.prepFajrEnabled.collectAsStateWithLifecycle()
+    val prepDhuhrEnabled by viewModel.prepDhuhrEnabled.collectAsStateWithLifecycle()
+    val prepAsrEnabled by viewModel.prepAsrEnabled.collectAsStateWithLifecycle()
+    val prepMaghribEnabled by viewModel.prepMaghribEnabled.collectAsStateWithLifecycle()
+    val prepIshaEnabled by viewModel.prepIshaEnabled.collectAsStateWithLifecycle()
+    val prepQiyamEnabled by viewModel.prepQiyamEnabled.collectAsStateWithLifecycle()
+    val prepLeadMinutes by viewModel.prepLeadMinutes.collectAsStateWithLifecycle()
+    val prepQiyamLeadMinutes by viewModel.prepQiyamLeadMinutes.collectAsStateWithLifecycle()
+    val reminderAudioEnabled by viewModel.reminderAudioEnabled.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -135,6 +155,8 @@ fun SettingsScreen(
     val permissionDeniedMsg = stringResource(R.string.settings_notifications_permission_denied)
     val focusTestSnackbarMsg = stringResource(R.string.settings_focus_mode_test_snackbar)
     val dhikrTestSnackbarMsg = stringResource(R.string.settings_daily_dhikr_test_snackbar)
+    val adhanTestSnackbarMsg = stringResource(R.string.settings_adhan_test_now_snackbar)
+    val reminderTestSnackbarMsg = stringResource(R.string.settings_reminder_test_snackbar)
 
     var showMethodSheet by remember { mutableStateOf(false) }
     var showMadhabSheet by remember { mutableStateOf(false) }
@@ -147,6 +169,11 @@ fun SettingsScreen(
     var showFocusPermissionDialog by remember { mutableStateOf(false) }
     var showFocusDurationSheet by remember { mutableStateOf(false) }
     var showDhikrTimeDialog by remember { mutableStateOf(false) }
+    var showReliabilityDialog by remember { mutableStateOf(false) }
+    var showSalawatIntensitySheet by remember { mutableStateOf(false) }
+    var showSalawatHoursSheet by remember { mutableStateOf(false) }
+    var showPrepLeadSheet by remember { mutableStateOf(false) }
+    var showPrepQiyamLeadSheet by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var biometricDialogMessageRes by remember { mutableStateOf<Int?>(null) }
@@ -154,11 +181,15 @@ fun SettingsScreen(
     var canScheduleExact by remember {
         mutableStateOf(ExactAlarmHelper.canScheduleExact(context))
     }
+    var isBatteryUnrestricted by remember {
+        mutableStateOf(PowerReliabilityHelper.isIgnoringBatteryOptimizations(context))
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 canScheduleExact = ExactAlarmHelper.canScheduleExact(context)
+                isBatteryUnrestricted = PowerReliabilityHelper.isIgnoringBatteryOptimizations(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -303,6 +334,23 @@ fun SettingsScreen(
                 )
             }
             item {
+                SettingsItemRow(
+                    icon = Icons.Outlined.Campaign,
+                    accent = tokens.accentWarm,
+                    title = stringResource(R.string.settings_adhan_test_now),
+                    subtitle = stringResource(R.string.settings_adhan_test_now_subtitle),
+                    showChevron = true,
+                    enabled = true,
+                    testTag = "settings_adhan_test_now_item",
+                    onClick = {
+                        viewModel.testAdhanNow(context)
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(adhanTestSnackbarMsg)
+                        }
+                    }
+                )
+            }
+            item {
                 val volumePercent = (adhanVolume * 100f).roundToInt()
                 SettingsItemRow(
                     icon = Icons.AutoMirrored.Outlined.VolumeUp,
@@ -317,6 +365,208 @@ fun SettingsScreen(
                     testTag = "settings_volume_item",
                     onClick = { showVolumeSheet = true }
                 )
+            }
+            item {
+                val reliabilityOk = isBatteryUnrestricted && canScheduleExact
+                SettingsItemRow(
+                    icon = Icons.Outlined.BatteryChargingFull,
+                    accent = tokens.accentWarm,
+                    title = stringResource(R.string.settings_background_reliability),
+                    subtitle = stringResource(R.string.settings_background_reliability_subtitle),
+                    trailingText = stringResource(
+                        if (reliabilityOk) R.string.settings_reliability_status_ok
+                        else R.string.settings_reliability_status_needed
+                    ),
+                    showChevron = true,
+                    enabled = true,
+                    testTag = "settings_background_reliability_item",
+                    onClick = { showReliabilityDialog = true }
+                )
+            }
+
+            // ═══ SECTION 3B: AUDIO REMINDERS (SakinahOrange / Gold) ═══
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_audio_reminders), tokens.accentGold) }
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.FavoriteBorder,
+                    accent = tokens.accentGold,
+                    title = stringResource(R.string.settings_salawat_title),
+                    subtitle = stringResource(R.string.settings_salawat_subtitle),
+                    checked = salawatRemindersEnabled,
+                    enabled = true,
+                    showComingSoonBadge = false,
+                    testTag = "settings_salawat_item",
+                    switchTestTag = "settings_salawat_switch",
+                    onCheckedChange = { viewModel.setSalawatRemindersEnabled(it) }
+                )
+            }
+            if (salawatRemindersEnabled) {
+                item {
+                    val intensityLabelRes = when (salawatIntensity) {
+                        SalawatIntensity.LOW -> R.string.settings_salawat_intensity_low
+                        SalawatIntensity.MEDIUM -> R.string.settings_salawat_intensity_medium
+                        SalawatIntensity.HIGH -> R.string.settings_salawat_intensity_high
+                    }
+                    SettingsItemRow(
+                        icon = Icons.Outlined.Schedule,
+                        accent = tokens.accentGold,
+                        title = stringResource(R.string.settings_salawat_intensity),
+                        trailingText = stringResource(intensityLabelRes),
+                        showChevron = true,
+                        testTag = "settings_salawat_intensity_item",
+                        onClick = { showSalawatIntensitySheet = true }
+                    )
+                }
+                item {
+                    SettingsItemRow(
+                        icon = Icons.Outlined.AccessTime,
+                        accent = tokens.accentGold,
+                        title = stringResource(R.string.settings_salawat_hours),
+                        trailingText = formatHourRange(salawatStartHour, salawatEndHour),
+                        showChevron = true,
+                        testTag = "settings_salawat_hours_item",
+                        onClick = { showSalawatHoursSheet = true }
+                    )
+                }
+                item {
+                    SettingsItemRow(
+                        icon = Icons.Outlined.PlayArrow,
+                        accent = tokens.accentGold,
+                        title = stringResource(R.string.settings_salawat_test),
+                        showChevron = true,
+                        testTag = "settings_salawat_test_item",
+                        onClick = {
+                            viewModel.testSalawatReminder(context)
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar(reminderTestSnackbarMsg)
+                            }
+                        }
+                    )
+                }
+            }
+
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.NotificationsActive,
+                    accent = tokens.accentGold,
+                    title = stringResource(R.string.settings_prep_title),
+                    subtitle = stringResource(R.string.settings_prep_subtitle),
+                    checked = prepRemindersEnabled,
+                    enabled = true,
+                    showComingSoonBadge = false,
+                    testTag = "settings_prep_reminders_item",
+                    switchTestTag = "settings_prep_reminders_switch",
+                    onCheckedChange = { viewModel.setPrepRemindersEnabled(it) }
+                )
+            }
+            if (prepRemindersEnabled) {
+                item {
+                    SettingsItemRow(
+                        icon = Icons.Outlined.Alarm,
+                        accent = tokens.accentGold,
+                        title = stringResource(R.string.settings_prep_lead_minutes),
+                        trailingText = stringResource(
+                            R.string.settings_pre_adhan_minutes_value,
+                            prepLeadMinutes
+                        ),
+                        showChevron = true,
+                        testTag = "settings_prep_lead_minutes_item",
+                        onClick = { showPrepLeadSheet = true }
+                    )
+                }
+                item {
+                    CompactPrayerToggleRow(
+                        label = stringResource(R.string.prayer_fajr),
+                        checked = prepFajrEnabled,
+                        testTag = "settings_prep_fajr_switch",
+                        onCheckedChange = { viewModel.setPrepFajrEnabled(it) }
+                    )
+                }
+                item {
+                    CompactPrayerToggleRow(
+                        label = stringResource(R.string.settings_prep_dhuhr_jumuah),
+                        checked = prepDhuhrEnabled,
+                        testTag = "settings_prep_dhuhr_switch",
+                        onCheckedChange = { viewModel.setPrepDhuhrEnabled(it) }
+                    )
+                }
+                item {
+                    CompactPrayerToggleRow(
+                        label = stringResource(R.string.prayer_asr),
+                        checked = prepAsrEnabled,
+                        testTag = "settings_prep_asr_switch",
+                        onCheckedChange = { viewModel.setPrepAsrEnabled(it) }
+                    )
+                }
+                item {
+                    CompactPrayerToggleRow(
+                        label = stringResource(R.string.prayer_maghrib),
+                        checked = prepMaghribEnabled,
+                        testTag = "settings_prep_maghrib_switch",
+                        onCheckedChange = { viewModel.setPrepMaghribEnabled(it) }
+                    )
+                }
+                item {
+                    CompactPrayerToggleRow(
+                        label = stringResource(R.string.prayer_isha),
+                        checked = prepIshaEnabled,
+                        testTag = "settings_prep_isha_switch",
+                        onCheckedChange = { viewModel.setPrepIshaEnabled(it) }
+                    )
+                }
+                item {
+                    CompactPrayerToggleRow(
+                        label = stringResource(R.string.settings_prep_qiyam),
+                        checked = prepQiyamEnabled,
+                        testTag = "settings_prep_qiyam_switch",
+                        onCheckedChange = { viewModel.setPrepQiyamEnabled(it) }
+                    )
+                }
+                if (prepQiyamEnabled) {
+                    item {
+                        SettingsItemRow(
+                            icon = Icons.Outlined.Timer,
+                            accent = tokens.accentGold,
+                            title = stringResource(R.string.settings_prep_qiyam_lead),
+                            trailingText = stringResource(
+                                R.string.settings_pre_adhan_minutes_value,
+                                prepQiyamLeadMinutes
+                            ),
+                            showChevron = true,
+                            testTag = "settings_prep_qiyam_lead_item",
+                            onClick = { showPrepQiyamLeadSheet = true }
+                        )
+                    }
+                }
+                item {
+                    SettingsSwitchRow(
+                        icon = Icons.Outlined.RecordVoiceOver,
+                        accent = tokens.accentGold,
+                        title = stringResource(R.string.settings_reminder_audio_toggle),
+                        subtitle = stringResource(R.string.settings_reminder_audio_subtitle),
+                        checked = reminderAudioEnabled,
+                        enabled = true,
+                        showComingSoonBadge = false,
+                        testTag = "settings_reminder_audio_item",
+                        switchTestTag = "settings_reminder_audio_switch",
+                        onCheckedChange = { viewModel.setReminderAudioEnabled(it) }
+                    )
+                }
+                item {
+                    SettingsItemRow(
+                        icon = Icons.Outlined.PlayArrow,
+                        accent = tokens.accentGold,
+                        title = stringResource(R.string.settings_prep_test),
+                        showChevron = true,
+                        testTag = "settings_prep_test_item",
+                        onClick = {
+                            viewModel.testPrepReminder(context)
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar(reminderTestSnackbarMsg)
+                            }
+                        }
+                    )
+                }
             }
 
             // ═══ SECTION 4: SECURITY (CreativeViolet) ═══
@@ -701,6 +951,53 @@ fun SettingsScreen(
         BiometricInfoDialog(
             messageRes = msgRes,
             onDismiss = { biometricDialogMessageRes = null }
+        )
+    }
+
+    if (showReliabilityDialog) {
+        BackgroundReliabilityDialog(
+            isBatteryUnrestricted = isBatteryUnrestricted,
+            isExactAlarmAllowed = canScheduleExact,
+            onDismiss = { showReliabilityDialog = false }
+        )
+    }
+
+    if (showSalawatIntensitySheet) {
+        SalawatIntensityBottomSheet(
+            selected = salawatIntensity,
+            onSelect = { viewModel.setSalawatIntensity(it) },
+            onDismiss = { showSalawatIntensitySheet = false }
+        )
+    }
+
+    if (showSalawatHoursSheet) {
+        SalawatHoursBottomSheet(
+            startHour = salawatStartHour,
+            endHour = salawatEndHour,
+            onSelect = { s, e -> viewModel.setSalawatHours(s, e) },
+            onDismiss = { showSalawatHoursSheet = false }
+        )
+    }
+
+    if (showPrepLeadSheet) {
+        PrepLeadMinutesBottomSheet(
+            title = stringResource(R.string.settings_prep_lead_minutes),
+            selectedMinutes = prepLeadMinutes,
+            options = listOf(5, 10, 15, 20, 30, 45),
+            testTagPrefix = "prep_lead_option",
+            onSelect = { viewModel.setPrepLeadMinutes(it) },
+            onDismiss = { showPrepLeadSheet = false }
+        )
+    }
+
+    if (showPrepQiyamLeadSheet) {
+        PrepLeadMinutesBottomSheet(
+            title = stringResource(R.string.settings_prep_qiyam_lead),
+            selectedMinutes = prepQiyamLeadMinutes,
+            options = listOf(15, 20, 30, 45, 60),
+            testTagPrefix = "prep_qiyam_lead_option",
+            onSelect = { viewModel.setPrepQiyamLeadMinutes(it) },
+            onDismiss = { showPrepQiyamLeadSheet = false }
         )
     }
 

@@ -78,6 +78,19 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <service
+            android:name=".core.audio.ReminderAudioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <receiver
+            android:name=".core.notifications.SalawatReminderReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".core.notifications.PreparationReminderReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".core.notifications.FocusModeStartReceiver"
             android:exported="false" />

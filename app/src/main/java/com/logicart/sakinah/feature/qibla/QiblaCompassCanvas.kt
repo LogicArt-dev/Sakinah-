@@ -95,6 +95,12 @@ fun QiblaCompassCanvas(
         TextStyle(color = primaryColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 
+    val isAligned = remember(qiblaBearing, deviceAzimuth) {
+        qiblaBearing != null &&
+            kotlin.math.abs(QiblaCalculator.angularDifference(deviceAzimuth, qiblaBearing)) <= 5.0
+    }
+    val successColor = colors.success
+
     Canvas(
         modifier = modifier
             .size(300.dp)
@@ -107,7 +113,7 @@ fun QiblaCompassCanvas(
         if (qiblaBearing != null) {
             val arcRadius = radius * 0.85f
             drawArc(
-                color = SakinahGold.copy(alpha = 0.15f),
+                color = (if (isAligned) successColor else SakinahGold).copy(alpha = if (isAligned) 0.22f else 0.15f),
                 startAngle = animatedAngle - marginDegrees - 90f,
                 sweepAngle = marginDegrees * 2f,
                 useCenter = true,
@@ -116,12 +122,12 @@ fun QiblaCompassCanvas(
             )
         }
 
-        // 2. Outer ring & subtle inner guide ring
+        // 2. Outer ring & subtle inner guide ring (highlights when facing Qibla)
         drawCircle(
-            color = outlineColor,
+            color = if (isAligned) successColor else outlineColor,
             radius = radius,
             center = center,
-            style = Stroke(width = 2.dp.toPx())
+            style = Stroke(width = (if (isAligned) 3.dp else 2.dp).toPx())
         )
         drawCircle(
             color = outlineColor.copy(alpha = 0.45f),
@@ -130,12 +136,18 @@ fun QiblaCompassCanvas(
             style = Stroke(width = 1.dp.toPx())
         )
 
-        // 3. Tick marks every 30°
-        for (i in 0 until 12) {
-            val angleDeg = i * 30.0
+        // 3. Tick marks every 15° (cardinal every 90°, medium every 30°, subtle every 15°)
+        for (i in 0 until 24) {
+            val angleDeg = i * 15.0
             val angleRad = Math.toRadians(angleDeg - 90.0)
-            val isCardinal = i % 3 == 0
-            val inner = radius * (if (isCardinal) 0.88f else 0.92f)
+            val isCardinal = i % 6 == 0
+            val isMajor = i % 2 == 0
+            val innerFactor = when {
+                isCardinal -> 0.86f
+                isMajor -> 0.91f
+                else -> 0.95f
+            }
+            val inner = radius * innerFactor
             val outer = radius
             val start = Offset(
                 center.x + (inner * cos(angleRad)).toFloat(),
@@ -146,10 +158,18 @@ fun QiblaCompassCanvas(
                 center.y + (outer * sin(angleRad)).toFloat()
             )
             drawLine(
-                color = if (i == 0) primaryColor else outlineColor,
+                color = when {
+                    i == 0 -> primaryColor
+                    isCardinal -> outlineColor
+                    else -> outlineColor.copy(alpha = 0.65f)
+                },
                 start = start,
                 end = end,
-                strokeWidth = (if (isCardinal) 2.5.dp else 1.dp).toPx(),
+                strokeWidth = when {
+                    isCardinal -> 2.5.dp
+                    isMajor -> 1.5.dp
+                    else -> 1.dp
+                }.toPx(),
                 cap = StrokeCap.Round
             )
         }

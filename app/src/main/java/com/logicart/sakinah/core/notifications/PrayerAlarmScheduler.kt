@@ -7,6 +7,7 @@ import android.content.Intent
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerEngine
 import com.logicart.sakinah.core.prayer.PrayerName
+import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -58,7 +59,7 @@ class PrayerAlarmScheduler @Inject constructor(
         val canExact = ExactAlarmHelper.canScheduleExact(context)
 
         var scheduledCount = 0
-        for (dayOffset in 0..1) {
+        for (dayOffset in 0 until HORIZON_DAYS) {
             val date: LocalDate = today.plusDays(dayOffset.toLong())
             val times = prayerEngine.calculate(
                 latitude = location.latitude,
@@ -86,8 +87,7 @@ class PrayerAlarmScheduler @Inject constructor(
                         triggerAtMillis = triggerAtMillis,
                         prayer = prayer,
                         isPreAdhan = false,
-                        minutesBefore = 0,
-                        preferExact = canExact
+                        minutesBefore = 0
                     )
                     scheduledCount++
                 }
@@ -103,8 +103,7 @@ class PrayerAlarmScheduler @Inject constructor(
                             triggerAtMillis = triggerAtMillis,
                             prayer = prayer,
                             isPreAdhan = true,
-                            minutesBefore = preAdhanMinutes,
-                            preferExact = canExact
+                            minutesBefore = preAdhanMinutes
                         )
                         scheduledCount++
                     }
@@ -112,7 +111,12 @@ class PrayerAlarmScheduler @Inject constructor(
             }
         }
 
-        Timber.d("Scheduled %d prayer/pre-adhan alarms (exact=%s)", scheduledCount, canExact)
+        Timber.d(
+            "Scheduled %d prayer/pre-adhan alarms across %d days (exact=%s)",
+            scheduledCount,
+            HORIZON_DAYS,
+            canExact
+        )
     }
 
     suspend fun cancelAll() = mutex.withLock {
@@ -121,15 +125,31 @@ class PrayerAlarmScheduler @Inject constructor(
     }
 
     private fun cancelAllLocked(manager: AlarmManager) {
+        val baseIntent = Intent(context, PrayerAlarmReceiver::class.java)
+        for (reqCode in 0..MAX_CANCEL_REQUEST_CODE) {
+            val pending = PendingIntent.getBroadcast(
+                context,
+                reqCode,
+                baseIntent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (pending != null) {
+                manager.cancel(pending)
+                pending.cancel()
+            }
+        }
+        // Clean up any legacy 4000-series alarms from earlier builds
         for (dayOffset in 0..1) {
             for (prayer in SCHEDULED_PRAYERS) {
                 for (isPreAdhan in listOf(false, true)) {
-                    val reqCode = requestCode(dayOffset, prayer, isPreAdhan)
-                    val intent = Intent(context, PrayerAlarmReceiver::class.java)
+                    val legacyCode = LEGACY_REQUEST_CODE_BASE +
+                        (dayOffset * 100) +
+                        (prayer.ordinal * 2) +
+                        (if (isPreAdhan) 1 else 0)
                     val pending = PendingIntent.getBroadcast(
                         context,
-                        reqCode,
-                        intent,
+                        legacyCode,
+                        baseIntent,
                         PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
                     )
                     if (pending != null) {
@@ -147,8 +167,7 @@ class PrayerAlarmScheduler @Inject constructor(
         triggerAtMillis: Long,
         prayer: PrayerName,
         isPreAdhan: Boolean,
-        minutesBefore: Int,
-        preferExact: Boolean
+        minutesBefore: Int
     ) {
         val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
             putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_NAME, prayer.name)
@@ -162,17 +181,23 @@ class PrayerAlarmScheduler @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        if (preferExact) {
-            try {
-                manager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerAtMillis,
-                    pendingIntent
-                )
-                return
-            } catch (err: SecurityException) {
-                Timber.w(err, "Exact alarm denied at runtime; falling back to inexact alarm")
-            }
+        val showIntent = PendingIntent.getActivity(
+            context,
+            SHOW_INTENT_REQUEST_CODE,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        try {
+            manager.setAlarmClock(
+                AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
+                pendingIntent
+            )
+            return
+        } catch (err: SecurityException) {
+            Timber.w(err, "setAlarmClock denied at runtime for %s; falling back to setAndAllowWhileIdle", prayer)
         }
 
         manager.setAndAllowWhileIdle(
@@ -183,11 +208,14 @@ class PrayerAlarmScheduler @Inject constructor(
     }
 
     private fun requestCode(dayOffset: Int, prayer: PrayerName, isPreAdhan: Boolean): Int {
-        return REQUEST_CODE_BASE + (dayOffset * 100) + (prayer.ordinal * 2) + (if (isPreAdhan) 1 else 0)
+        return prayer.ordinal + (dayOffset * 10) + (if (isPreAdhan) 100 else 0)
     }
 
     companion object {
-        private const val REQUEST_CODE_BASE = 4000
+        const val HORIZON_DAYS = 7
+        private const val MAX_CANCEL_REQUEST_CODE = 200
+        private const val LEGACY_REQUEST_CODE_BASE = 4000
+        private const val SHOW_INTENT_REQUEST_CODE = 4999
         private val SCHEDULED_PRAYERS = listOf(
             PrayerName.FAJR,
             PrayerName.DHUHR,

@@ -1,12 +1,14 @@
 package com.logicart.sakinah.feature.qibla
 
 import android.content.Context
+import android.hardware.GeomagneticField
 import android.hardware.SensorManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.qibla.CompassReading
 import com.logicart.sakinah.core.qibla.CompassSensorManager
+import com.logicart.sakinah.core.qibla.DevicePosture
 import com.logicart.sakinah.core.qibla.QiblaCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,8 +36,13 @@ class QiblaViewModel @Inject constructor(
         val hasSavedLocation: Boolean = false,
         val qiblaBearing: Double? = null,
         val deviceAzimuth: Double = 0.0,
+        val trueAzimuth: Double = 0.0,
+        val magneticAzimuth: Double = 0.0,
+        val declination: Double = 0.0,
         val angularDiff: Double = 0.0,
         val accuracy: Int = SensorManager.SENSOR_STATUS_ACCURACY_HIGH,
+        val posture: DevicePosture = DevicePosture.FLAT,
+        val calibrationNeeded: Boolean = false,
         val hasCompass: Boolean = true,
         val manualMode: Boolean = false
     )
@@ -69,9 +76,29 @@ class QiblaViewModel @Inject constructor(
             null
         }
 
+        val declination = if (lat != null && lng != null) {
+            runCatching {
+                GeomagneticField(
+                    lat.toFloat(),
+                    lng.toFloat(),
+                    0f,
+                    System.currentTimeMillis()
+                ).declination.toDouble()
+            }.getOrDefault(0.0)
+        } else {
+            0.0
+        }
+
+        val trueAzimuth = QiblaCalculator.applyDeclination(reading.azimuthDegrees, declination)
         val diff = qibla?.let {
-            QiblaCalculator.angularDifference(reading.azimuthDegrees, it)
+            QiblaCalculator.angularDifference(trueAzimuth, it)
         } ?: 0.0
+
+        val hasCompass = compassManager.hasCompass()
+        val calibrationNeeded = hasCompass && (
+            reading.accuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW ||
+                reading.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE
+            )
 
         UiState(
             userLat = lat,
@@ -79,10 +106,15 @@ class QiblaViewModel @Inject constructor(
             locationName = locName,
             hasSavedLocation = loc != null,
             qiblaBearing = qibla,
-            deviceAzimuth = reading.azimuthDegrees,
+            deviceAzimuth = trueAzimuth,
+            trueAzimuth = trueAzimuth,
+            magneticAzimuth = reading.azimuthDegrees,
+            declination = declination,
             angularDiff = diff,
             accuracy = reading.accuracy,
-            hasCompass = compassManager.hasCompass(),
+            posture = reading.posture,
+            calibrationNeeded = calibrationNeeded,
+            hasCompass = hasCompass,
             manualMode = manual && mLat != null && mLng != null
         )
     }.stateIn(
@@ -99,5 +131,9 @@ class QiblaViewModel @Inject constructor(
         _manualLat.value = lat
         _manualLng.value = lng
         _manualMode.value = true
+    }
+
+    fun resetCompassFilter() {
+        compassManager.resetFilter()
     }
 }

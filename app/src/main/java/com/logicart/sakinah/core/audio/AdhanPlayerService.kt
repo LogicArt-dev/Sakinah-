@@ -1,18 +1,28 @@
 package com.logicart.sakinah.core.audio
 
+import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.notifications.NotificationChannels
@@ -25,8 +35,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
@@ -38,6 +52,9 @@ class AdhanPlayerService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
+    private var fallbackTts: TextToSpeech? = null
+    private var fallbackRingtone: Ringtone? = null
+    private var fallbackToneGenerator: ToneGenerator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var playbackJob: Job? = null
     private var previewStopJob: Job? = null
@@ -61,6 +78,7 @@ class AdhanPlayerService : Service() {
             ACTION_PLAY_ADHAN -> {
                 val previewMode = intent.getBooleanExtra(EXTRA_PREVIEW_MODE, false)
                 if (!promoteToForeground()) {
+                    postErrorNotification()
                     stopAndSelf()
                     return START_NOT_STICKY
                 }
@@ -104,20 +122,23 @@ class AdhanPlayerService : Service() {
         playbackJob = serviceScope.launch(Dispatchers.IO) {
             var player: MediaPlayer? = null
             try {
-                val volume = settingsRepository.getAdhanVolume().coerceIn(0f, 1f)
-                val useMedia = settingsRepository.getAdhanUseMediaUsage()
+                val volume = runCatching { settingsRepository.getAdhanVolume() }
+                    .getOrDefault(DEFAULT_VOLUME)
+                    .coerceIn(0f, 1f)
+                val useMedia = runCatching { settingsRepository.getAdhanUseMediaUsage() }
+                    .getOrDefault(false)
                 val usage = if (useMedia) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM
-                // DND may block this on some devices — Phase 2D addresses this via Focus Mode (INTERRUPTION_FILTER_ALARMS)
                 val audioAttributes = AudioAttributes.Builder()
                     .setUsage(usage)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
 
-                val afd = try {
-                    assets.openFd(ASSET_PATH)
-                } catch (e: Exception) {
-                    Timber.e(e, "Failed to open tobar_adhan.mp3 asset at %s", ASSET_PATH)
-                    stopAndSelf()
+                val cachedFile = resolvePlayableAdhanFile(this@AdhanPlayerService)
+                if (cachedFile == null) {
+                    Timber.i("Bundled %s not present; switching to offline Adhan TTS/chime fallback", ASSET_PATH)
+                    withContext(Dispatchers.Main.immediate) {
+                        startFallbackAdhanAudio(previewMode, usage)
+                    }
                     return@launch
                 }
 
@@ -130,16 +151,15 @@ class AdhanPlayerService : Service() {
                         stopAndSelf()
                     }
                     setOnErrorListener { _, what, extra ->
-                        Timber.e("MediaPlayer error: what=$what, extra=$extra")
-                        stopAndSelf()
+                        Timber.w("MediaPlayer error (what=%d, extra=%d); switching to fallback", what, extra)
+                        serviceScope.launch {
+                            startFallbackAdhanAudio(previewMode, usage)
+                        }
                         true
                     }
                 }
 
-                afd.use { descriptor ->
-                    player.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
-                }
-
+                player.setDataSource(cachedFile.absolutePath)
                 player.prepare()
 
                 if (!isPreparingOrPlaying.get()) {
@@ -150,7 +170,9 @@ class AdhanPlayerService : Service() {
                 mediaPlayer = player
                 player.start()
                 Timber.d(
-                    "Adhan playback started. isPlaying=%s, duration=%d, preview=%s, volume=%.2f, useMedia=%s",
+                    "Adhan playback started from cache=%s (%d bytes). isPlaying=%s, duration=%d, preview=%s, volume=%.2f, useMedia=%s",
+                    cachedFile.absolutePath,
+                    cachedFile.length(),
                     player.isPlaying,
                     player.duration,
                     previewMode,
@@ -166,14 +188,187 @@ class AdhanPlayerService : Service() {
                     }
                 }
             } catch (err: IOException) {
-                Timber.e(err, "Failed to open/read Adhan asset at %s", ASSET_PATH)
+                Timber.w(err, "Failed to read/prepare Adhan audio; switching to fallback")
                 runCatching { player?.release() }
-                stopAndSelf()
+                withContext(Dispatchers.Main.immediate) {
+                    startFallbackAdhanAudio(previewMode, AudioAttributes.USAGE_ALARM)
+                }
             } catch (err: Exception) {
-                Timber.e(err, "Failed to start Adhan playback")
+                Timber.w(err, "Failed to start Adhan playback; switching to fallback")
                 runCatching { player?.release() }
+                withContext(Dispatchers.Main.immediate) {
+                    startFallbackAdhanAudio(previewMode, AudioAttributes.USAGE_ALARM)
+                }
+            }
+        }
+    }
+
+    private fun startFallbackAdhanAudio(previewMode: Boolean, usage: Int) {
+        if (!isPreparingOrPlaying.get()) return
+        val maxDurationMs = if (previewMode) PREVIEW_DURATION_MS else FALLBACK_MAX_DURATION_MS
+        previewStopJob?.cancel()
+        previewStopJob = serviceScope.launch {
+            delay(maxDurationMs)
+            Timber.d("Fallback Adhan duration reached; stopping")
+            stopAndSelf()
+        }
+
+        val spokenAdhan = getString(R.string.adhan_fallback_tts)
+        try {
+            var engine: TextToSpeech? = null
+            engine = TextToSpeech(this) { status ->
+                val currentTts = engine
+                if (!isPreparingOrPlaying.get()) {
+                    runCatching { currentTts?.shutdown() }
+                    return@TextToSpeech
+                }
+                if (status != TextToSpeech.SUCCESS || currentTts == null) {
+                    Timber.i("TTS unavailable for fallback Adhan (status=%d); playing alarm chime", status)
+                    playFallbackChime(usage)
+                    return@TextToSpeech
+                }
+
+                val localeCandidates = listOf(
+                    Locale.forLanguageTag("ar-SA"),
+                    Locale.forLanguageTag("ar")
+                )
+                val chosenLocale = localeCandidates.firstOrNull { locale ->
+                    val avail = currentTts.isLanguageAvailable(locale)
+                    avail != TextToSpeech.LANG_MISSING_DATA && avail != TextToSpeech.LANG_NOT_SUPPORTED
+                }
+
+                if (chosenLocale == null) {
+                    Timber.i("Arabic TTS unavailable; playing alarm chime fallback")
+                    runCatching { currentTts.shutdown() }
+                    fallbackTts = null
+                    playFallbackChime(usage)
+                    return@TextToSpeech
+                }
+
+                currentTts.language = chosenLocale
+                currentTts.setSpeechRate(0.85f)
+                currentTts.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(usage)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                currentTts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        Timber.d("Fallback Adhan TTS started")
+                    }
+
+                    override fun onDone(utteranceId: String?) {
+                        Timber.d("Fallback Adhan TTS completed")
+                        serviceScope.launch { stopAndSelf() }
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        serviceScope.launch { playFallbackChime(usage) }
+                    }
+
+                    override fun onError(utteranceId: String?, errorCode: Int) {
+                        serviceScope.launch { playFallbackChime(usage) }
+                    }
+                })
+
+                val res = currentTts.speak(spokenAdhan, TextToSpeech.QUEUE_FLUSH, null, FALLBACK_UTTERANCE_ID)
+                if (res == TextToSpeech.ERROR) {
+                    playFallbackChime(usage)
+                }
+            }
+            fallbackTts = engine
+        } catch (err: Exception) {
+            Timber.w(err, "Fallback Adhan TTS failed; using chime")
+            playFallbackChime(usage)
+        }
+    }
+
+    private fun playFallbackChime(usage: Int) {
+        if (!isPreparingOrPlaying.get()) return
+        serviceScope.launch {
+            try {
+                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                val ringtone = uri?.let { RingtoneManager.getRingtone(this@AdhanPlayerService, it) }
+                if (ringtone != null) {
+                    ringtone.audioAttributes = AudioAttributes.Builder()
+                        .setUsage(usage)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                    fallbackRingtone = ringtone
+                    ringtone.play()
+                    delay(CHIME_DURATION_MS)
+                } else {
+                    val generator = ToneGenerator(AudioManager.STREAM_ALARM, 85)
+                    fallbackToneGenerator = generator
+                    generator.startTone(ToneGenerator.TONE_PROP_BEEP2, 1500)
+                    delay(CHIME_DURATION_MS)
+                }
+            } catch (err: Exception) {
+                Timber.w(err, "Fallback chime playback failed")
+            } finally {
                 stopAndSelf()
             }
+        }
+    }
+
+    private fun resolvePlayableAdhanFile(context: Context): File? {
+        val outFile = File(context.cacheDir, CACHE_FILE_NAME)
+        if (outFile.exists() && outFile.length() > MIN_VALID_CACHE_BYTES) {
+            Timber.d("Reusing cached Adhan file: %s (%d bytes)", outFile.absolutePath, outFile.length())
+            return outFile
+        }
+        val bundledFiles = runCatching { context.assets.list(ASSET_DIR) }.getOrNull().orEmpty()
+        if (!bundledFiles.contains(CACHE_FILE_NAME)) {
+            return null
+        }
+        return try {
+            context.assets.open(ASSET_PATH).use { input ->
+                FileOutputStream(outFile).use { output ->
+                    val buffer = ByteArray(8 * 1024)
+                    var read: Int
+                    while (input.read(buffer).also { read = it } != -1) {
+                        output.write(buffer, 0, read)
+                    }
+                    output.flush()
+                }
+            }
+            if (outFile.length() > MIN_VALID_CACHE_BYTES) {
+                Timber.d("Copied Adhan asset to cache: %s (%d bytes)", outFile.absolutePath, outFile.length())
+                outFile
+            } else {
+                runCatching { outFile.delete() }
+                null
+            }
+        } catch (err: Exception) {
+            Timber.w(err, "Unable to copy Adhan asset %s to cache", ASSET_PATH)
+            runCatching { if (outFile.exists()) outFile.delete() }
+            null
+        }
+    }
+
+    private fun postErrorNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+        val notification = NotificationCompat.Builder(this, NotificationChannels.CHANNEL_PRAYER)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setContentTitle(getString(R.string.adhan_error_title))
+            .setContentText(getString(R.string.adhan_error_body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(createOpenAppPendingIntent())
+            .build()
+        runCatching {
+            NotificationManagerCompat.from(this).notify(NOTIFICATION_ID_ERROR, notification)
+        }.onFailure { err ->
+            Timber.w(err, "Failed posting Adhan error notification")
         }
     }
 
@@ -227,6 +422,25 @@ class AdhanPlayerService : Service() {
             runCatching { player.release() }
         }
 
+        val tts = fallbackTts
+        fallbackTts = null
+        if (tts != null) {
+            runCatching { tts.stop() }
+            runCatching { tts.shutdown() }
+        }
+
+        val ringtone = fallbackRingtone
+        fallbackRingtone = null
+        if (ringtone != null) {
+            runCatching { if (ringtone.isPlaying) ringtone.stop() }
+        }
+
+        val tone = fallbackToneGenerator
+        fallbackToneGenerator = null
+        if (tone != null) {
+            runCatching { tone.release() }
+        }
+
         releaseWakeLock()
     }
 
@@ -238,17 +452,19 @@ class AdhanPlayerService : Service() {
         stopSelf()
     }
 
-    private fun buildNotification(): Notification {
+    private fun createOpenAppPendingIntent(): PendingIntent {
         val openAppIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val contentPendingIntent = PendingIntent.getActivity(
+        return PendingIntent.getActivity(
             this,
             CONTENT_REQUEST_CODE,
             openAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
 
+    private fun buildNotification(): Notification {
         val stopPendingIntent = PendingIntent.getService(
             this,
             STOP_REQUEST_CODE,
@@ -264,7 +480,7 @@ class AdhanPlayerService : Service() {
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .setContentIntent(contentPendingIntent)
+            .setContentIntent(createOpenAppPendingIntent())
             .addAction(0, getString(R.string.adhan_stop_action), stopPendingIntent)
             .build()
     }
@@ -280,11 +496,19 @@ class AdhanPlayerService : Service() {
         const val ACTION_STOP_ADHAN = "com.logicart.sakinah.action.STOP_ADHAN"
         const val EXTRA_PREVIEW_MODE = "extra_preview_mode"
         const val NOTIFICATION_ID = 9001
+        const val NOTIFICATION_ID_ERROR = 9004
 
-        private const val ASSET_PATH = "audio/tobar_adhan.mp3"
+        private const val ASSET_DIR = "audio"
+        private const val CACHE_FILE_NAME = "tobar_adhan.mp3"
+        private const val ASSET_PATH = "$ASSET_DIR/$CACHE_FILE_NAME"
+        private const val MIN_VALID_CACHE_BYTES = 10_000L
+        private const val DEFAULT_VOLUME = 0.9f
         private const val WAKE_LOCK_TAG = "sakinah:adhan_playback"
-        private const val WAKE_LOCK_TIMEOUT_MS = 5 * 60 * 1000L
-        private const val PREVIEW_DURATION_MS = 5_000L
+        private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
+        private const val PREVIEW_DURATION_MS = 8_000L
+        private const val FALLBACK_MAX_DURATION_MS = 20_000L
+        private const val CHIME_DURATION_MS = 3_000L
+        private const val FALLBACK_UTTERANCE_ID = "sakinah_adhan_fallback"
         private const val CONTENT_REQUEST_CODE = 9002
         private const val STOP_REQUEST_CODE = 9003
 

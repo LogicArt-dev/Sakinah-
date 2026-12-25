@@ -18,7 +18,7 @@ object PreferenceKeys {
     val LAST_LNG = doublePreferencesKey("last_lng")
     val LAST_LOCATION_NAME = stringPreferencesKey("last_location_name")
     val ADHAN_AUDIO_ENABLED = booleanPreferencesKey("adhan_audio_enabled") // default false (opt-in)
-    val ADHAN_VOLUME = floatPreferencesKey("adhan_volume")               // 0f..1f, default 0.8f
+    val ADHAN_VOLUME = floatPreferencesKey("adhan_volume")               // 0f..1f, default 0.9f
     val PRE_ADHAN_ENABLED = booleanPreferencesKey("pre_adhan_enabled")   // default false
     val PRE_ADHAN_MINUTES = intPreferencesKey("pre_adhan_minutes")       // default 10
     val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
@@ -37,4 +37,22 @@ object PreferenceKeys {
     val QURAN_FONT_FAMILY = stringPreferencesKey("quran_font_family")     // "AMIRI" | "SYSTEM"
     val QURAN_VIEW_MODE = stringPreferencesKey("quran_view_mode")         // "AYAH" | "PAGE"
     val QURAN_LAST_PAGE = intPreferencesKey("quran_last_page")            // 1..604
+
+    // Salawat Random Reminders
+    val SALAWAT_REMINDERS_ENABLED = booleanPreferencesKey("salawat_reminders_enabled")
+    val SALAWAT_INTENSITY = stringPreferencesKey("salawat_intensity")     // "LOW" | "MEDIUM" | "HIGH"
+    val SALAWAT_START_HOUR = intPreferencesKey("salawat_start_hour")       // default 8
+    val SALAWAT_END_HOUR = intPreferencesKey("salawat_end_hour")           // default 22
+
+    // Pre-Prayer Preparation Reminders
+    val PREP_REMINDERS_ENABLED = booleanPreferencesKey("prep_reminders_enabled")
+    val PREP_FAJR_ENABLED = booleanPreferencesKey("prep_fajr_enabled")
+    val PREP_DHUHR_ENABLED = booleanPreferencesKey("prep_dhuhr_enabled")
+    val PREP_ASR_ENABLED = booleanPreferencesKey("prep_asr_enabled")
+    val PREP_MAGHRIB_ENABLED = booleanPreferencesKey("prep_maghrib_enabled")
+    val PREP_ISHA_ENABLED = booleanPreferencesKey("prep_isha_enabled")
+    val PREP_QIYAM_ENABLED = booleanPreferencesKey("prep_qiyam_enabled")
+    val PREP_LEAD_MINUTES = intPreferencesKey("prep_lead_minutes")         // default 15
+    val PREP_QIYAM_LEAD_MINUTES = intPreferencesKey("prep_qiyam_lead_minutes") // default 30
+    val REMINDER_AUDIO_ENABLED = booleanPreferencesKey("reminder_audio_enabled") // TTS audio toggle, default true
 }

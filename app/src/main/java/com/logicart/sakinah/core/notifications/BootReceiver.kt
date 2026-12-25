@@ -23,6 +23,12 @@ class BootReceiver : BroadcastReceiver() {
     @Inject
     lateinit var dailyDhikrScheduler: DailyDhikrScheduler
 
+    @Inject
+    lateinit var salawatRandomScheduler: SalawatRandomScheduler
+
+    @Inject
+    lateinit var preparationReminderScheduler: PreparationReminderScheduler
+
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) {
@@ -33,19 +39,16 @@ class BootReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                alarmScheduler.rescheduleAll()
-            } catch (err: Exception) {
-                Timber.w(err, "Failed to reschedule prayer alarms on %s", action)
-            }
-            try {
-                focusModeScheduler.rescheduleAll()
-            } catch (err: Exception) {
-                Timber.w(err, "Failed to reschedule Focus Mode alarms on %s", action)
-            }
-            try {
-                dailyDhikrScheduler.rescheduleAll()
-            } catch (err: Exception) {
-                Timber.w(err, "Failed to reschedule Daily Dhikr alarm on %s", action)
+                runCatching { alarmScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule prayer alarms on %s", action) }
+                runCatching { focusModeScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Focus Mode alarms on %s", action) }
+                runCatching { dailyDhikrScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Daily Dhikr alarm on %s", action) }
+                runCatching { salawatRandomScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Salawat reminder on %s", action) }
+                runCatching { preparationReminderScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Preparation reminders on %s", action) }
             } finally {
                 pendingResult.finish()
             }

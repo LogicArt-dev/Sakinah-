@@ -7,6 +7,8 @@ import com.logicart.sakinah.core.notifications.DailyDhikrScheduler
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.NotificationChannels
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
+import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
+import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
 import com.logicart.sakinah.core.quran.PageMetadataLoader
 import com.logicart.sakinah.core.quran.TafseerLoader
 import com.logicart.sakinah.core.security.SakinahAppLifecycleObserver
@@ -30,6 +32,12 @@ class SakinahApplication : Application() {
 
     @Inject
     lateinit var dailyDhikrScheduler: DailyDhikrScheduler
+
+    @Inject
+    lateinit var salawatRandomScheduler: SalawatRandomScheduler
+
+    @Inject
+    lateinit var preparationReminderScheduler: PreparationReminderScheduler
 
     @Inject
     lateinit var appLifecycleObserver: SakinahAppLifecycleObserver
@@ -58,6 +66,16 @@ class SakinahApplication : Application() {
                 dailyDhikrScheduler.rescheduleAll()
             }.onFailure { err ->
                 Timber.w(err, "Failed to reschedule Daily Dhikr alarm on app launch")
+            }
+            runCatching {
+                salawatRandomScheduler.rescheduleAll()
+            }.onFailure { err ->
+                Timber.w(err, "Failed to reschedule Salawat reminder on app launch")
+            }
+            runCatching {
+                preparationReminderScheduler.rescheduleAll()
+            }.onFailure { err ->
+                Timber.w(err, "Failed to reschedule Preparation reminders on app launch")
             }
             runCatching {
                 NextPrayerWidgetProvider.requestUpdate(this@SakinahApplication)

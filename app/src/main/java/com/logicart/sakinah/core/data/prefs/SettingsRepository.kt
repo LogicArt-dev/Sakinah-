@@ -18,6 +18,12 @@ import javax.inject.Singleton
 data class UserLocation(val latitude: Double, val longitude: Double, val name: String)
 data class QuranLastPosition(val surah: Int, val ayah: Int, val updatedAt: Long)
 
+enum class SalawatIntensity(val dailyCount: Int) {
+    LOW(3),
+    MEDIUM(6),
+    HIGH(12)
+}
+
 @Singleton
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>
@@ -64,7 +70,7 @@ class SettingsRepository @Inject constructor(
     val adhanAudioEnabled: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.ADHAN_AUDIO_ENABLED] ?: false }
     val adhanVolume: Flow<Float> =
-        dataStore.data.map { (it[PreferenceKeys.ADHAN_VOLUME] ?: 0.8f).coerceIn(0f, 1f) }
+        dataStore.data.map { (it[PreferenceKeys.ADHAN_VOLUME] ?: DEFAULT_ADHAN_VOLUME).coerceIn(0f, 1f) }
     val focusModeEnabled: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.FOCUS_MODE_ENABLED] ?: false }
     val focusModeDurationMinutes: Flow<Int> =
@@ -75,6 +81,42 @@ class SettingsRepository @Inject constructor(
         dataStore.data.map { (it[PreferenceKeys.DAILY_DHIKR_HOUR] ?: 8).coerceIn(0, 23) }
     val dailyDhikrMinute: Flow<Int> =
         dataStore.data.map { (it[PreferenceKeys.DAILY_DHIKR_MINUTE] ?: 0).coerceIn(0, 59) }
+
+    // Salawat Random Reminders
+    val salawatRemindersEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.SALAWAT_REMINDERS_ENABLED] ?: false }
+    val salawatIntensity: Flow<SalawatIntensity> = dataStore.data.map { prefs ->
+        prefs[PreferenceKeys.SALAWAT_INTENSITY]?.let {
+            runCatching { SalawatIntensity.valueOf(it) }.getOrDefault(SalawatIntensity.MEDIUM)
+        } ?: SalawatIntensity.MEDIUM
+    }
+    val salawatStartHour: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.SALAWAT_START_HOUR] ?: DEFAULT_SALAWAT_START_HOUR).coerceIn(0, 22) }
+    val salawatEndHour: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.SALAWAT_END_HOUR] ?: DEFAULT_SALAWAT_END_HOUR).coerceIn(1, 23) }
+
+    // Pre-Prayer Preparation Reminders
+    val prepRemindersEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.PREP_REMINDERS_ENABLED] ?: false }
+    val prepFajrEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.PREP_FAJR_ENABLED] ?: true }
+    val prepDhuhrEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.PREP_DHUHR_ENABLED] ?: true }
+    val prepAsrEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.PREP_ASR_ENABLED] ?: true }
+    val prepMaghribEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.PREP_MAGHRIB_ENABLED] ?: true }
+    val prepIshaEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.PREP_ISHA_ENABLED] ?: true }
+    val prepQiyamEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.PREP_QIYAM_ENABLED] ?: false }
+    val prepLeadMinutes: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.PREP_LEAD_MINUTES] ?: DEFAULT_PREP_LEAD_MINUTES).coerceIn(5, 60) }
+    val prepQiyamLeadMinutes: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.PREP_QIYAM_LEAD_MINUTES] ?: DEFAULT_PREP_QIYAM_LEAD_MINUTES).coerceIn(10, 90) }
+    val reminderAudioEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.REMINDER_AUDIO_ENABLED] ?: true }
+
     val quranLastPosition: Flow<QuranLastPosition?> = dataStore.data.map { prefs ->
         val surah = prefs[PreferenceKeys.QURAN_LAST_SURAH] ?: return@map null
         val ayah = prefs[PreferenceKeys.QURAN_LAST_AYAH] ?: 1
@@ -192,6 +234,65 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    // Salawat Random Reminders setters
+    suspend fun setSalawatRemindersEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.SALAWAT_REMINDERS_ENABLED] = enabled }
+    }
+
+    suspend fun setSalawatIntensity(intensity: SalawatIntensity) {
+        dataStore.edit { it[PreferenceKeys.SALAWAT_INTENSITY] = intensity.name }
+    }
+
+    suspend fun setSalawatHours(startHour: Int, endHour: Int) {
+        val safeStart = startHour.coerceIn(0, 22)
+        val safeEnd = endHour.coerceIn(safeStart + 1, 23)
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.SALAWAT_START_HOUR] = safeStart
+            prefs[PreferenceKeys.SALAWAT_END_HOUR] = safeEnd
+        }
+    }
+
+    // Pre-Prayer Preparation Reminders setters
+    suspend fun setPrepRemindersEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PREP_REMINDERS_ENABLED] = enabled }
+    }
+
+    suspend fun setPrepFajrEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PREP_FAJR_ENABLED] = enabled }
+    }
+
+    suspend fun setPrepDhuhrEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PREP_DHUHR_ENABLED] = enabled }
+    }
+
+    suspend fun setPrepAsrEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PREP_ASR_ENABLED] = enabled }
+    }
+
+    suspend fun setPrepMaghribEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PREP_MAGHRIB_ENABLED] = enabled }
+    }
+
+    suspend fun setPrepIshaEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PREP_ISHA_ENABLED] = enabled }
+    }
+
+    suspend fun setPrepQiyamEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PREP_QIYAM_ENABLED] = enabled }
+    }
+
+    suspend fun setPrepLeadMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.PREP_LEAD_MINUTES] = minutes.coerceIn(5, 60) }
+    }
+
+    suspend fun setPrepQiyamLeadMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.PREP_QIYAM_LEAD_MINUTES] = minutes.coerceIn(10, 90) }
+    }
+
+    suspend fun setReminderAudioEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.REMINDER_AUDIO_ENABLED] = enabled }
+    }
+
     suspend fun getThemeMode(): ThemeMode = themeMode.first()
     suspend fun getCurrentMethod(): PrayerMethod = calculationMethod.first()
     suspend fun getCurrentMadhab(): AsrMadhab = asrMadhab.first()
@@ -214,6 +315,22 @@ class SettingsRepository @Inject constructor(
             val minute = (prefs[PreferenceKeys.DAILY_DHIKR_MINUTE] ?: 0).coerceIn(0, 59)
             hour to minute
         }.first()
+
+    suspend fun isSalawatRemindersEnabled(): Boolean = salawatRemindersEnabled.first()
+    suspend fun getSalawatIntensity(): SalawatIntensity = salawatIntensity.first()
+    suspend fun getSalawatHours(): Pair<Int, Int> = salawatStartHour.first() to salawatEndHour.first()
+
+    suspend fun isPrepRemindersEnabled(): Boolean = prepRemindersEnabled.first()
+    suspend fun isPrepFajrEnabled(): Boolean = prepFajrEnabled.first()
+    suspend fun isPrepDhuhrEnabled(): Boolean = prepDhuhrEnabled.first()
+    suspend fun isPrepAsrEnabled(): Boolean = prepAsrEnabled.first()
+    suspend fun isPrepMaghribEnabled(): Boolean = prepMaghribEnabled.first()
+    suspend fun isPrepIshaEnabled(): Boolean = prepIshaEnabled.first()
+    suspend fun isPrepQiyamEnabled(): Boolean = prepQiyamEnabled.first()
+    suspend fun getPrepLeadMinutes(): Int = prepLeadMinutes.first()
+    suspend fun getPrepQiyamLeadMinutes(): Int = prepQiyamLeadMinutes.first()
+    suspend fun isReminderAudioEnabled(): Boolean = reminderAudioEnabled.first()
+
     suspend fun setQuranLastPosition(surah: Int, ayah: Int) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.QURAN_LAST_SURAH] = surah
@@ -241,6 +358,11 @@ class SettingsRepository @Inject constructor(
     }
 
     companion object {
+        const val DEFAULT_ADHAN_VOLUME = 0.9f
+        const val DEFAULT_SALAWAT_START_HOUR = 8
+        const val DEFAULT_SALAWAT_END_HOUR = 22
+        const val DEFAULT_PREP_LEAD_MINUTES = 15
+        const val DEFAULT_PREP_QIYAM_LEAD_MINUTES = 30
         const val DEFAULT_QURAN_FONT_SIZE = 22f
         const val MIN_QURAN_FONT_SIZE = 16f
         const val MAX_QURAN_FONT_SIZE = 40f

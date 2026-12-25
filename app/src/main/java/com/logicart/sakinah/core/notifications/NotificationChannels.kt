@@ -10,6 +10,7 @@ object NotificationChannels {
     const val CHANNEL_PRE_ADHAN = "pre_adhan"
     const val CHANNEL_DAILY_DHIKR = "daily_dhikr"
     const val CHANNEL_ADHAN_PLAYBACK = "adhan_playback"
+    const val CHANNEL_AUDIO_REMINDERS = "audio_reminders"
 
     fun createAll(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -59,12 +60,24 @@ object NotificationChannels {
             setShowBadge(false)
         }
 
+        val audioRemindersChannel = NotificationChannel(
+            CHANNEL_AUDIO_REMINDERS,
+            "التنبيهات الصوتية",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "تنبيهات الصلاة على النبي ﷺ والاستعداد للصلاة"
+            setSound(null, null)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0L, 180L)
+        }
+
         manager.createNotificationChannels(
             listOf(
                 prayerChannel,
                 preAdhanChannel,
                 dailyDhikrChannel,
-                adhanPlaybackChannel
+                adhanPlaybackChannel,
+                audioRemindersChannel
             )
         )
     }

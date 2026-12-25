@@ -33,6 +33,7 @@ class StaticChecksTest {
     fun `manifest registers core services`() {
         val manifest = filePath("AndroidManifest.xml").readText()
         assertTrue("AdhanPlayerService missing", manifest.contains("AdhanPlayerService"))
+        assertTrue("ReminderAudioService missing", manifest.contains("ReminderAudioService"))
         assertFalse("RuqyahPlayerService should be removed", manifest.contains("RuqyahPlayerService"))
     }
 
@@ -42,6 +43,8 @@ class StaticChecksTest {
         listOf(
             "PrayerAlarmReceiver",
             "BootReceiver",
+            "SalawatReminderReceiver",
+            "PreparationReminderReceiver",
             "FocusModeStartReceiver",
             "FocusModeEndReceiver",
             "DailyDhikrReceiver",
@@ -49,6 +52,13 @@ class StaticChecksTest {
         ).forEach { name ->
             assertTrue("Receiver $name missing", manifest.contains(name))
         }
+    }
+
+    @Test
+    fun `build gradle configures noCompress for audio assets`() {
+        val gradle = File("build.gradle.kts").readText()
+        assertTrue("noCompress missing in app/build.gradle.kts", gradle.contains("noCompress"))
+        assertTrue("mp3 missing from noCompress", gradle.contains("\"mp3\""))
     }
 
     @Test

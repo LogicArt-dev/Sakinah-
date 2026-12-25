@@ -72,6 +72,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.SakinahGold
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.qibla.DevicePosture
+import com.logicart.sakinah.core.qibla.QiblaCalculator
+import com.logicart.sakinah.core.ui.isArabicLocale
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -92,9 +95,8 @@ fun QiblaScreen(
     var showManualDialog by remember { mutableStateOf(false) }
     var showCalibrationDialog by remember { mutableStateOf(false) }
 
-    val needsCalibration = state.hasCompass &&
-        (state.accuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW ||
-            state.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE)
+    val isArabic = isArabicLocale()
+    val needsCalibration = state.calibrationNeeded
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -193,7 +195,12 @@ fun QiblaScreen(
                     NoCompassCard(onOpenManual = { showManualDialog = true })
                     Spacer(modifier = Modifier.height(16.dp))
                 } else if (needsCalibration) {
-                    CalibrationBannerCard()
+                    CalibrationBannerCard(
+                        onRecalibrate = {
+                            viewModel.resetCompassFilter()
+                            showCalibrationDialog = true
+                        }
+                    )
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
@@ -217,7 +224,7 @@ fun QiblaScreen(
                 if (displayMode == QiblaDisplayMode.COMPASS) {
                     QiblaCompassCanvas(
                         qiblaBearing = state.qiblaBearing,
-                        deviceAzimuth = state.deviceAzimuth,
+                        deviceAzimuth = state.trueAzimuth,
                         accuracy = state.accuracy,
                         contentDescriptionText = compassCd,
                         modifier = Modifier.testTag("qibla_compass_canvas")
@@ -230,14 +237,12 @@ fun QiblaScreen(
                     )
                 }
 
-                // Heading degrees display
-                val headingText = String.format(
-                    Locale.US,
-                    "%03d",
-                    ((state.deviceAzimuth.roundToInt() % 360) + 360) % 360
-                )
+                // Heading degrees display (True North + Cardinal)
+                val normalizedTrue = ((state.trueAzimuth.roundToInt() % 360) + 360) % 360
+                val headingText = String.format(Locale.US, "%03d", normalizedTrue)
+                val cardinal = QiblaCalculator.bearingToCardinal(state.trueAzimuth, isArabic = isArabic)
                 Text(
-                    text = stringResource(R.string.qibla_degrees_format, headingText),
+                    text = "${stringResource(R.string.qibla_degrees_format, headingText)} · $cardinal",
                     fontSize = 24.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Medium,
@@ -253,10 +258,11 @@ fun QiblaScreen(
                     Spacer(modifier = Modifier.height(20.dp))
                 }
 
-                // Location & Bearing info card
+                // Location, True North Declination, Posture & Bearing info card
                 QiblaInfoCard(
                     state = state,
-                    onResetToSaved = { viewModel.setManualMode(false) }
+                    onResetToSaved = { viewModel.setManualMode(false) },
+                    onChangeLocation = onOpenSettings
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -283,7 +289,10 @@ fun QiblaScreen(
                     }
 
                     TextButton(
-                        onClick = { showCalibrationDialog = true },
+                        onClick = {
+                            viewModel.resetCompassFilter()
+                            showCalibrationDialog = true
+                        },
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("qibla_recalibrate_button")
@@ -325,9 +334,10 @@ private fun DirectionStatusSection(angularDiff: Double) {
     val colors = SakinahThemeExt.colors
     val absDiff = abs(angularDiff)
     val (statusText, statusColor) = when {
-        absDiff < 5.0 -> stringResource(R.string.qibla_facing) to colors.success
+        absDiff <= 5.0 -> stringResource(R.string.qibla_facing) to colors.success
         absDiff < 20.0 -> stringResource(R.string.qibla_almost) to MaterialTheme.colorScheme.primary
-        else -> stringResource(R.string.qibla_rotate) to colors.muted
+        angularDiff > 0.0 -> stringResource(R.string.qibla_turn_right, absDiff.roundToInt()) to colors.muted
+        else -> stringResource(R.string.qibla_turn_left, absDiff.roundToInt()) to colors.muted
     }
 
     Column(
@@ -341,7 +351,7 @@ private fun DirectionStatusSection(angularDiff: Double) {
             color = statusColor,
             textAlign = TextAlign.Center
         )
-        if (absDiff >= 5.0) {
+        if (absDiff > 5.0) {
             Spacer(modifier = Modifier.height(4.dp))
             val arrow = if (angularDiff > 0) "↻" else "↺"
             Text(
@@ -357,7 +367,8 @@ private fun DirectionStatusSection(angularDiff: Double) {
 @Composable
 private fun QiblaInfoCard(
     state: QiblaViewModel.UiState,
-    onResetToSaved: () -> Unit
+    onResetToSaved: () -> Unit,
+    onChangeLocation: () -> Unit
 ) {
     val colors = SakinahThemeExt.colors
     val locationDisplay = when {
@@ -399,6 +410,15 @@ private fun QiblaInfoCard(
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text(text = stringResource(R.string.qibla_use_saved_location))
+                    }
+                } else {
+                    TextButton(
+                        onClick = onChangeLocation,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("qibla_change_location_button")
+                    ) {
+                        Text(text = stringResource(R.string.onboarding_change_location))
                     }
                 }
             }
@@ -444,13 +464,37 @@ private fun QiblaInfoCard(
                         color = colors.muted
                     )
                 }
+
+                val declSign = if (state.declination >= 0) "+" else ""
+                val declText = "$declSign${String.format(Locale.US, "%.1f", state.declination)}°"
+                val postureText = stringResource(
+                    if (state.posture == DevicePosture.UPRIGHT) R.string.qibla_posture_upright
+                    else R.string.qibla_posture_flat
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.qibla_declination_format, declText),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = colors.muted
+                    )
+                    Text(
+                        text = postureText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CalibrationBannerCard() {
+private fun CalibrationBannerCard(onRecalibrate: () -> Unit) {
     val colors = SakinahThemeExt.colors
     val infiniteTransition = rememberInfiniteTransition(label = "calibration_rotate")
     val angle by infiniteTransition.animateFloat(
@@ -499,6 +543,12 @@ private fun CalibrationBannerCard() {
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.muted
                 )
+            }
+            TextButton(
+                onClick = onRecalibrate,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(text = stringResource(R.string.qibla_recalibrate))
             }
         }
     }
