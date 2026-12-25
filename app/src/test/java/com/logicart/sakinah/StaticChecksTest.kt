@@ -76,12 +76,33 @@ class StaticChecksTest {
             "assets/islamic_info/info.json",
             "assets/duas/duas.json",
             "assets/history/history.json",
-            "assets/locations/cities.json"
+            "assets/locations/cities.json",
+            "assets/audio/tobar_adhan.mp3",
+            "assets/audio/reminders/salawat.mp3",
+            "assets/audio/reminders/prep_fajr.mp3",
+            "assets/audio/reminders/prep_dhuhr.mp3",
+            "assets/audio/reminders/prep_jumuah.mp3",
+            "assets/audio/reminders/prep_asr.mp3",
+            "assets/audio/reminders/prep_maghrib.mp3",
+            "assets/audio/reminders/prep_isha.mp3",
+            "assets/audio/reminders/prep_qiyam.mp3"
         )
         assets.forEach { rel ->
             val f = filePath(rel)
-            assertTrue("Missing or empty asset: $rel", f.exists() && f.length() > 100)
+            assertTrue("Missing or empty asset: $rel", f.exists() && f.length() > 1000)
         }
+    }
+
+    @Test
+    fun `no TextToSpeech usage remains in Kotlin sources`() {
+        val javaDir = filePath("java")
+        javaDir.walkTopDown()
+            .filter { it.extension == "kt" }
+            .forEach { file ->
+                val content = file.readText()
+                assertFalse("TextToSpeech found in ${file.path}", content.contains("TextToSpeech"))
+                assertFalse("android.speech found in ${file.path}", content.contains("android.speech"))
+            }
     }
 
     @Test

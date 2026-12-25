@@ -340,12 +340,10 @@
     <string name="settings_prep_dhuhr_jumuah">الظهر / الجمعة</string>
     <string name="settings_prep_qiyam">قيام الليل</string>
     <string name="settings_prep_qiyam_lead">المدة قبل الفجر (القيام)</string>
-    <string name="settings_reminder_audio_toggle">النطق الصوتي بالعربية (TTS)</string>
-    <string name="settings_reminder_audio_subtitle">قراءة التذكير صوتياً بالعربية مع نغمة بديلة عند التعذر</string>
     <string name="settings_prep_test">تجربة تنبيه الاستعداد</string>
     <string name="settings_reminder_test_snackbar">تم تشغيل التذكير الصوتي</string>
     <string name="reminder_salawat_title">الصلاة على النبي ﷺ</string>
-    <string name="reminder_salawat_tts">اللهم صلِّ وسلّم وبارك على نبينا محمد</string>
+    <string name="reminder_salawat_text">اللهم صلِّ وسلّم وبارك على نبينا محمد</string>
     <string name="reminder_prep_title">الاستعداد للصلاة</string>
     <string name="reminder_prep_jumuah_title">الاستعداد للجمعة</string>
     <string name="reminder_prep_fajr">استعد لصلاة الفجر</string>
@@ -361,5 +359,4 @@
     <string name="qibla_declination_format">الشمال الحقيقي (انحراف %1$s)</string>
     <string name="qibla_posture_flat">الوضع الأفقي</string>
     <string name="qibla_posture_upright">الوضع العمودي بالكاميرا</string>
-    <string name="adhan_fallback_tts">اللهُ أَكْبَرُ، اللهُ أَكْبَرُ، أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللهُ، أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللهِ، حَيَّ عَلَى الصَّلَاةِ، حَيَّ عَلَى الْفَلَاحِ، اللهُ أَكْبَرُ، لَا إِلَٰهَ إِلَّا اللهُ</string>
 </resources>

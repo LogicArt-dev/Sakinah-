@@ -54,5 +54,4 @@ object PreferenceKeys {
     val PREP_QIYAM_ENABLED = booleanPreferencesKey("prep_qiyam_enabled")
     val PREP_LEAD_MINUTES = intPreferencesKey("prep_lead_minutes")         // default 15
     val PREP_QIYAM_LEAD_MINUTES = intPreferencesKey("prep_qiyam_lead_minutes") // default 30
-    val REMINDER_AUDIO_ENABLED = booleanPreferencesKey("reminder_audio_enabled") // TTS audio toggle, default true
 }

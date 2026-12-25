@@ -114,8 +114,6 @@ class SettingsRepository @Inject constructor(
         dataStore.data.map { (it[PreferenceKeys.PREP_LEAD_MINUTES] ?: DEFAULT_PREP_LEAD_MINUTES).coerceIn(5, 60) }
     val prepQiyamLeadMinutes: Flow<Int> =
         dataStore.data.map { (it[PreferenceKeys.PREP_QIYAM_LEAD_MINUTES] ?: DEFAULT_PREP_QIYAM_LEAD_MINUTES).coerceIn(10, 90) }
-    val reminderAudioEnabled: Flow<Boolean> =
-        dataStore.data.map { it[PreferenceKeys.REMINDER_AUDIO_ENABLED] ?: true }
 
     val quranLastPosition: Flow<QuranLastPosition?> = dataStore.data.map { prefs ->
         val surah = prefs[PreferenceKeys.QURAN_LAST_SURAH] ?: return@map null
@@ -289,10 +287,6 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[PreferenceKeys.PREP_QIYAM_LEAD_MINUTES] = minutes.coerceIn(10, 90) }
     }
 
-    suspend fun setReminderAudioEnabled(enabled: Boolean) {
-        dataStore.edit { it[PreferenceKeys.REMINDER_AUDIO_ENABLED] = enabled }
-    }
-
     suspend fun getThemeMode(): ThemeMode = themeMode.first()
     suspend fun getCurrentMethod(): PrayerMethod = calculationMethod.first()
     suspend fun getCurrentMadhab(): AsrMadhab = asrMadhab.first()
@@ -329,7 +323,6 @@ class SettingsRepository @Inject constructor(
     suspend fun isPrepQiyamEnabled(): Boolean = prepQiyamEnabled.first()
     suspend fun getPrepLeadMinutes(): Int = prepLeadMinutes.first()
     suspend fun getPrepQiyamLeadMinutes(): Int = prepQiyamLeadMinutes.first()
-    suspend fun isReminderAudioEnabled(): Boolean = reminderAudioEnabled.first()
 
     suspend fun setQuranLastPosition(surah: Int, ayah: Int) {
         dataStore.edit { prefs ->

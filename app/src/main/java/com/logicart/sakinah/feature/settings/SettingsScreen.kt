@@ -46,7 +46,6 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Spa
@@ -142,7 +141,6 @@ fun SettingsScreen(
     val prepQiyamEnabled by viewModel.prepQiyamEnabled.collectAsStateWithLifecycle()
     val prepLeadMinutes by viewModel.prepLeadMinutes.collectAsStateWithLifecycle()
     val prepQiyamLeadMinutes by viewModel.prepQiyamLeadMinutes.collectAsStateWithLifecycle()
-    val reminderAudioEnabled by viewModel.reminderAudioEnabled.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -537,20 +535,6 @@ fun SettingsScreen(
                             onClick = { showPrepQiyamLeadSheet = true }
                         )
                     }
-                }
-                item {
-                    SettingsSwitchRow(
-                        icon = Icons.Outlined.RecordVoiceOver,
-                        accent = tokens.accentGold,
-                        title = stringResource(R.string.settings_reminder_audio_toggle),
-                        subtitle = stringResource(R.string.settings_reminder_audio_subtitle),
-                        checked = reminderAudioEnabled,
-                        enabled = true,
-                        showComingSoonBadge = false,
-                        testTag = "settings_reminder_audio_item",
-                        switchTestTag = "settings_reminder_audio_switch",
-                        onCheckedChange = { viewModel.setReminderAudioEnabled(it) }
-                    )
                 }
                 item {
                     SettingsItemRow(

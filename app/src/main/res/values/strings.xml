@@ -340,12 +340,10 @@
     <string name="settings_prep_dhuhr_jumuah">Dhuhr / Jumu\'ah</string>
     <string name="settings_prep_qiyam">Qiyam al-Layl</string>
     <string name="settings_prep_qiyam_lead">Minutes Before Fajr (Qiyam)</string>
-    <string name="settings_reminder_audio_toggle">Spoken Arabic Voice (TTS)</string>
-    <string name="settings_reminder_audio_subtitle">Read reminders aloud in Arabic (falls back to gentle chime)</string>
     <string name="settings_prep_test">Test Preparation Reminder</string>
     <string name="settings_reminder_test_snackbar">Audio reminder triggered</string>
     <string name="reminder_salawat_title">Salawat Reminder</string>
-    <string name="reminder_salawat_tts">اللهم صلِّ وسلّم وبارك على نبينا محمد</string>
+    <string name="reminder_salawat_text">اللهم صلِّ وسلّم وبارك على نبينا محمد</string>
     <string name="reminder_prep_title">Prepare for Prayer</string>
     <string name="reminder_prep_jumuah_title">Prepare for Jumu\'ah</string>
     <string name="reminder_prep_fajr">استعد لصلاة الفجر</string>
@@ -361,5 +359,4 @@
     <string name="qibla_declination_format">True North (%1$s decl.)</string>
     <string name="qibla_posture_flat">Flat mode</string>
     <string name="qibla_posture_upright">Upright camera mode</string>
-    <string name="adhan_fallback_tts">اللهُ أَكْبَرُ، اللهُ أَكْبَرُ، أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللهُ، أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللهِ، حَيَّ عَلَى الصَّلَاةِ، حَيَّ عَلَى الْفَلَاحِ، اللهُ أَكْبَرُ، لَا إِلَٰهَ إِلَّا اللهُ</string>
 </resources>

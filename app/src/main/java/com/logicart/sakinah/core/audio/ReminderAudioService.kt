@@ -9,24 +9,19 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.Ringtone
-import android.media.RingtoneManager
-import android.media.ToneGenerator
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.R
-import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.notifications.NotificationChannels
 import com.logicart.sakinah.main.MainActivity
-import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,26 +29,22 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.File
+import java.io.FileOutputStream
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
-import javax.inject.Inject
 
-@AndroidEntryPoint
 class ReminderAudioService : Service() {
 
-    @Inject
-    lateinit var settingsRepository: SettingsRepository
-
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var tts: TextToSpeech? = null
-    private var fallbackRingtone: Ringtone? = null
-    private var fallbackToneGenerator: ToneGenerator? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var timeoutJob: Job? = null
-    private var executionJob: Job? = null
+    private var playbackJob: Job? = null
     private val isActive = AtomicBoolean(false)
 
     override fun onCreate() {
@@ -73,14 +64,14 @@ class ReminderAudioService : Service() {
         val prayer = intent.getStringExtra(EXTRA_PRAYER)
         val isFriday = LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY
         val title = resolveNotificationTitle(this, type, prayer, isFriday)
-        val spokenText = resolveReminderText(this, type, prayer, isFriday)
+        val bodyText = resolveReminderText(this, type, prayer, isFriday)
 
-        if (!promoteToForeground(title, spokenText)) {
+        if (!promoteToForeground(title, bodyText)) {
             stopAndSelf()
             return START_NOT_STICKY
         }
 
-        playReminder(title, spokenText, type, prayer)
+        playReminder(title, bodyText, type, prayer, isFriday)
         return START_NOT_STICKY
     }
 
@@ -100,14 +91,20 @@ class ReminderAudioService : Service() {
         }
     }
 
-    private fun playReminder(title: String, spokenText: String, type: String, prayer: String?) {
+    private fun playReminder(
+        title: String,
+        bodyText: String,
+        type: String,
+        prayer: String?,
+        isFriday: Boolean
+    ) {
         if (!isActive.compareAndSet(false, true)) {
             Timber.d("ReminderAudioService already active; ignoring duplicate trigger")
             return
         }
 
         acquireWakeLock()
-        postAlertNotification(title, spokenText)
+        postAlertNotification(title, bodyText)
 
         timeoutJob?.cancel()
         timeoutJob = serviceScope.launch {
@@ -116,132 +113,153 @@ class ReminderAudioService : Service() {
             stopAndSelf()
         }
 
-        executionJob?.cancel()
-        executionJob = serviceScope.launch {
-            val audioEnabled = runCatching { settingsRepository.isReminderAudioEnabled() }
-                .getOrDefault(true)
-            Timber.d(
-                "ReminderAudioService triggered: type=%s prayer=%s audioEnabled=%s",
-                type,
-                prayer,
-                audioEnabled
-            )
-            if (!audioEnabled) {
-                delay(300L)
-                stopAndSelf()
-                return@launch
-            }
-            speakArabicOrChime(spokenText)
+        val assetPath = resolveAssetPath(type, prayer, isFriday)
+        if (assetPath == null) {
+            Timber.w("Reminder audio file missing for type=%s prayer=%s", type, prayer)
+            stopAndSelf()
+            return
         }
-    }
 
-    private fun speakArabicOrChime(spokenText: String) {
-        try {
-            var engine: TextToSpeech? = null
-            engine = TextToSpeech(this) { status ->
-                val currentTts = engine
-                if (!isActive.get()) {
-                    runCatching { currentTts?.shutdown() }
-                    return@TextToSpeech
-                }
-                if (status != TextToSpeech.SUCCESS || currentTts == null) {
-                    Timber.w("TTS initialization failed (status=%d); using chime fallback", status)
-                    playFallbackChime()
-                    return@TextToSpeech
-                }
-
-                val localeCandidates = listOf(
-                    Locale.forLanguageTag("ar-SA"),
-                    Locale.forLanguageTag("ar")
-                )
-                var chosenLocale: Locale? = null
-                for (candidate in localeCandidates) {
-                    val res = currentTts.isLanguageAvailable(candidate)
-                    if (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED) {
-                        chosenLocale = candidate
-                        break
+        playbackJob?.cancel()
+        playbackJob = serviceScope.launch(Dispatchers.IO) {
+            var player: MediaPlayer? = null
+            try {
+                val cachedFile = resolvePlayableReminderFile(this@ReminderAudioService, assetPath)
+                if (cachedFile == null) {
+                    Timber.w("Reminder audio file missing: %s", assetPath)
+                    withContext(Dispatchers.Main.immediate) {
+                        stopAndSelf()
                     }
+                    return@launch
                 }
 
-                if (chosenLocale == null) {
-                    Timber.w("Arabic TTS not supported on device; using chime fallback")
-                    runCatching { currentTts.shutdown() }
-                    tts = null
-                    playFallbackChime()
-                    return@TextToSpeech
-                }
+                val audioAttributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
 
-                currentTts.language = chosenLocale
-                currentTts.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
-                currentTts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {
-                        Timber.d("Reminder TTS started: %s", utteranceId)
-                    }
+                requestAudioFocus(audioAttributes)
 
-                    override fun onDone(utteranceId: String?) {
-                        Timber.d("Reminder TTS finished: %s", utteranceId)
+                player = MediaPlayer().apply {
+                    setAudioAttributes(audioAttributes)
+                    isLooping = false
+                    setVolume(REMINDER_VOLUME, REMINDER_VOLUME)
+                    setOnCompletionListener {
+                        Timber.d("Reminder audio playback completed: %s", assetPath)
                         serviceScope.launch { stopAndSelf() }
                     }
-
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) {
-                        Timber.w("Reminder TTS error (legacy callback)")
-                        serviceScope.launch { playFallbackChime() }
+                    setOnErrorListener { _, what, extra ->
+                        Timber.w(
+                            "Reminder MediaPlayer error (what=%d, extra=%d) for %s",
+                            what,
+                            extra,
+                            assetPath
+                        )
+                        serviceScope.launch { stopAndSelf() }
+                        true
                     }
+                }
 
-                    override fun onError(utteranceId: String?, errorCode: Int) {
-                        Timber.w("Reminder TTS error code=%d", errorCode)
-                        serviceScope.launch { playFallbackChime() }
-                    }
-                })
+                player.setDataSource(cachedFile.absolutePath)
+                player.prepare()
 
-                val speakResult = currentTts.speak(
-                    spokenText,
-                    TextToSpeech.QUEUE_FLUSH,
-                    null,
-                    UTTERANCE_ID
+                if (!isActive.get()) {
+                    runCatching { player.release() }
+                    return@launch
+                }
+
+                mediaPlayer = player
+                player.start()
+                Timber.d(
+                    "Reminder playback started: asset=%s cache=%s (%d bytes) duration=%d",
+                    assetPath,
+                    cachedFile.absolutePath,
+                    cachedFile.length(),
+                    player.duration
                 )
-                if (speakResult == TextToSpeech.ERROR) {
-                    Timber.w("TextToSpeech.speak returned ERROR; using chime fallback")
-                    playFallbackChime()
+            } catch (err: Exception) {
+                Timber.w(err, "Failed to play reminder audio %s", assetPath)
+                runCatching { player?.release() }
+                withContext(Dispatchers.Main.immediate) {
+                    stopAndSelf()
                 }
             }
-            tts = engine
-        } catch (err: Exception) {
-            Timber.e(err, "TTS setup threw exception; using chime fallback")
-            playFallbackChime()
         }
     }
 
-    private fun playFallbackChime() {
-        serviceScope.launch {
-            try {
-                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                val ringtone = RingtoneManager.getRingtone(this@ReminderAudioService, uri)
-                if (ringtone != null) {
-                    ringtone.audioAttributes = AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                    fallbackRingtone = ringtone
-                    ringtone.play()
-                    delay(CHIME_DURATION_MS)
-                } else {
-                    val generator = ToneGenerator(AudioManager.STREAM_ALARM, 80)
-                    fallbackToneGenerator = generator
-                    generator.startTone(ToneGenerator.TONE_PROP_BEEP2, 1200)
-                    delay(CHIME_DURATION_MS)
+    private fun resolvePlayableReminderFile(context: Context, assetPath: String): File? {
+        val fileName = assetPath.substringAfterLast('/')
+        val cacheDir = File(context.cacheDir, CACHE_SUBDIR)
+        if (!cacheDir.exists() && !cacheDir.mkdirs()) {
+            Timber.w("Unable to create reminder audio cache dir: %s", cacheDir.absolutePath)
+        }
+        val outFile = File(cacheDir, fileName)
+        if (outFile.exists() && outFile.length() > 0L) {
+            return outFile
+        }
+
+        val bundled = runCatching { context.assets.list(REMINDERS_ASSET_DIR) }.getOrNull().orEmpty()
+        if (!bundled.contains(fileName)) {
+            return null
+        }
+
+        return try {
+            context.assets.open(assetPath).use { input ->
+                FileOutputStream(outFile).use { output ->
+                    val buffer = ByteArray(8 * 1024)
+                    var read: Int
+                    while (input.read(buffer).also { read = it } != -1) {
+                        output.write(buffer, 0, read)
+                    }
+                    output.flush()
                 }
-            } catch (err: Exception) {
-                Timber.w(err, "Fallback chime failed")
-            } finally {
-                stopAndSelf()
             }
+            if (outFile.length() > 0L) {
+                outFile
+            } else {
+                runCatching { outFile.delete() }
+                null
+            }
+        } catch (err: Exception) {
+            Timber.w(err, "Unable to copy reminder asset %s to cache", assetPath)
+            runCatching { if (outFile.exists()) outFile.delete() }
+            null
+        }
+    }
+
+    private fun requestAudioFocus(audioAttributes: AudioAttributes) {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(audioAttributes)
+                .setAcceptsDelayedFocusGain(false)
+                .setOnAudioFocusChangeListener { }
+                .build()
+            audioFocusRequest = request
+            runCatching { audioManager.requestAudioFocus(request) }
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching {
+                audioManager.requestAudioFocus(
+                    null,
+                    AudioManager.STREAM_ALARM,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+                )
+            }
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val request = audioFocusRequest
+            audioFocusRequest = null
+            if (request != null) {
+                runCatching { audioManager.abandonAudioFocusRequest(request) }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { audioManager.abandonAudioFocus(null) }
         }
     }
 
@@ -300,27 +318,18 @@ class ReminderAudioService : Service() {
         isActive.set(false)
         timeoutJob?.cancel()
         timeoutJob = null
-        executionJob?.cancel()
-        executionJob = null
+        playbackJob?.cancel()
+        playbackJob = null
 
-        val currentTts = tts
-        tts = null
-        if (currentTts != null) {
-            runCatching { currentTts.stop() }
-            runCatching { currentTts.shutdown() }
+        val player = mediaPlayer
+        mediaPlayer = null
+        if (player != null) {
+            runCatching { if (player.isPlaying) player.stop() }
+            runCatching { player.reset() }
+            runCatching { player.release() }
         }
 
-        val ringtone = fallbackRingtone
-        fallbackRingtone = null
-        if (ringtone != null) {
-            runCatching { if (ringtone.isPlaying) ringtone.stop() }
-        }
-
-        val tone = fallbackToneGenerator
-        fallbackToneGenerator = null
-        if (tone != null) {
-            runCatching { tone.release() }
-        }
+        abandonAudioFocus()
 
         val lock = wakeLock
         wakeLock = null
@@ -353,12 +362,13 @@ class ReminderAudioService : Service() {
         const val NOTIFICATION_ID = 9201
         const val NOTIFICATION_ID_ALERT = 9202
 
+        private const val REMINDERS_ASSET_DIR = "audio/reminders"
+        private const val CACHE_SUBDIR = "reminder_audio"
         private const val CONTENT_REQUEST_CODE = 9203
-        private const val UTTERANCE_ID = "sakinah_reminder_utterance"
         private const val WAKE_LOCK_TAG = "sakinah:audio_reminder"
         private const val WAKE_LOCK_TIMEOUT_MS = 30_000L
-        private const val SAFETY_TIMEOUT_MS = 10_000L
-        private const val CHIME_DURATION_MS = 2_000L
+        private const val SAFETY_TIMEOUT_MS = 30_000L
+        private const val REMINDER_VOLUME = 0.9f
 
         fun startIntent(context: Context, type: String, prayer: String? = null): Intent {
             return Intent(context, ReminderAudioService::class.java).apply {
@@ -367,6 +377,32 @@ class ReminderAudioService : Service() {
                 if (prayer != null) {
                     putExtra(EXTRA_PRAYER, prayer)
                 }
+            }
+        }
+
+        fun resolveAssetPath(
+            type: String,
+            prayer: String?,
+            isFriday: Boolean = LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY
+        ): String? {
+            if (type == TYPE_SALAWAT) {
+                return "$REMINDERS_ASSET_DIR/salawat.mp3"
+            }
+            if (type != TYPE_PREP) {
+                return null
+            }
+            return when (prayer) {
+                "FAJR" -> "$REMINDERS_ASSET_DIR/prep_fajr.mp3"
+                "DHUHR" -> if (isFriday) {
+                    "$REMINDERS_ASSET_DIR/prep_jumuah.mp3"
+                } else {
+                    "$REMINDERS_ASSET_DIR/prep_dhuhr.mp3"
+                }
+                "ASR" -> "$REMINDERS_ASSET_DIR/prep_asr.mp3"
+                "MAGHRIB" -> "$REMINDERS_ASSET_DIR/prep_maghrib.mp3"
+                "ISHA" -> "$REMINDERS_ASSET_DIR/prep_isha.mp3"
+                "QIYAM" -> "$REMINDERS_ASSET_DIR/prep_qiyam.mp3"
+                else -> null
             }
         }
 
@@ -390,7 +426,7 @@ class ReminderAudioService : Service() {
             isFriday: Boolean = LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY
         ): String {
             if (type == TYPE_SALAWAT) {
-                return context.getString(R.string.reminder_salawat_tts)
+                return context.getString(R.string.reminder_salawat_text)
             }
             return when (prayer) {
                 "FAJR" -> context.getString(R.string.reminder_prep_fajr)

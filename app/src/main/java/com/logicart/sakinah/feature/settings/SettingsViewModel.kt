@@ -137,9 +137,6 @@ class SettingsViewModel @Inject constructor(
     val prepQiyamLeadMinutes: StateFlow<Int> = settingsRepository.prepQiyamLeadMinutes
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_PREP_QIYAM_LEAD_MINUTES)
 
-    val reminderAudioEnabled: StateFlow<Boolean> = settingsRepository.reminderAudioEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             settingsRepository.setThemeMode(mode)
@@ -399,12 +396,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setPrepQiyamLeadMinutes(minutes)
             preparationReminderScheduler.rescheduleAll()
-        }
-    }
-
-    fun setReminderAudioEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setReminderAudioEnabled(enabled)
         }
     }
 
