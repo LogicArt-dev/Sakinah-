@@ -23,11 +23,13 @@ class StaticChecksTest {
             "WAKE_LOCK",
             "SCHEDULE_EXACT_ALARM",
             "RECEIVE_BOOT_COMPLETED",
-            "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+            "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+            "USE_FULL_SCREEN_INTENT"
         )
         required.forEach { perm ->
             assertTrue("Missing permission: $perm", manifest.contains(perm))
         }
+        assertTrue("VideoAlarmActivity missing in manifest", manifest.contains("VideoAlarmActivity"))
     }
 
     @Test
@@ -60,10 +62,11 @@ class StaticChecksTest {
     }
 
     @Test
-    fun `build gradle configures noCompress for audio assets`() {
+    fun `build gradle configures noCompress for audio and video assets`() {
         val gradle = File("build.gradle.kts").readText()
         assertTrue("noCompress missing in app/build.gradle.kts", gradle.contains("noCompress"))
         assertTrue("mp3 missing from noCompress", gradle.contains("\"mp3\""))
+        assertTrue("mp4 missing from noCompress", gradle.contains("\"mp4\""))
     }
 
     @Test
@@ -84,9 +87,12 @@ class StaticChecksTest {
             "assets/duas/duas.json",
             "assets/history/history.json",
             "assets/locations/cities.json",
-            "assets/audio/tobar_adhan.mp3",
-            "assets/audio/warda_adhan.mp3",
-            "assets/audio/jazi_adhan.mp3",
+            "assets/video/adhan_tobar.mp4",
+            "assets/video/adhan_warda.mp4",
+            "assets/video/adhan_jazi.mp4",
+            "assets/video/adhan_phrases_tobar.json",
+            "assets/video/adhan_phrases_warda.json",
+            "assets/video/adhan_phrases_jazi.json",
             "assets/audio/iftar_cannon.mp3",
             "assets/audio/reminders/salawat.mp3",
             "assets/audio/reminders/prep_fajr.mp3",
@@ -168,6 +174,12 @@ class StaticChecksTest {
         assertTrue("Extra Arabic keys missing in English: $extraInAr", extraInAr.isEmpty())
         assertFalse("Ruqyah English strings should be removed", en.keys.any { it.startsWith("ruqyah_") || it == "shortcut_ruqyah" })
         assertFalse("Ruqyah Arabic strings should be removed", ar.keys.any { it.startsWith("ruqyah_") || it == "shortcut_ruqyah" })
+        assertTrue("Exact Tobar EN name missing", en["muezzin_tobar"] == "Sheikh Nasr El-Din Tobar")
+        assertTrue("Exact Tobar AR name missing", ar["muezzin_tobar"] == "الشيخ نصر الدين طوبار")
+        assertTrue("Exact Warda EN name missing", en["muezzin_warda"] == "Sheikh El Said Warda")
+        assertTrue("Exact Warda AR name missing", ar["muezzin_warda"] == "الشيخ السيد وردة")
+        assertTrue("Exact Jazi EN name missing", en["muezzin_jazi"] == "Sheikh Mohammed Jazi Abdullah")
+        assertTrue("Exact Jazi AR name missing", ar["muezzin_jazi"] == "محمد جازي عبدالله")
     }
 
     @Test

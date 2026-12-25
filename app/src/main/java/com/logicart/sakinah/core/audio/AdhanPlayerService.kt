@@ -73,6 +73,11 @@ class AdhanPlayerService : Service() {
         when (intent?.action) {
             ACTION_STOP_ADHAN -> {
                 Timber.d("AdhanPlayerService received ACTION_STOP_ADHAN")
+                val cancelNotifId = intent.getIntExtra(EXTRA_CANCEL_NOTIFICATION_ID, -1)
+                if (cancelNotifId > 0) {
+                    runCatching { NotificationManagerCompat.from(this).cancel(cancelNotifId) }
+                }
+                sendBroadcast(Intent(ACTION_VIDEO_STOP_REQUESTED).setPackage(packageName))
                 stopAndSelf()
                 return START_NOT_STICKY
             }
@@ -161,7 +166,12 @@ class AdhanPlayerService : Service() {
 
                 val cachedFile = resolvePlayableAdhanFileWithFallback(this@AdhanPlayerService, requestedMuezzin)
                 if (cachedFile == null) {
-                    Timber.w("Adhan audio file missing for requested=%s and fallback=%s", requestedMuezzin.assetPath, MuezzinRegistry.TOBAR.assetPath)
+                    Timber.w(
+                        "Adhan media missing for requested=%s/%s and fallback=%s",
+                        requestedMuezzin.videoAssetPath,
+                        requestedMuezzin.assetPath,
+                        MuezzinRegistry.TOBAR.videoAssetPath
+                    )
                     withContext(Dispatchers.Main.immediate) {
                         postErrorNotification()
                         stopAndSelf()
@@ -234,47 +244,19 @@ class AdhanPlayerService : Service() {
     private fun resolvePlayableAdhanFileWithFallback(context: Context, requested: Muezzin): File? {
         resolvePlayableAdhanFile(context, requested)?.let { return it }
         if (requested.id != MuezzinRegistry.TOBAR.id) {
-            Timber.w("Muezzin asset %s missing; falling back to %s", requested.assetPath, MuezzinRegistry.TOBAR.assetPath)
+            Timber.w("Muezzin media %s missing; falling back to Tobar", requested.id)
             return resolvePlayableAdhanFile(context, MuezzinRegistry.TOBAR)
         }
         return null
     }
 
     private fun resolvePlayableAdhanFile(context: Context, muezzin: Muezzin): File? {
-        val outFile = File(context.cacheDir, muezzin.cacheFileName)
-        if (outFile.exists() && outFile.length() > MIN_VALID_CACHE_BYTES) {
-            Timber.d("Reusing cached Adhan file: %s (%d bytes)", outFile.absolutePath, outFile.length())
-            return outFile
-        }
-        val dir = muezzin.assetPath.substringBeforeLast('/', ASSET_DIR)
-        val fileName = muezzin.assetPath.substringAfterLast('/')
-        val bundledFiles = runCatching { context.assets.list(dir) }.getOrNull().orEmpty()
-        if (!bundledFiles.contains(fileName)) {
-            return null
-        }
-        return try {
-            context.assets.open(muezzin.assetPath).use { input ->
-                FileOutputStream(outFile).use { output ->
-                    val buffer = ByteArray(8 * 1024)
-                    var read: Int
-                    while (input.read(buffer).also { read = it } != -1) {
-                        output.write(buffer, 0, read)
-                    }
-                    output.flush()
-                }
-            }
-            if (outFile.length() > MIN_VALID_CACHE_BYTES) {
-                Timber.d("Copied Adhan asset to cache: %s (%d bytes)", outFile.absolutePath, outFile.length())
-                outFile
-            } else {
-                runCatching { outFile.delete() }
-                null
-            }
-        } catch (err: Exception) {
-            Timber.w(err, "Unable to copy Adhan asset %s to cache", muezzin.assetPath)
-            runCatching { if (outFile.exists()) outFile.delete() }
-            null
-        }
+        val resolved = MuezzinRegistry.resolveMediaSource(context, muezzin) ?: return null
+        return MuezzinRegistry.resolveCachedFile(
+            context = context,
+            assetPath = resolved.assetPath,
+            cacheFileName = resolved.cacheFileName
+        )
     }
 
     private fun postErrorNotification() {
@@ -422,19 +404,19 @@ class AdhanPlayerService : Service() {
     companion object {
         const val ACTION_PLAY_ADHAN = "com.logicart.sakinah.action.PLAY_ADHAN"
         const val ACTION_STOP_ADHAN = "com.logicart.sakinah.action.STOP_ADHAN"
+        const val ACTION_VIDEO_STOP_REQUESTED = "com.logicart.sakinah.action.VIDEO_STOP_REQUESTED"
         const val EXTRA_PREVIEW_MODE = "extra_preview_mode"
         const val EXTRA_PREVIEW_DURATION_MS = "extra_preview_duration_ms"
         const val EXTRA_REPLACE_EXISTING = "extra_replace_existing"
         const val EXTRA_MUEZZIN_ID = "extra_muezzin_id"
         const val EXTRA_PRAYER_NAME = "extra_prayer_name"
+        const val EXTRA_CANCEL_NOTIFICATION_ID = "extra_cancel_notification_id"
         const val NOTIFICATION_ID = 9001
         const val NOTIFICATION_ID_ERROR = 9004
 
         private val _playbackState = MutableStateFlow(AdhanPlaybackState())
         val playbackState: StateFlow<AdhanPlaybackState> = _playbackState.asStateFlow()
 
-        private const val ASSET_DIR = "audio"
-        private const val MIN_VALID_CACHE_BYTES = 10_000L
         private const val DEFAULT_VOLUME = 0.9f
         private const val WAKE_LOCK_TAG = "sakinah:adhan_playback"
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
@@ -462,9 +444,12 @@ class AdhanPlayerService : Service() {
             }
         }
 
-        fun stopIntent(context: Context): Intent {
+        fun stopIntent(context: Context, cancelNotificationId: Int = -1): Intent {
             return Intent(context, AdhanPlayerService::class.java).apply {
                 action = ACTION_STOP_ADHAN
+                if (cancelNotificationId > 0) {
+                    putExtra(EXTRA_CANCEL_NOTIFICATION_ID, cancelNotificationId)
+                }
             }
         }
     }

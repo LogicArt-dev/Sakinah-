@@ -10,10 +10,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.audio.AdhanPlayerService
 import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.utils.IslamicDateHelper
+import com.logicart.sakinah.feature.video.VideoAlarmActivity
 import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import timber.log.Timber
@@ -65,6 +67,71 @@ class PrayerNotifier @Inject constructor(
             .build()
 
         postSafely(NOTIFICATION_ID_PRAYER_BASE + prayer.ordinal, notification)
+    }
+
+    fun notifyPrayerFullscreenVideo(
+        prayer: PrayerName,
+        muezzinId: String = PerPrayerSettings.DEFAULT_MUEZZIN_ID
+    ) {
+        if (prayer == PrayerName.SUNRISE) return
+        if (!hasNotificationPermission()) {
+            Timber.d("POST_NOTIFICATIONS not granted; skipping fullscreen video notification for %s", prayer)
+            return
+        }
+
+        val isFriday = IslamicDateHelper.isFriday()
+        val title = if (prayer == PrayerName.DHUHR && isFriday) {
+            context.getString(R.string.notif_prayer_jumuah_title)
+        } else {
+            context.getString(prayer.richTitleRes())
+        }
+        val muezzin = MuezzinRegistry.byId(muezzinId)
+        val muezzinName = context.getString(muezzin.nameRes)
+        val body = context.getString(R.string.notif_prayer_body_enhanced, muezzinName)
+        val accentColor = PrayerColors.argbFor(prayer)
+        val largeIcon = PrayerColors.renderPrayerLargeIcon(context, prayer)
+        val notificationId = NOTIFICATION_ID_PRAYER_BASE + prayer.ordinal
+
+        val videoIntent = VideoAlarmActivity.createIntent(
+            context = context,
+            prayer = prayer,
+            muezzin = muezzin,
+            notificationId = notificationId
+        )
+        val fullScreenPendingIntent = PendingIntent.getActivity(
+            context,
+            FULLSCREEN_REQUEST_CODE_BASE + prayer.ordinal,
+            videoIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopPendingIntent = PendingIntent.getService(
+            context,
+            STOP_FULLSCREEN_REQUEST_CODE_BASE + prayer.ordinal,
+            AdhanPlayerService.stopIntent(context, cancelNotificationId = notificationId),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_ADHAN_FULLSCREEN)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 200L, 100L, 200L))
+            .setContentIntent(fullScreenPendingIntent)
+            .setFullScreenIntent(fullScreenPendingIntent, true)
+            .addAction(0, context.getString(R.string.adhan_fullscreen_watch_video), fullScreenPendingIntent)
+            .addAction(0, context.getString(R.string.adhan_stop_action), stopPendingIntent)
+            .build()
+
+        postSafely(notificationId, notification)
     }
 
     fun notifyPreAdhan(prayer: PrayerName, minutesBefore: Int) {
@@ -333,5 +400,7 @@ class PrayerNotifier @Inject constructor(
         private const val NOTIFICATION_ID_SALAWAT = 2204
         private const val NOTIFICATION_ID_PREP_REMINDER = 2205
         private const val NOTIFICATION_ID_POST_DUA_BASE = 2300
+        private const val FULLSCREEN_REQUEST_CODE_BASE = 3000
+        private const val STOP_FULLSCREEN_REQUEST_CODE_BASE = 3100
     }
 }

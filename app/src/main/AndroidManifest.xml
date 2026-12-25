@@ -29,6 +29,9 @@
     <!-- Optional battery optimization exclusion prompt for reliable screen-off alarms -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Fullscreen lockscreen Adhan video intent (Android 14+) -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
     <application
         android:name=".app.SakinahApplication"
         android:allowBackup="true"
@@ -62,6 +65,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".feature.video.VideoAlarmActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.Sakinah"
+            android:turnScreenOn="true" />
 
         <receiver
             android:name=".core.notifications.PrayerAlarmReceiver"

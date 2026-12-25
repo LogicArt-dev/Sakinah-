@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AlarmOn
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -60,6 +61,7 @@ import com.logicart.sakinah.core.notifications.PowerReliabilityHelper
 fun BackgroundReliabilityDialog(
     isBatteryUnrestricted: Boolean,
     isExactAlarmAllowed: Boolean,
+    isFullScreenIntentAllowed: Boolean = true,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -118,6 +120,25 @@ fun BackgroundReliabilityDialog(
                             .testTag("reliability_exact_alarm_button")
                     ) {
                         Text(text = stringResource(R.string.settings_reliability_open_exact))
+                    }
+                }
+
+                ReliabilityStatusRow(
+                    icon = Icons.Outlined.Fullscreen,
+                    title = stringResource(R.string.settings_reliability_fullscreen_title),
+                    granted = isFullScreenIntentAllowed,
+                    grantedLabel = stringResource(R.string.settings_reliability_status_ok),
+                    actionNeededLabel = stringResource(R.string.settings_reliability_status_needed)
+                )
+                if (!isFullScreenIntentAllowed) {
+                    Button(
+                        onClick = { PowerReliabilityHelper.openFullScreenIntentSettings(context) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("reliability_fullscreen_button")
+                    ) {
+                        Text(text = stringResource(R.string.settings_reliability_open_fullscreen))
                     }
                 }
 

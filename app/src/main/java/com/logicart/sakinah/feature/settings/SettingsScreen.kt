@@ -174,12 +174,16 @@ fun SettingsScreen(
     var isBatteryUnrestricted by remember {
         mutableStateOf(PowerReliabilityHelper.isIgnoringBatteryOptimizations(context))
     }
+    var canUseFullScreenIntent by remember {
+        mutableStateOf(PowerReliabilityHelper.canUseFullScreenIntent(context))
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 canScheduleExact = ExactAlarmHelper.canScheduleExact(context)
                 isBatteryUnrestricted = PowerReliabilityHelper.isIgnoringBatteryOptimizations(context)
+                canUseFullScreenIntent = PowerReliabilityHelper.canUseFullScreenIntent(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -315,7 +319,7 @@ fun SettingsScreen(
                 )
             }
             item {
-                val reliabilityOk = isBatteryUnrestricted && canScheduleExact
+                val reliabilityOk = isBatteryUnrestricted && canScheduleExact && canUseFullScreenIntent
                 SettingsItemRow(
                     icon = Icons.Outlined.BatteryChargingFull,
                     accent = tokens.accentWarm,
@@ -899,6 +903,7 @@ fun SettingsScreen(
         BackgroundReliabilityDialog(
             isBatteryUnrestricted = isBatteryUnrestricted,
             isExactAlarmAllowed = canScheduleExact,
+            isFullScreenIntentAllowed = canUseFullScreenIntent,
             onDismiss = { showReliabilityDialog = false }
         )
     }

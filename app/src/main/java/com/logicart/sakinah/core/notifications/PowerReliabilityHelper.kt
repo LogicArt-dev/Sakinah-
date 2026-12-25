@@ -17,6 +17,32 @@ object PowerReliabilityHelper {
 
     fun isExactAlarmAllowed(context: Context): Boolean = ExactAlarmHelper.canScheduleExact(context)
 
+    fun canUseFullScreenIntent(context: Context): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return true
+        }
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            ?: return true
+        return nm.canUseFullScreenIntent()
+    }
+
+    fun openFullScreenIntentSettings(context: Context) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            openAppDetailsSettings(context)
+            return
+        }
+        val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+            data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching {
+            context.startActivity(intent)
+        }.onFailure { err ->
+            Timber.w(err, "Unable to open fullscreen intent settings")
+            openAppDetailsSettings(context)
+        }
+    }
+
     fun openBatteryOptimizationSettings(context: Context) {
         val requestIntent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
             data = Uri.parse("package:${context.packageName}")

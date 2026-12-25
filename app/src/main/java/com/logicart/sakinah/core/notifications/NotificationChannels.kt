@@ -1,5 +1,6 @@
 package com.logicart.sakinah.core.notifications
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -11,6 +12,7 @@ object NotificationChannels {
     const val CHANNEL_DAILY_DHIKR = "daily_dhikr"
     const val CHANNEL_ADHAN_PLAYBACK = "adhan_playback"
     const val CHANNEL_AUDIO_REMINDERS = "audio_reminders"
+    const val CHANNEL_ADHAN_FULLSCREEN = "adhan_fullscreen"
 
     fun createAll(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -71,13 +73,26 @@ object NotificationChannels {
             vibrationPattern = longArrayOf(0L, 180L)
         }
 
+        val adhanFullscreenChannel = NotificationChannel(
+            CHANNEL_ADHAN_FULLSCREEN,
+            "أذان الفيديو بملء الشاشة",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "عرض فيديو الأذان بملء الشاشة فوق القفل"
+            setSound(null, null)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0L, 200L, 100L, 200L)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
         manager.createNotificationChannels(
             listOf(
                 prayerChannel,
                 preAdhanChannel,
                 dailyDhikrChannel,
                 adhanPlaybackChannel,
-                audioRemindersChannel
+                audioRemindersChannel,
+                adhanFullscreenChannel
             )
         )
     }

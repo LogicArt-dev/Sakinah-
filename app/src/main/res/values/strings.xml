@@ -340,8 +340,8 @@
     <string name="qibla_posture_flat">Flat mode</string>
     <string name="qibla_posture_upright">Upright camera mode</string>
     <string name="muezzin_tobar">Sheikh Nasr El-Din Tobar</string>
-    <string name="muezzin_warda">Sheikh Mahmoud Warda</string>
-    <string name="muezzin_jazi">Sheikh Ahmed Al-Jazi</string>
+    <string name="muezzin_warda">Sheikh El Said Warda</string>
+    <string name="muezzin_jazi">Sheikh Mohammed Jazi Abdullah</string>
     <string name="muezzin_not_available">Not available</string>
     <string name="settings_per_prayer_section">Per-Prayer Audio &amp; Alerts</string>
     <string name="settings_per_prayer_adhan_off">Adhan off</string>
@@ -472,4 +472,11 @@
     <string name="ashura_greeting_subtitle">A blessed day of gratitude, fasting, and seeking forgiveness</string>
     <string name="friday_greeting_title">Blessed Jumu\'ah</string>
     <string name="friday_greeting_subtitle">Increase Salawat upon the Prophet ﷺ and recite Surah al-Kahf</string>
+    <string name="settings_reliability_fullscreen_title">Full-Screen Adhan Video</string>
+    <string name="settings_reliability_open_fullscreen">Allow Full-Screen Adhan Alerts</string>
+    <string name="adhan_fullscreen_watch_video">Watch Video</string>
+    <string name="adhan_video_mute">Mute Adhan Audio</string>
+    <string name="adhan_video_unmute">Unmute Adhan Audio</string>
+    <string name="adhan_video_close">Close Adhan Video</string>
+    <string name="adhan_video_ticker_format">%1$s Adhan — %2$s  •  Sakinah  •  LogicArt  •  حيّ على الصلاة</string>
 </resources>

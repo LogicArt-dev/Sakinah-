@@ -64,7 +64,7 @@ android {
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   androidResources {
-    noCompress += listOf("mp3", "ogg", "wav", "m4a", "ttf", "xml", "json")
+    noCompress += listOf("mp4", "mp3", "ogg", "wav", "m4a", "ttf", "xml", "json")
   }
   dependenciesInfo {
     includeInApk = false

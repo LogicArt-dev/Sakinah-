@@ -340,8 +340,8 @@
     <string name="qibla_posture_flat">الوضع الأفقي</string>
     <string name="qibla_posture_upright">الوضع العمودي بالكاميرا</string>
     <string name="muezzin_tobar">الشيخ نصر الدين طوبار</string>
-    <string name="muezzin_warda">الشيخ محمود وردة</string>
-    <string name="muezzin_jazi">الشيخ أحمد الجازي</string>
+    <string name="muezzin_warda">الشيخ السيد وردة</string>
+    <string name="muezzin_jazi">محمد جازي عبدالله</string>
     <string name="muezzin_not_available">غير متوفر</string>
     <string name="settings_per_prayer_section">إعدادات الأذان والتنبيه لكل صلاة</string>
     <string name="settings_per_prayer_adhan_off">الأذان متوقف</string>
@@ -472,4 +472,11 @@
     <string name="ashura_greeting_subtitle">يوم شكرٍ وصيامٍ ومغفرة للذنوب</string>
     <string name="friday_greeting_title">جمعة مباركة</string>
     <string name="friday_greeting_subtitle">أكثروا من الصلاة على النبي ﷺ وقراءة سورة الكهف</string>
+    <string name="settings_reliability_fullscreen_title">فيديو الأذان بملء الشاشة</string>
+    <string name="settings_reliability_open_fullscreen">السماح بتنبيهات ملء الشاشة</string>
+    <string name="adhan_fullscreen_watch_video">شاهد الفيديو</string>
+    <string name="adhan_video_mute">كتم صوت الأذان</string>
+    <string name="adhan_video_unmute">إلغاء كتم الصوت</string>
+    <string name="adhan_video_close">إغلاق فيديو الأذان</string>
+    <string name="adhan_video_ticker_format">أذان %1$s — %2$s  •  سَكينة  •  LogicArt  •  حيّ على الصلاة</string>
 </resources>

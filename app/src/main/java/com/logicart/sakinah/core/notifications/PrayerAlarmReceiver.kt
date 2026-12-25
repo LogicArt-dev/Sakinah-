@@ -83,11 +83,18 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     }
                 } else {
                     val muezzinId = config.muezzinId.ifBlank { intentMuezzinId.orEmpty() }
-                    if (notificationsEnabled && config.notificationEnabled) {
-                        prayerNotifier.notifyPrayer(prayer, muezzinId)
-                    }
+                    val muezzin = com.logicart.sakinah.core.audio.MuezzinRegistry.byId(muezzinId)
                     if (config.adhanEnabled) {
-                        startAdhanService(context, prayer, muezzinId)
+                        startAdhanService(context, prayer, muezzin.id)
+                    }
+                    if (notificationsEnabled && config.notificationEnabled) {
+                        if (config.adhanEnabled &&
+                            com.logicart.sakinah.core.audio.MuezzinRegistry.hasVideo(context, muezzin)
+                        ) {
+                            prayerNotifier.notifyPrayerFullscreenVideo(prayer, muezzin.id)
+                        } else {
+                            prayerNotifier.notifyPrayer(prayer, muezzin.id)
+                        }
                     }
                     alarmScheduler.rescheduleAll()
                     NextPrayerWidgetProvider.requestUpdate(context)
