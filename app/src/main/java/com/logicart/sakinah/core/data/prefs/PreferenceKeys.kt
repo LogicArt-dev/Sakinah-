@@ -38,9 +38,10 @@ object PreferenceKeys {
     val QURAN_VIEW_MODE = stringPreferencesKey("quran_view_mode")         // "AYAH" | "PAGE"
     val QURAN_LAST_PAGE = intPreferencesKey("quran_last_page")            // 1..604
 
-    // Salawat Random Reminders
+    // Salawat Interval Reminders
     val SALAWAT_REMINDERS_ENABLED = booleanPreferencesKey("salawat_reminders_enabled")
-    val SALAWAT_INTENSITY = stringPreferencesKey("salawat_intensity")     // "LOW" | "MEDIUM" | "HIGH"
+    val SALAWAT_INTENSITY = stringPreferencesKey("salawat_intensity")     // legacy key kept for migration
+    val SALAWAT_INTERVAL_MINUTES = intPreferencesKey("salawat_interval_minutes") // default 15
     val SALAWAT_START_HOUR = intPreferencesKey("salawat_start_hour")       // default 8
     val SALAWAT_END_HOUR = intPreferencesKey("salawat_end_hour")           // default 22
 
@@ -62,4 +63,24 @@ object PreferenceKeys {
     val PRAYER_SETTINGS_MAGHRIB = stringPreferencesKey("prayer_settings_maghrib")
     val PRAYER_SETTINGS_ISHA = stringPreferencesKey("prayer_settings_isha")
     val PRAYER_SETTINGS_MIGRATED = booleanPreferencesKey("prayer_settings_migrated_v1")
+
+    // Calendar & Ramadan Mode
+    val RAMADAN_MODE_AUTO = booleanPreferencesKey("ramadan_mode_auto")
+    val RAMADAN_MANUAL_FORCE = booleanPreferencesKey("ramadan_manual_force")
+    val RAMADAN_IFTAR_NOTIF_ENABLED = booleanPreferencesKey("ramadan_iftar_notif")
+    val RAMADAN_IFTAR_CANNON_ENABLED = booleanPreferencesKey("ramadan_iftar_cannon")
+    val RAMADAN_IMSAK_ENABLED = booleanPreferencesKey("ramadan_imsak_enabled")
+    val RAMADAN_IMSAK_MINUTES_BEFORE = intPreferencesKey("ramadan_imsak_minutes")
+    val RAMADAN_QIYAM_ENABLED = booleanPreferencesKey("ramadan_qiyam_enabled")
+    val RAMADAN_QIYAM_AFTER_ISHA_MINUTES = intPreferencesKey("ramadan_qiyam_after_isha")
+    val HIJRI_DAY_OFFSET = intPreferencesKey("hijri_day_offset")
+    val SHOW_CALENDAR_ON_HOME = booleanPreferencesKey("show_calendar_home")
+
+    // Seasonal Atmosphere
+    val SEASONAL_ATMOSPHERE_ENABLED = booleanPreferencesKey("seasonal_atmosphere_enabled")
+    val SEASONAL_ANIMATIONS_ENABLED = booleanPreferencesKey("seasonal_animations_enabled")
+    val SEASONAL_RAMADAN_ENABLED = booleanPreferencesKey("seasonal_ramadan")
+    val SEASONAL_EID_FITR_ENABLED = booleanPreferencesKey("seasonal_eid_fitr")
+    val SEASONAL_EID_ADHA_ENABLED = booleanPreferencesKey("seasonal_eid_adha")
+    val SEASONAL_OTHER_ENABLED = booleanPreferencesKey("seasonal_other")
 }

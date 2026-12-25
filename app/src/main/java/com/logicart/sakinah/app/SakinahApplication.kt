@@ -9,6 +9,7 @@ import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.NotificationChannels
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
+import com.logicart.sakinah.core.notifications.RamadanScheduler
 import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
 import com.logicart.sakinah.core.quran.PageMetadataLoader
 import com.logicart.sakinah.core.quran.TafseerLoader
@@ -39,6 +40,9 @@ class SakinahApplication : Application() {
 
     @Inject
     lateinit var preparationReminderScheduler: PreparationReminderScheduler
+
+    @Inject
+    lateinit var ramadanScheduler: RamadanScheduler
 
     @Inject
     lateinit var appLifecycleObserver: SakinahAppLifecycleObserver
@@ -85,6 +89,11 @@ class SakinahApplication : Application() {
                 preparationReminderScheduler.rescheduleAll()
             }.onFailure { err ->
                 Timber.w(err, "Failed to reschedule Preparation reminders on app launch")
+            }
+            runCatching {
+                ramadanScheduler.rescheduleAll()
+            }.onFailure { err ->
+                Timber.w(err, "Failed to reschedule Ramadan alarms on app launch")
             }
             runCatching {
                 NextPrayerWidgetProvider.requestUpdate(this@SakinahApplication)

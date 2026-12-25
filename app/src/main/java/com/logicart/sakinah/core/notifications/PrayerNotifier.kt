@@ -13,11 +13,10 @@ import com.logicart.sakinah.R
 import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.prayer.PrayerName
+import com.logicart.sakinah.core.utils.IslamicDateHelper
 import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import timber.log.Timber
-import java.time.DayOfWeek
-import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,7 +37,7 @@ class PrayerNotifier @Inject constructor(
             return
         }
 
-        val isFriday = LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY
+        val isFriday = IslamicDateHelper.isFriday()
         val title = if (prayer == PrayerName.DHUHR && isFriday) {
             context.getString(R.string.notif_prayer_jumuah_title)
         } else {
@@ -75,7 +74,7 @@ class PrayerNotifier @Inject constructor(
             return
         }
 
-        val isFriday = LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY
+        val isFriday = IslamicDateHelper.isFriday()
         val title = if (prayer == PrayerName.DHUHR && isFriday) {
             context.getString(R.string.notif_prep_jumuah_title, minutesBefore)
         } else {
@@ -103,6 +102,180 @@ class PrayerNotifier @Inject constructor(
             .build()
 
         postSafely(NOTIFICATION_ID_PRE_ADHAN_BASE + prayer.ordinal, notification)
+    }
+
+    fun notifyRamadanImsak(minutesBefore: Int) {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForRamadan()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "ramadan_imsak", accentColor)
+        val title = context.getString(R.string.notif_ramadan_imsak_title)
+        val body = context.getString(R.string.notif_ramadan_imsak_body, minutesBefore)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRE_ADHAN)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 150L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_RAMADAN_IMSAK, notification)
+    }
+
+    fun notifyRamadanIftar() {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForRamadan()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "ramadan_iftar", accentColor)
+        val title = context.getString(R.string.notif_ramadan_iftar_title)
+        val body = context.getString(R.string.notif_ramadan_iftar_body)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRAYER)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 250L, 100L, 250L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_RAMADAN_IFTAR, notification)
+    }
+
+    fun notifyRamadanQiyam() {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForQiyam()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "ramadan_qiyam", accentColor)
+        val title = context.getString(R.string.notif_ramadan_qiyam_title)
+        val body = context.getString(R.string.notif_ramadan_qiyam_body)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRE_ADHAN)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 150L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_RAMADAN_QIYAM, notification)
+    }
+
+    fun notifySalawat() {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForSalawat()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "reminder_salawat", accentColor)
+        val title = context.getString(R.string.reminder_salawat_title)
+        val body = context.getString(R.string.reminder_salawat_text)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_AUDIO_REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 100L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_SALAWAT, notification)
+    }
+
+    fun notifyPrepReminder(prayer: String, isFriday: Boolean) {
+        if (!hasNotificationPermission()) return
+        val parsedPrayer = runCatching { PrayerName.valueOf(prayer) }.getOrNull()
+        val accentColor = when {
+            prayer == "QIYAM" -> PrayerColors.argbForQiyam()
+            parsedPrayer != null -> PrayerColors.argbFor(parsedPrayer)
+            else -> PrayerColors.argbForSalawat()
+        }
+        val largeIcon = when {
+            parsedPrayer != null -> PrayerColors.renderPrayerLargeIcon(context, parsedPrayer)
+            else -> PrayerColors.renderBrandedLargeIcon(context, "reminder_qiyam", accentColor)
+        }
+        val title = when {
+            prayer == "DHUHR" && isFriday -> context.getString(R.string.reminder_prep_jumuah_title)
+            prayer == "QIYAM" -> context.getString(R.string.settings_prep_qiyam)
+            else -> context.getString(R.string.reminder_prep_title)
+        }
+        val body = when (prayer) {
+            "FAJR" -> context.getString(R.string.reminder_prep_fajr)
+            "DHUHR" -> context.getString(if (isFriday) R.string.reminder_prep_jumuah else R.string.reminder_prep_dhuhr)
+            "ASR" -> context.getString(R.string.reminder_prep_asr)
+            "MAGHRIB" -> context.getString(R.string.reminder_prep_maghrib)
+            "ISHA" -> context.getString(R.string.reminder_prep_isha)
+            "QIYAM" -> context.getString(R.string.reminder_prep_qiyam)
+            else -> context.getString(R.string.reminder_prep_generic)
+        }
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_AUDIO_REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 120L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_PREP_REMINDER, notification)
+    }
+
+    fun notifyPostPrayerDua(prayer: PrayerName) {
+        if (prayer == PrayerName.SUNRISE) return
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbFor(prayer)
+        val largeIcon = PrayerColors.renderPrayerLargeIcon(context, prayer)
+        val isFriday = IslamicDateHelper.isFriday()
+        val prayerLabel = if (prayer == PrayerName.DHUHR && isFriday) {
+            context.getString(R.string.prayer_jumuah)
+        } else {
+            context.getString(prayer.displayNameRes())
+        }
+        val title = context.getString(R.string.post_prayer_dua_notif_title, prayerLabel)
+        val duaText = context.getString(R.string.post_prayer_dua_body)
+        val refText = context.getString(R.string.post_prayer_dua_reference)
+        val fullText = "$duaText\n$refText"
+
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRE_ADHAN)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(duaText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(fullText))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 140L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_POST_DUA_BASE + prayer.ordinal, notification)
     }
 
     private fun postSafely(id: Int, notification: android.app.Notification) {
@@ -154,5 +327,11 @@ class PrayerNotifier @Inject constructor(
     companion object {
         private const val NOTIFICATION_ID_PRAYER_BASE = 2000
         private const val NOTIFICATION_ID_PRE_ADHAN_BASE = 2100
+        private const val NOTIFICATION_ID_RAMADAN_IMSAK = 2201
+        private const val NOTIFICATION_ID_RAMADAN_IFTAR = 2202
+        private const val NOTIFICATION_ID_RAMADAN_QIYAM = 2203
+        private const val NOTIFICATION_ID_SALAWAT = 2204
+        private const val NOTIFICATION_ID_PREP_REMINDER = 2205
+        private const val NOTIFICATION_ID_POST_DUA_BASE = 2300
     }
 }

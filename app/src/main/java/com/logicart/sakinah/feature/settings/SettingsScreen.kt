@@ -32,7 +32,9 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.AlarmOn
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
@@ -84,7 +86,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
-import com.logicart.sakinah.core.data.prefs.SalawatIntensity
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.design.ArtColors
 import com.logicart.sakinah.core.design.LogicBlack
@@ -110,6 +111,8 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(
     onOpenPrayerSettings: (PrayerName) -> Unit = {},
+    onOpenRamadanSettings: () -> Unit = {},
+    onOpenImsakiyya: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -127,11 +130,13 @@ fun SettingsScreen(
     val dailyDhikrHour by viewModel.dailyDhikrHour.collectAsStateWithLifecycle()
     val dailyDhikrMinute by viewModel.dailyDhikrMinute.collectAsStateWithLifecycle()
     val salawatRemindersEnabled by viewModel.salawatRemindersEnabled.collectAsStateWithLifecycle()
-    val salawatIntensity by viewModel.salawatIntensity.collectAsStateWithLifecycle()
+    val salawatIntervalMinutes by viewModel.salawatIntervalMinutes.collectAsStateWithLifecycle()
     val salawatStartHour by viewModel.salawatStartHour.collectAsStateWithLifecycle()
     val salawatEndHour by viewModel.salawatEndHour.collectAsStateWithLifecycle()
     val prepQiyamEnabled by viewModel.prepQiyamEnabled.collectAsStateWithLifecycle()
     val prepQiyamLeadMinutes by viewModel.prepQiyamLeadMinutes.collectAsStateWithLifecycle()
+    val isRamadanActiveNow by viewModel.isRamadanActiveNow.collectAsStateWithLifecycle()
+    val occasionPrefs by viewModel.occasionPrefs.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -156,7 +161,7 @@ fun SettingsScreen(
     var showFocusDurationSheet by remember { mutableStateOf(false) }
     var showDhikrTimeDialog by remember { mutableStateOf(false) }
     var showReliabilityDialog by remember { mutableStateOf(false) }
-    var showSalawatIntensitySheet by remember { mutableStateOf(false) }
+    var showSalawatIntervalSheet by remember { mutableStateOf(false) }
     var showSalawatHoursSheet by remember { mutableStateOf(false) }
     var showPrepQiyamLeadSheet by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -391,19 +396,17 @@ fun SettingsScreen(
             }
             if (salawatRemindersEnabled) {
                 item {
-                    val intensityLabelRes = when (salawatIntensity) {
-                        SalawatIntensity.LOW -> R.string.settings_salawat_intensity_low
-                        SalawatIntensity.MEDIUM -> R.string.settings_salawat_intensity_medium
-                        SalawatIntensity.HIGH -> R.string.settings_salawat_intensity_high
-                    }
                     SettingsItemRow(
                         icon = Icons.Outlined.Schedule,
                         accent = tokens.accentGold,
-                        title = stringResource(R.string.settings_salawat_intensity),
-                        trailingText = stringResource(intensityLabelRes),
+                        title = stringResource(R.string.settings_salawat_interval),
+                        trailingText = stringResource(
+                            R.string.settings_salawat_interval_value,
+                            salawatIntervalMinutes
+                        ),
                         showChevron = true,
-                        testTag = "settings_salawat_intensity_item",
-                        onClick = { showSalawatIntensitySheet = true }
+                        testTag = "settings_salawat_interval_item",
+                        onClick = { showSalawatIntervalSheet = true }
                     )
                 }
                 item {
@@ -446,6 +449,100 @@ fun SettingsScreen(
                         showChevron = true,
                         testTag = "settings_prep_qiyam_lead_item",
                         onClick = { showPrepQiyamLeadSheet = true }
+                    )
+                }
+            }
+
+            // ═══ SECTION 3C: RAMADAN & HIJRI CALENDAR (SakinahGold) ═══
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_ramadan_calendar), tokens.accentGold) }
+            item {
+                SettingsItemRow(
+                    icon = Icons.Outlined.NightsStay,
+                    accent = tokens.accentGold,
+                    title = stringResource(R.string.ramadan_settings_title),
+                    subtitle = stringResource(R.string.ramadan_settings_row_subtitle),
+                    trailingText = stringResource(
+                        if (isRamadanActiveNow) R.string.settings_per_prayer_badge_on
+                        else R.string.settings_ramadan_auto_badge
+                    ),
+                    showChevron = true,
+                    testTag = "settings_ramadan_item",
+                    onClick = onOpenRamadanSettings
+                )
+            }
+            item {
+                SettingsItemRow(
+                    icon = Icons.Outlined.CalendarMonth,
+                    accent = tokens.accentGold,
+                    title = stringResource(R.string.ramadan_imsakiyya_title),
+                    subtitle = stringResource(R.string.ramadan_imsakiyya_row_subtitle),
+                    showChevron = true,
+                    testTag = "settings_imsakiyya_item",
+                    onClick = onOpenImsakiyya
+                )
+            }
+
+            // ═══ SECTION 3D: SEASONAL ATMOSPHERE (ArtMagenta / SakinahGold) ═══
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_seasonal), tokens.accentGold) }
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.AutoAwesome,
+                    accent = tokens.accentGold,
+                    title = stringResource(R.string.seasonal_master_title),
+                    subtitle = stringResource(R.string.seasonal_master_subtitle),
+                    checked = occasionPrefs.masterEnabled,
+                    enabled = true,
+                    showComingSoonBadge = false,
+                    testTag = "settings_seasonal_master_item",
+                    switchTestTag = "settings_seasonal_master_switch",
+                    onCheckedChange = { viewModel.setSeasonalAtmosphereEnabled(it) }
+                )
+            }
+            if (occasionPrefs.masterEnabled) {
+                item {
+                    SettingsSwitchRow(
+                        icon = Icons.Outlined.PlayArrow,
+                        accent = tokens.accentGold,
+                        title = stringResource(R.string.seasonal_animations_title),
+                        subtitle = stringResource(R.string.seasonal_animations_subtitle),
+                        checked = occasionPrefs.animationsEnabled,
+                        enabled = true,
+                        showComingSoonBadge = false,
+                        testTag = "settings_seasonal_animations_item",
+                        switchTestTag = "settings_seasonal_animations_switch",
+                        onCheckedChange = { viewModel.setSeasonalAnimationsEnabled(it) }
+                    )
+                }
+                item {
+                    CompactPrayerToggleRow(
+                        label = stringResource(R.string.seasonal_occasion_ramadan),
+                        checked = occasionPrefs.ramadanEnabled,
+                        testTag = "settings_seasonal_ramadan_switch",
+                        onCheckedChange = { viewModel.setSeasonalRamadanEnabled(it) }
+                    )
+                }
+                item {
+                    CompactPrayerToggleRow(
+                        label = stringResource(R.string.seasonal_occasion_eid_fitr),
+                        checked = occasionPrefs.eidFitrEnabled,
+                        testTag = "settings_seasonal_eid_fitr_switch",
+                        onCheckedChange = { viewModel.setSeasonalEidFitrEnabled(it) }
+                    )
+                }
+                item {
+                    CompactPrayerToggleRow(
+                        label = stringResource(R.string.seasonal_occasion_eid_adha),
+                        checked = occasionPrefs.eidAdhaEnabled,
+                        testTag = "settings_seasonal_eid_adha_switch",
+                        onCheckedChange = { viewModel.setSeasonalEidAdhaEnabled(it) }
+                    )
+                }
+                item {
+                    CompactPrayerToggleRow(
+                        label = stringResource(R.string.seasonal_occasion_other),
+                        checked = occasionPrefs.otherEnabled,
+                        testTag = "settings_seasonal_other_switch",
+                        onCheckedChange = { viewModel.setSeasonalOtherEnabled(it) }
                     )
                 }
             }
@@ -806,11 +903,11 @@ fun SettingsScreen(
         )
     }
 
-    if (showSalawatIntensitySheet) {
-        SalawatIntensityBottomSheet(
-            selected = salawatIntensity,
-            onSelect = { viewModel.setSalawatIntensity(it) },
-            onDismiss = { showSalawatIntensitySheet = false }
+    if (showSalawatIntervalSheet) {
+        SalawatIntervalBottomSheet(
+            selectedMinutes = salawatIntervalMinutes,
+            onSelect = { viewModel.setSalawatIntervalMinutes(it) },
+            onDismiss = { showSalawatIntervalSheet = false }
         )
     }
 

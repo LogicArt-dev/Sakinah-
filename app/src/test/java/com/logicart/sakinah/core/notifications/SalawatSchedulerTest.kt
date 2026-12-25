@@ -1,13 +1,11 @@
 package com.logicart.sakinah.core.notifications
 
-import com.logicart.sakinah.core.data.prefs.SalawatIntensity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.random.Random
 
 class SalawatSchedulerTest {
 
@@ -15,39 +13,64 @@ class SalawatSchedulerTest {
     private val testDate = LocalDate.of(2026, 5, 1)
 
     @Test
-    fun `computeDailySlots returns exact slot count within active hours for all intensities`() {
-        SalawatIntensity.entries.forEach { intensity ->
-            val slots = SalawatRandomScheduler.computeDailySlots(
-                date = testDate,
-                zone = zone,
-                intensity = intensity,
-                startHour = 8,
-                endHour = 22,
-                random = Random(42)
-            )
-            assertEquals(intensity.dailyCount, slots.size)
+    fun `findNextTriggerMillis snaps to window start when before startHour`() {
+        val earlyMillis = testDate.atTime(5, 30).atZone(zone).toInstant().toEpochMilli()
+        val expectedMillis = testDate.atTime(8, 0).atZone(zone).toInstant().toEpochMilli()
 
-            val minMillis = testDate.atTime(8, 0).atZone(zone).toInstant().toEpochMilli()
-            val maxMillis = testDate.atTime(22, 0).atZone(zone).toInstant().toEpochMilli()
-            assertTrue("Slots should be sorted", slots.zipWithNext().all { (a, b) -> a <= b })
-            assertTrue("All slots inside window", slots.all { it in minMillis..maxMillis })
+        val actual = SalawatRandomScheduler.findNextTriggerMillis(
+            nowMillis = earlyMillis,
+            zone = zone,
+            intervalMinutes = 15,
+            startHour = 8,
+            endHour = 22
+        )
+
+        assertEquals(expectedMillis, actual)
+    }
+
+    @Test
+    fun `findNextTriggerMillis adds configured minutes inside active window`() {
+        val intervals = listOf(3, 5, 10, 15, 30, 60)
+        val midDayMillis = testDate.atTime(12, 10).atZone(zone).toInstant().toEpochMilli()
+
+        intervals.forEach { interval ->
+            val actual = SalawatRandomScheduler.findNextTriggerMillis(
+                nowMillis = midDayMillis,
+                zone = zone,
+                intervalMinutes = interval,
+                startHour = 8,
+                endHour = 22
+            )
+            val expected = midDayMillis + interval * 60_000L
+            assertEquals("Interval $interval min mismatch", expected, actual)
         }
     }
 
     @Test
-    fun `findNextTriggerMillis rolls over to tomorrow when current time is past window`() {
+    fun `findNextTriggerMillis rolls over to tomorrow startHour when past window or next step exceeds endHour`() {
         val lateNightMillis = testDate.atTime(23, 30).atZone(zone).toInstant().toEpochMilli()
         val nextMillis = SalawatRandomScheduler.findNextTriggerMillis(
             nowMillis = lateNightMillis,
-            date = testDate,
             zone = zone,
-            intensity = SalawatIntensity.MEDIUM,
+            intervalMinutes = 15,
             startHour = 8,
-            endHour = 22,
-            random = Random(10)
+            endHour = 22
         )
-        val scheduledDate = Instant.ofEpochMilli(nextMillis).atZone(zone).toLocalDate()
-        assertEquals(testDate.plusDays(1), scheduledDate)
+        val expectedTomorrow = testDate.plusDays(1).atTime(8, 0).atZone(zone).toInstant().toEpochMilli()
+        assertEquals(expectedTomorrow, nextMillis)
         assertTrue(nextMillis > lateNightMillis)
+
+        // Near window end (21:50 + 15 min = 22:05 > 22:00) -> rolls over to tomorrow 09:00
+        val nearEndMillis = testDate.atTime(21, 50).atZone(zone).toInstant().toEpochMilli()
+        val nearEndNext = SalawatRandomScheduler.findNextTriggerMillis(
+            nowMillis = nearEndMillis,
+            zone = zone,
+            intervalMinutes = 15,
+            startHour = 9,
+            endHour = 22
+        )
+        val expectedCustomTomorrow = testDate.plusDays(1).atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+        assertEquals(expectedCustomTomorrow, nearEndNext)
+        assertEquals(testDate.plusDays(1), Instant.ofEpochMilli(nearEndNext).atZone(zone).toLocalDate())
     }
 }

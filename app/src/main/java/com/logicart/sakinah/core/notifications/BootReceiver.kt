@@ -29,9 +29,16 @@ class BootReceiver : BroadcastReceiver() {
     @Inject
     lateinit var preparationReminderScheduler: PreparationReminderScheduler
 
+    @Inject
+    lateinit var ramadanScheduler: RamadanScheduler
+
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
-        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) {
+        if (action != Intent.ACTION_BOOT_COMPLETED &&
+            action != Intent.ACTION_MY_PACKAGE_REPLACED &&
+            action != Intent.ACTION_TIMEZONE_CHANGED &&
+            action != Intent.ACTION_TIME_CHANGED
+        ) {
             return
         }
 
@@ -49,6 +56,8 @@ class BootReceiver : BroadcastReceiver() {
                     .onFailure { Timber.w(it, "Failed to reschedule Salawat reminder on %s", action) }
                 runCatching { preparationReminderScheduler.rescheduleAll() }
                     .onFailure { Timber.w(it, "Failed to reschedule Preparation reminders on %s", action) }
+                runCatching { ramadanScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Ramadan alarms on %s", action) }
             } finally {
                 pendingResult.finish()
             }

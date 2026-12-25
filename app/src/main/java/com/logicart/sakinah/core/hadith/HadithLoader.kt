@@ -8,6 +8,8 @@ object HadithLoader {
     @Volatile private var nawawiCache: List<NawawiHadith>? = null
     @Volatile private var qudsiCache: List<QudsiHadith>? = null
     @Volatile private var riyadCache: RiyadFile? = null
+    @Volatile private var bukhariCache: SahihCollectionFile? = null
+    @Volatile private var muslimCache: SahihCollectionFile? = null
 
     fun loadNawawi(context: Context): List<NawawiHadith> {
         nawawiCache?.let { return it }
@@ -73,5 +75,52 @@ object HadithLoader {
                 h.chapterId in matchingChapterIds ||
                 h.number.toString() == q
         }.take(100)
+    }
+
+    fun loadBukhari(context: Context): SahihCollectionFile {
+        bukhariCache?.let { return it }
+        return synchronized(this) {
+            bukhariCache?.let { return@synchronized it }
+            val text = context.assets.open("hadith/bukhari.json")
+                .bufferedReader().use { it.readText() }
+            val parsed = json.decodeFromString<SahihCollectionFile>(text)
+            bukhariCache = parsed
+            parsed
+        }
+    }
+
+    fun loadMuslim(context: Context): SahihCollectionFile {
+        muslimCache?.let { return it }
+        return synchronized(this) {
+            muslimCache?.let { return@synchronized it }
+            val text = context.assets.open("hadith/muslim.json")
+                .bufferedReader().use { it.readText() }
+            val parsed = json.decodeFromString<SahihCollectionFile>(text)
+            muslimCache = parsed
+            parsed
+        }
+    }
+
+    fun searchSahih(
+        data: SahihCollectionFile,
+        query: String,
+        bookFilterId: Int? = null
+    ): List<SahihHadith> {
+        val base = if (bookFilterId != null) {
+            data.hadiths.filter { it.book == bookFilterId }
+        } else {
+            data.hadiths
+        }
+        val q = query.trim()
+        if (q.isEmpty()) return base
+        val matchingBookIds = data.chapters
+            .filter { it.titleEn.contains(q, ignoreCase = true) }
+            .mapTo(mutableSetOf()) { it.id }
+        return base.filter { h ->
+            h.number.toString() == q ||
+                h.id.toString() == q ||
+                h.book in matchingBookIds ||
+                h.arabic.contains(q, ignoreCase = true)
+        }.take(250)
     }
 }

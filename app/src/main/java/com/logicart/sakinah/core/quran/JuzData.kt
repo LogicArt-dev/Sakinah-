@@ -71,5 +71,29 @@ object JuzData {
         }
         return 1
     }
+
+    fun computeJuzHizbRub(page: MushafPage, allPages: List<MushafPage>): PageJuzInfo {
+        val juz = (page.juzNumber ?: juzForAyah(page.startSurah, page.startAyah)).coerceIn(1, 30)
+        val juzPages = allPages.filter { (it.juzNumber ?: 0) == juz }
+        val startPage = juzPages.minOfOrNull { it.pageNumber } ?: ((juz - 1) * 20 + 1)
+        val endPage = juzPages.maxOfOrNull { it.pageNumber } ?: (startPage + 19).coerceAtMost(604)
+        val span = (endPage - startPage + 1).coerceAtLeast(1)
+        val offset = (page.pageNumber - startPage).coerceIn(0, span - 1)
+        val fraction = offset.toFloat() / span.toFloat()
+        val quarterInJuz = (fraction * 8f).toInt().coerceIn(0, 7)
+        val hizb = (juz - 1) * 2 + 1 + (quarterInJuz / 4)
+        val rub = (quarterInJuz % 4) + 1
+        return PageJuzInfo(
+            juzNumber = juz,
+            hizbNumber = hizb.coerceIn(1, 60),
+            rubNumber = rub.coerceIn(1, 4)
+        )
+    }
 }
+
+data class PageJuzInfo(
+    val juzNumber: Int,
+    val hizbNumber: Int,
+    val rubNumber: Int
+)
 

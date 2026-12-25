@@ -8,7 +8,6 @@ import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerEngine
 import com.logicart.sakinah.core.prayer.PrayerName
-import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,11 +43,12 @@ class PrayerAlarmScheduler @Inject constructor(
 
         val anyActive = perPrayerMap.values.any { config ->
             config.adhanEnabled ||
+                config.duaAfterEnabled ||
                 (globalNotificationsEnabled && config.notificationEnabled) ||
                 (globalNotificationsEnabled && config.preReminderEnabled && config.preReminderMinutes > 0)
         }
         if (!anyActive) {
-            Timber.d("All per-prayer adhans, notifications, and pre-reminders disabled; alarms cleared")
+            Timber.d("All per-prayer adhans, notifications, pre-reminders, and post-prayer duas disabled; alarms cleared")
             return@withLock
         }
 
@@ -124,11 +124,26 @@ class PrayerAlarmScheduler @Inject constructor(
                         scheduledCount++
                     }
                 }
+
+                if (config.duaAfterEnabled) {
+                    val duaTime = computePostPrayerDuaTime(time, config.duaAfterDelayMinutes)
+                    if (duaTime.isAfter(now)) {
+                        val triggerAtMillis = duaTime.atZone(zone).toInstant().toEpochMilli()
+                        val duaReqCode = postPrayerDuaRequestCode(dayOffset, prayer)
+                        schedulePostPrayerDua(
+                            manager = manager,
+                            requestCode = duaReqCode,
+                            triggerAtMillis = triggerAtMillis,
+                            prayer = prayer
+                        )
+                        scheduledCount++
+                    }
+                }
             }
         }
 
         Timber.d(
-            "Scheduled %d per-prayer/pre-reminder alarms across %d days (exact=%s)",
+            "Scheduled %d per-prayer/pre-reminder/post-dua alarms across %d days (exact=%s)",
             scheduledCount,
             HORIZON_DAYS,
             canExact
@@ -142,6 +157,7 @@ class PrayerAlarmScheduler @Inject constructor(
 
     private fun cancelAllLocked(manager: AlarmManager) {
         val baseIntent = Intent(context, PrayerAlarmReceiver::class.java)
+        val duaBaseIntent = Intent(context, PostPrayerDuaReceiver::class.java)
         for (reqCode in 0..MAX_LEGACY_CANCEL_CODE) {
             cancelCodeIfExists(manager, baseIntent, reqCode)
         }
@@ -149,6 +165,7 @@ class PrayerAlarmScheduler @Inject constructor(
             for (prayer in SCHEDULED_PRAYERS) {
                 cancelCodeIfExists(manager, baseIntent, requestCode(dayOffset, prayer, isPreAdhan = false))
                 cancelCodeIfExists(manager, baseIntent, requestCode(dayOffset, prayer, isPreAdhan = true))
+                cancelCodeIfExists(manager, duaBaseIntent, postPrayerDuaRequestCode(dayOffset, prayer))
             }
         }
         for (dayOffset in 0..1) {
@@ -198,30 +215,38 @@ class PrayerAlarmScheduler @Inject constructor(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        AlarmSchedulingUtils.scheduleReliableAlarm(
+            context = context,
+            alarmManager = manager,
+            triggerAtMillis = triggerAtMillis,
+            operation = pendingIntent,
+            showIntentRequestCode = SHOW_INTENT_REQUEST_CODE,
+            tag = "Prayer_${prayer.name}_pre=$isPreAdhan"
+        )
+    }
 
-        val showIntent = PendingIntent.getActivity(
+    private fun schedulePostPrayerDua(
+        manager: AlarmManager,
+        requestCode: Int,
+        triggerAtMillis: Long,
+        prayer: PrayerName
+    ) {
+        val intent = Intent(context, PostPrayerDuaReceiver::class.java).apply {
+            putExtra(PostPrayerDuaReceiver.EXTRA_PRAYER_NAME, prayer.name)
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
             context,
-            SHOW_INTENT_REQUEST_CODE,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
+            requestCode,
+            intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        try {
-            manager.setAlarmClock(
-                AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
-                pendingIntent
-            )
-            return
-        } catch (err: SecurityException) {
-            Timber.w(err, "setAlarmClock denied at runtime for %s; falling back to setAndAllowWhileIdle", prayer)
-        }
-
-        manager.setAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            triggerAtMillis,
-            pendingIntent
+        AlarmSchedulingUtils.scheduleReliableAlarm(
+            context = context,
+            alarmManager = manager,
+            triggerAtMillis = triggerAtMillis,
+            operation = pendingIntent,
+            showIntentRequestCode = SHOW_INTENT_DUA_REQUEST_CODE,
+            tag = "PostPrayerDua_${prayer.name}"
         )
     }
 
@@ -234,6 +259,13 @@ class PrayerAlarmScheduler @Inject constructor(
         private const val MAX_LEGACY_CANCEL_CODE = 200
         private const val LEGACY_REQUEST_CODE_BASE = 4000
         private const val SHOW_INTENT_REQUEST_CODE = 4999
+        private const val SHOW_INTENT_DUA_REQUEST_CODE = 4998
         private val SCHEDULED_PRAYERS = PerPrayerSettings.CONFIGURABLE_PRAYERS
+
+        fun postPrayerDuaRequestCode(dayOffset: Int, prayer: PrayerName): Int =
+            (prayer.ordinal * 1000) + (dayOffset * 10) + 5
+
+        fun computePostPrayerDuaTime(prayerTime: LocalDateTime, delayMinutes: Int): LocalDateTime =
+            prayerTime.plusMinutes(delayMinutes.coerceIn(0, 15).toLong())
     }
 }

@@ -204,7 +204,8 @@ class ReminderAudioService : Service() {
             return outFile
         }
 
-        val bundled = runCatching { context.assets.list(REMINDERS_ASSET_DIR) }.getOrNull().orEmpty()
+        val assetDir = assetPath.substringBeforeLast('/', "")
+        val bundled = runCatching { context.assets.list(assetDir) }.getOrNull().orEmpty()
         if (!bundled.contains(fileName)) {
             return null
         }
@@ -303,12 +304,16 @@ class ReminderAudioService : Service() {
         )
         val parsedPrayer = prayer?.let { runCatching { PrayerName.valueOf(it) }.getOrNull() }
         val accentColor = when {
+            type == TYPE_CANNON -> PrayerColors.argbForRamadan()
+            type == TYPE_IMSAK -> PrayerColors.argbForRamadan()
             type == TYPE_SALAWAT -> PrayerColors.argbForSalawat()
             prayer == "QIYAM" -> PrayerColors.argbForQiyam()
             parsedPrayer != null -> PrayerColors.argbFor(parsedPrayer)
             else -> PrayerColors.argbForSalawat()
         }
         val largeIcon = when {
+            type == TYPE_CANNON -> PrayerColors.renderBrandedLargeIcon(this, "ramadan_iftar", accentColor)
+            type == TYPE_IMSAK -> PrayerColors.renderBrandedLargeIcon(this, "ramadan_imsak", accentColor)
             parsedPrayer != null -> PrayerColors.renderPrayerLargeIcon(this, parsedPrayer)
             prayer == "QIYAM" -> PrayerColors.renderBrandedLargeIcon(this, "reminder_qiyam", accentColor)
             else -> PrayerColors.renderBrandedLargeIcon(this, "reminder_salawat", accentColor)
@@ -386,16 +391,19 @@ class ReminderAudioService : Service() {
         const val EXTRA_SUPPRESS_ALERT_NOTIFICATION = "extra_suppress_alert_notification"
         const val TYPE_SALAWAT = "SALAWAT"
         const val TYPE_PREP = "PREP"
+        const val TYPE_CANNON = "CANNON"
+        const val TYPE_IMSAK = "IMSAK"
 
         const val NOTIFICATION_ID = 9201
         const val NOTIFICATION_ID_ALERT = 9202
 
         private const val REMINDERS_ASSET_DIR = "audio/reminders"
+        private const val CANNON_ASSET_PATH = "audio/iftar_cannon.mp3"
         private const val CACHE_SUBDIR = "reminder_audio"
         private const val CONTENT_REQUEST_CODE = 9203
         private const val WAKE_LOCK_TAG = "sakinah:audio_reminder"
-        private const val WAKE_LOCK_TIMEOUT_MS = 30_000L
-        private const val SAFETY_TIMEOUT_MS = 30_000L
+        private const val WAKE_LOCK_TIMEOUT_MS = 45_000L
+        private const val SAFETY_TIMEOUT_MS = 45_000L
         private const val REMINDER_VOLUME = 0.9f
 
         fun startIntent(
@@ -421,6 +429,12 @@ class ReminderAudioService : Service() {
         ): String? {
             if (type == TYPE_SALAWAT) {
                 return "$REMINDERS_ASSET_DIR/salawat.mp3"
+            }
+            if (type == TYPE_CANNON) {
+                return CANNON_ASSET_PATH
+            }
+            if (type == TYPE_IMSAK) {
+                return "$REMINDERS_ASSET_DIR/prep_fajr.mp3"
             }
             if (type != TYPE_PREP) {
                 return null
@@ -448,6 +462,8 @@ class ReminderAudioService : Service() {
         ): String {
             return when {
                 type == TYPE_SALAWAT -> context.getString(R.string.reminder_salawat_title)
+                type == TYPE_CANNON -> context.getString(R.string.notif_ramadan_iftar_title)
+                type == TYPE_IMSAK -> context.getString(R.string.notif_ramadan_imsak_title)
                 prayer == "DHUHR" && isFriday -> context.getString(R.string.reminder_prep_jumuah_title)
                 else -> context.getString(R.string.reminder_prep_title)
             }
@@ -461,6 +477,12 @@ class ReminderAudioService : Service() {
         ): String {
             if (type == TYPE_SALAWAT) {
                 return context.getString(R.string.reminder_salawat_text)
+            }
+            if (type == TYPE_CANNON) {
+                return context.getString(R.string.notif_ramadan_iftar_body)
+            }
+            if (type == TYPE_IMSAK) {
+                return context.getString(R.string.notif_ramadan_imsak_short)
             }
             return when (prayer) {
                 "FAJR" -> context.getString(R.string.reminder_prep_fajr)

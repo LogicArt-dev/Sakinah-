@@ -1,22 +1,34 @@
 package com.logicart.sakinah.feature.quran
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.logicart.sakinah.core.data.db.QuranBookmarkDao
+import com.logicart.sakinah.core.data.db.QuranBookmarkEntity
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.quran.QuranDataLoader
 import com.logicart.sakinah.core.quran.QuranViewMode
+import com.logicart.sakinah.core.quran.TafseerLoader
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
 class QuranPageViewModel @Inject constructor(
-    private val settingsRepository: SettingsRepository
+    @ApplicationContext private val appContext: Context,
+    private val settingsRepository: SettingsRepository,
+    private val bookmarkDao: QuranBookmarkDao
 ) : ViewModel() {
 
     // Survives ViewModel clearing on back navigation so last page writes always complete
@@ -28,6 +40,16 @@ class QuranPageViewModel @Inject constructor(
             started = SharingStarted.Eagerly,
             initialValue = SettingsRepository.DEFAULT_QURAN_FONT_SIZE
         )
+
+    val bookmarkedKeys: StateFlow<Set<String>> = bookmarkDao.observeAll()
+        .map { list -> list.map { "${it.surahNumber}:${it.ayahNumber}" }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    private val _tafseerState = MutableStateFlow(TafseerState())
+    val tafseerState: StateFlow<TafseerState> = _tafseerState.asStateFlow()
+
+    private val _tafseerSurahNameAr = MutableStateFlow("")
+    val tafseerSurahNameAr: StateFlow<String> = _tafseerSurahNameAr.asStateFlow()
 
     fun saveCurrentPage(page: Int) {
         if (page !in 1..604) return
@@ -52,5 +74,65 @@ class QuranPageViewModel @Inject constructor(
                 settingsRepository.setQuranLastPosition(surahNumber, ayahNumber)
             }
         }
+    }
+
+    fun increaseFontSize() {
+        val next = (fontSize.value + 2f).coerceAtMost(SettingsRepository.MAX_QURAN_FONT_SIZE)
+        viewModelScope.launch {
+            settingsRepository.setQuranFontSize(next)
+        }
+    }
+
+    fun decreaseFontSize() {
+        val next = (fontSize.value - 2f).coerceAtLeast(SettingsRepository.MIN_QURAN_FONT_SIZE)
+        viewModelScope.launch {
+            settingsRepository.setQuranFontSize(next)
+        }
+    }
+
+    fun toggleBookmark(surahNumber: Int, ayahNumber: Int) {
+        if (surahNumber !in 1..114 || ayahNumber < 1) return
+        viewModelScope.launch {
+            val existing = bookmarkDao.find(surahNumber, ayahNumber)
+            if (existing != null) {
+                bookmarkDao.delete(existing)
+            } else {
+                bookmarkDao.insert(
+                    QuranBookmarkEntity(
+                        surahNumber = surahNumber,
+                        ayahNumber = ayahNumber,
+                        createdAt = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+    }
+
+    fun openTafseerForPage(surahNumber: Int, ayahNumber: Int) {
+        viewModelScope.launch {
+            val surah = withContext(Dispatchers.IO) {
+                QuranDataLoader.getSurah(appContext, surahNumber)
+            }
+            val ayahText = surah?.ayahs?.firstOrNull { it.number == ayahNumber }?.text.orEmpty()
+            _tafseerSurahNameAr.value = surah?.name.orEmpty()
+            _tafseerState.value = TafseerState(
+                surahNumber = surahNumber,
+                ayahNumber = ayahNumber,
+                ayahText = ayahText,
+                isLoading = true
+            )
+            val tafseerText = withContext(Dispatchers.IO) {
+                TafseerLoader.getTafseer(appContext, surahNumber, ayahNumber)
+            }
+            _tafseerState.value = _tafseerState.value.copy(
+                tafseerText = tafseerText.orEmpty(),
+                isLoading = false,
+                hasTafseer = !tafseerText.isNullOrBlank()
+            )
+        }
+    }
+
+    fun closeTafseer() {
+        _tafseerState.value = TafseerState()
     }
 }

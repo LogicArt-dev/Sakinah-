@@ -161,18 +161,18 @@ class FocusModeScheduler @Inject constructor(
         millis: Long,
         pi: PendingIntent
     ) {
-        try {
-            if (ExactAlarmHelper.canScheduleExact(context)) {
-                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
-            } else {
-                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
-            }
-        } catch (_: SecurityException) {
-            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
-        }
+        AlarmSchedulingUtils.scheduleReliableAlarm(
+            context = context,
+            alarmManager = manager,
+            triggerAtMillis = millis,
+            operation = pi,
+            showIntentRequestCode = SHOW_INTENT_REQUEST_CODE,
+            tag = "FocusMode"
+        )
     }
 
     companion object {
         private const val END_REQUEST_CODE = 4100
+        private const val SHOW_INTENT_REQUEST_CODE = 4199
     }
 }

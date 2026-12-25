@@ -18,6 +18,7 @@ import com.logicart.sakinah.feature.hadith.NawawiListScreen
 import com.logicart.sakinah.feature.hadith.QudsiListScreen
 import com.logicart.sakinah.feature.hadith.RiyadChapterHadithsScreen
 import com.logicart.sakinah.feature.hadith.RiyadChaptersScreen
+import com.logicart.sakinah.feature.hadith.SahihCollectionScreen
 import com.logicart.sakinah.feature.history.HistoryArticlesScreen
 import com.logicart.sakinah.feature.history.HistoryCategoriesScreen
 import com.logicart.sakinah.feature.history.HistoryDetailScreen
@@ -33,7 +34,9 @@ import com.logicart.sakinah.feature.quran.QuranPageScreen
 import com.logicart.sakinah.feature.quran.ShareImageScreen
 import com.logicart.sakinah.feature.quran.SurahListScreen
 import com.logicart.sakinah.feature.quran.SurahReadingScreen
+import com.logicart.sakinah.feature.ramadan.RamadanImsakiyyaScreen
 import com.logicart.sakinah.feature.settings.PerPrayerSettingsScreen
+import com.logicart.sakinah.feature.settings.RamadanSettingsScreen
 import com.logicart.sakinah.feature.settings.SettingsScreen
 import com.logicart.sakinah.feature.stories.StoriesListScreen
 import com.logicart.sakinah.feature.stories.StoryDetailScreen
@@ -64,6 +67,10 @@ const val ROUTE_HISTORY_CATEGORY = "history_category/{categoryId}"
 const val ROUTE_HISTORY_ARTICLE = "history_article/{categoryId}/{articleId}"
 const val ROUTE_AYAH_OF_DAY = "ayah_of_day"
 const val ROUTE_PRAYER_SETTINGS = "prayer_settings/{prayerName}"
+const val ROUTE_RAMADAN_SETTINGS = "ramadan_settings"
+const val ROUTE_RAMADAN_IMSAKIYYA = "ramadan_imsakiyya"
+const val ROUTE_HADITH_BUKHARI = "hadith_bukhari"
+const val ROUTE_HADITH_MUSLIM = "hadith_muslim"
 
 @Composable
 fun SakinahNavHost(navController: NavHostController) {
@@ -142,6 +149,9 @@ fun SakinahNavHost(navController: NavHostController) {
                         popUpTo(ROUTE_QURAN_PAGE) { inclusive = true }
                         launchSingleTop = true
                     }
+                },
+                onShareAyah = { surahNumber, ayahNumber ->
+                    navController.navigate("share_image/$surahNumber/$ayahNumber")
                 }
             )
         }
@@ -175,6 +185,12 @@ fun SakinahNavHost(navController: NavHostController) {
             SettingsScreen(
                 onOpenPrayerSettings = { prayer ->
                     navController.navigate("prayer_settings/${prayer.name}")
+                },
+                onOpenRamadanSettings = {
+                    navController.navigate(ROUTE_RAMADAN_SETTINGS)
+                },
+                onOpenImsakiyya = {
+                    navController.navigate(ROUTE_RAMADAN_IMSAKIYYA)
                 }
             )
         }
@@ -183,6 +199,17 @@ fun SakinahNavHost(navController: NavHostController) {
             arguments = listOf(navArgument("prayerName") { type = NavType.StringType })
         ) {
             PerPrayerSettingsScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(ROUTE_RAMADAN_SETTINGS) {
+            RamadanSettingsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenImsakiyya = { navController.navigate(ROUTE_RAMADAN_IMSAKIYYA) }
+            )
+        }
+        composable(ROUTE_RAMADAN_IMSAKIYYA) {
+            RamadanImsakiyyaScreen(
                 onBack = { navController.popBackStack() }
             )
         }
@@ -203,7 +230,27 @@ fun SakinahNavHost(navController: NavHostController) {
                 onBack = { navController.popBackStack() },
                 onOpenNawawi = { navController.navigate(ROUTE_HADITH_NAWAWI) },
                 onOpenQudsi = { navController.navigate(ROUTE_HADITH_QUDSI) },
-                onOpenRiyad = { navController.navigate(ROUTE_HADITH_RIYAD) }
+                onOpenRiyad = { navController.navigate(ROUTE_HADITH_RIYAD) },
+                onOpenBukhari = { navController.navigate(ROUTE_HADITH_BUKHARI) },
+                onOpenMuslim = { navController.navigate(ROUTE_HADITH_MUSLIM) }
+            )
+        }
+        composable(ROUTE_HADITH_BUKHARI) {
+            SahihCollectionScreen(
+                source = "bukhari",
+                onBack = { navController.popBackStack() },
+                onOpenHadith = { id ->
+                    navController.navigate("hadith_detail/bukhari/$id")
+                }
+            )
+        }
+        composable(ROUTE_HADITH_MUSLIM) {
+            SahihCollectionScreen(
+                source = "muslim",
+                onBack = { navController.popBackStack() },
+                onOpenHadith = { id ->
+                    navController.navigate("hadith_detail/muslim/$id")
+                }
             )
         }
         composable(ROUTE_HADITH_NAWAWI) {

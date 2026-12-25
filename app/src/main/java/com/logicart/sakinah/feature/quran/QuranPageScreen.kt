@@ -1,32 +1,67 @@
 package com.logicart.sakinah.feature.quran
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.TextDecrease
+import androidx.compose.material.icons.outlined.TextIncrease
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,16 +69,20 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.quran.JuzData
 import com.logicart.sakinah.core.quran.MushafPage
 import com.logicart.sakinah.core.quran.PageMetadataLoader
+import com.logicart.sakinah.core.ui.isArabicLocale
 import com.logicart.sakinah.core.utils.ArabicNumerals
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,11 +91,20 @@ fun QuranPageScreen(
     initialPage: Int,
     onBack: () -> Unit,
     onSwitchToAyahView: (surahNumber: Int, ayahNumber: Int) -> Unit,
+    onShareAyah: (surahNumber: Int, ayahNumber: Int) -> Unit = { _, _ -> },
     viewModel: QuranPageViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val tokens = SakinahThemeExt.tokens
     val colors = SakinahThemeExt.colors
+    val coroutineScope = rememberCoroutineScope()
     val fontSize by viewModel.fontSize.collectAsStateWithLifecycle()
+    val bookmarkedKeys by viewModel.bookmarkedKeys.collectAsStateWithLifecycle()
+    val tafseerState by viewModel.tafseerState.collectAsStateWithLifecycle()
+    val tafseerSurahNameAr by viewModel.tafseerSurahNameAr.collectAsStateWithLifecycle()
+
+    var isFullscreen by remember { mutableStateOf(false) }
+    var showJumpDialog by remember { mutableStateOf(false) }
 
     val pagesState by produceState<List<MushafPage>?>(initialValue = null, context) {
         value = withContext(Dispatchers.IO) {
@@ -163,6 +211,7 @@ fun QuranPageScreen(
     )
 
     val currentPageObj = pages.getOrNull(pagerState.currentPage) ?: pages.first()
+    val isCurrentBookmarked = "${currentPageObj.startSurah}:${currentPageObj.startAyah}" in bookmarkedKeys
 
     LaunchedEffect(pagerState.currentPage) {
         viewModel.saveCurrentPage(currentPageObj.pageNumber)
@@ -170,99 +219,382 @@ fun QuranPageScreen(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = colors.background,
+        containerColor = tokens.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.quran_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary
+            if (!isFullscreen) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.mushaf_mode_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("quran_page_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(R.string.back),
+                                tint = tokens.textPrimary
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = {
+                                viewModel.switchToAyahMode(
+                                    surahNumber = currentPageObj.startSurah,
+                                    ayahNumber = currentPageObj.startAyah
+                                )
+                                onSwitchToAyahView(
+                                    currentPageObj.startSurah,
+                                    currentPageObj.startAyah
+                                )
+                            },
+                            modifier = Modifier.testTag("quran_switch_to_ayah_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                contentDescription = stringResource(R.string.quran_switch_to_ayah),
+                                tint = tokens.textPrimary
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = tokens.background
                     )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("quran_page_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            viewModel.switchToAyahMode(
-                                surahNumber = currentPageObj.startSurah,
-                                ayahNumber = currentPageObj.startAyah
-                            )
-                            onSwitchToAyahView(
-                                currentPageObj.startSurah,
-                                currentPageObj.startAyah
-                            )
-                        },
-                        modifier = Modifier.testTag("quran_switch_to_ayah_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.MenuBook,
-                            contentDescription = stringResource(R.string.quran_switch_to_ayah),
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.background,
-                    titleContentColor = MaterialTheme.colorScheme.primary
                 )
-            )
+            }
         }
     ) { padding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .then(if (isFullscreen) Modifier.statusBarsPadding() else Modifier)
         ) {
             // RTL-aware pager: in RTL, swiping LEFT advances to the next page (index + 1)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 HorizontalPager(
                     state = pagerState,
                     beyondViewportPageCount = 1,
-                    contentPadding = PaddingValues(horizontal = 4.dp),
-                    pageSpacing = 12.dp,
+                    contentPadding = PaddingValues(horizontal = 2.dp),
+                    pageSpacing = 8.dp,
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("mushaf_horizontal_pager")
                 ) { pageIndex ->
+                    val page = pages[pageIndex]
+                    val juzInfo = remember(page.pageNumber, pages) {
+                        JuzData.computeJuzHizbRub(page, pages)
+                    }
                     MushafPageView(
-                        page = pages[pageIndex],
+                        page = page,
+                        juzInfo = juzInfo,
                         fontSize = fontSize,
+                        isFullscreen = isFullscreen,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                tonalElevation = 2.dp,
+            if (isFullscreen) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = tokens.surfaceVariant.copy(alpha = 0.88f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 12.dp, end = 14.dp)
+                ) {
+                    IconButton(
+                        onClick = { isFullscreen = false },
+                        modifier = Modifier.testTag("mushaf_exit_fullscreen_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.FullscreenExit,
+                            contentDescription = stringResource(R.string.mushaf_exit_fullscreen),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = !isFullscreen,
+                enter = fadeIn(),
+                exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = 16.dp)
-                    .testTag("mushaf_page_number_badge")
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                Text(
-                    text = ArabicNumerals.toArabicIndic(currentPageObj.pageNumber),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                )
+                val barAccent = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = tokens.surfaceVariant.copy(alpha = 0.96f),
+                    border = BorderStroke(1.dp, barAccent.copy(alpha = 0.42f)),
+                    tonalElevation = 4.dp,
+                    modifier = Modifier.testTag("mushaf_bottom_toolbar")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        // 1. Bookmark page
+                        IconButton(
+                            onClick = {
+                                viewModel.toggleBookmark(
+                                    surahNumber = currentPageObj.startSurah,
+                                    ayahNumber = currentPageObj.startAyah
+                                )
+                            },
+                            modifier = Modifier.testTag("mushaf_bookmark_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isCurrentBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                contentDescription = stringResource(R.string.mushaf_bookmark_page),
+                                tint = if (isCurrentBookmarked) barAccent else tokens.textPrimary,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+
+                        // 2. Tafseer
+                        IconButton(
+                            onClick = {
+                                viewModel.openTafseerForPage(
+                                    surahNumber = currentPageObj.startSurah,
+                                    ayahNumber = currentPageObj.startAyah
+                                )
+                            },
+                            modifier = Modifier.testTag("mushaf_tafseer_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Article,
+                                contentDescription = stringResource(R.string.tafseer_title),
+                                tint = tokens.textPrimary,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+
+                        // 3. Fullscreen / Focus Reading
+                        IconButton(
+                            onClick = { isFullscreen = true },
+                            modifier = Modifier.testTag("mushaf_fullscreen_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Fullscreen,
+                                contentDescription = stringResource(R.string.mushaf_fullscreen),
+                                tint = tokens.textPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        // 4. Font Size A- / A+
+                        IconButton(
+                            onClick = { viewModel.decreaseFontSize() },
+                            modifier = Modifier.testTag("mushaf_font_decrease_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.TextDecrease,
+                                contentDescription = stringResource(R.string.quran_font_size_decrease),
+                                tint = tokens.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { viewModel.increaseFontSize() },
+                            modifier = Modifier.testTag("mushaf_font_increase_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.TextIncrease,
+                                contentDescription = stringResource(R.string.quran_font_size_increase),
+                                tint = tokens.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        // 5. Share as Image
+                        IconButton(
+                            onClick = {
+                                onShareAyah(
+                                    currentPageObj.startSurah,
+                                    currentPageObj.startAyah
+                                )
+                            },
+                            modifier = Modifier.testTag("mushaf_share_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = stringResource(R.string.mushaf_share_page),
+                                tint = tokens.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        // 6. Page / Juz Jump
+                        IconButton(
+                            onClick = { showJumpDialog = true },
+                            modifier = Modifier.testTag("mushaf_jump_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Tag,
+                                contentDescription = stringResource(R.string.mushaf_jump_title),
+                                tint = barAccent,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
+
+    if (tafseerState.surahNumber != null && tafseerState.ayahNumber != null) {
+        TafseerBottomSheet(
+            state = tafseerState,
+            surahNameAr = tafseerSurahNameAr,
+            onDismiss = { viewModel.closeTafseer() }
+        )
+    }
+
+    if (showJumpDialog) {
+        MushafPageJumpDialog(
+            currentPage = currentPageObj.pageNumber,
+            totalPages = pages.size,
+            onJumpToPage = { targetPage ->
+                val targetIndex = (targetPage - 1).coerceIn(0, pages.lastIndex)
+                showJumpDialog = false
+                coroutineScope.launch {
+                    pagerState.scrollToPage(targetIndex)
+                }
+            },
+            onJumpToJuz = { juz ->
+                val pageNum = PageMetadataLoader.getPageForAyah(context, juz.startSurah, juz.startAyah)
+                    ?: ((juz.number - 1) * 20 + 1)
+                val targetIndex = (pageNum - 1).coerceIn(0, pages.lastIndex)
+                showJumpDialog = false
+                coroutineScope.launch {
+                    pagerState.scrollToPage(targetIndex)
+                }
+            },
+            onDismiss = { showJumpDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun MushafPageJumpDialog(
+    currentPage: Int,
+    totalPages: Int,
+    onJumpToPage: (Int) -> Unit,
+    onJumpToJuz: (com.logicart.sakinah.core.quran.JuzBoundary) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val tokens = SakinahThemeExt.tokens
+    val isArabic = isArabicLocale()
+    var pageInput by remember(currentPage) { mutableStateOf(currentPage.toString()) }
+    val parsedPage = pageInput.toIntOrNull()?.takeIf { it in 1..totalPages }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = tokens.surfaceVariant,
+        titleContentColor = tokens.textPrimary,
+        title = {
+            Text(
+                text = stringResource(R.string.mushaf_jump_title),
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = pageInput,
+                        onValueChange = { raw ->
+                            if (raw.all { it.isDigit() } && raw.length <= 3) {
+                                pageInput = raw
+                            }
+                        },
+                        label = { Text(stringResource(R.string.mushaf_jump_page_hint, totalPages)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("mushaf_jump_page_input")
+                    )
+                    Button(
+                        onClick = { parsedPage?.let(onJumpToPage) },
+                        enabled = parsedPage != null,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("mushaf_jump_go_button")
+                    ) {
+                        Text(stringResource(R.string.mushaf_jump_go))
+                    }
+                }
+
+                HorizontalDivider(color = tokens.cardBorder)
+                Text(
+                    text = stringResource(R.string.mushaf_jump_by_juz),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                ) {
+                    items(JuzData.all, key = { it.number }) { juz ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { onJumpToJuz(juz) }
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .testTag("mushaf_jump_juz_${juz.number}"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isArabic) {
+                                    JuzData.arabicTitle(juz.number)
+                                } else {
+                                    stringResource(R.string.quran_juz_n, juz.number)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = tokens.textPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = if (isArabic) ArabicNumerals.toArabicIndic(juz.number) else juz.number.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(R.string.dialog_close))
+            }
+        }
+    )
 }

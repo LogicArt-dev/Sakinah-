@@ -8,8 +8,10 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.core.audio.AdhanPlayerService
 import com.logicart.sakinah.core.audio.ReminderAudioService
+import com.logicart.sakinah.core.audio.ShortAudioPlayer
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerName
+import com.logicart.sakinah.core.utils.IslamicDateHelper
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -47,7 +50,15 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         )
 
         val pendingResult = goAsync()
+        val finished = AtomicBoolean(false)
+        fun finishOnce() {
+            if (finished.compareAndSet(false, true)) {
+                runCatching { pendingResult.finish() }
+            }
+        }
+
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            var asyncPlaybackStarted = false
             try {
                 val notificationsEnabled = settingsRepository.areNotificationsEnabled()
                 val config = settingsRepository.getPerPrayerSettings(prayer)
@@ -55,7 +66,20 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     if (notificationsEnabled && config.preReminderEnabled) {
                         val effectiveMinutes = if (minutes > 0) minutes else config.preReminderMinutes
                         prayerNotifier.notifyPreAdhan(prayer, effectiveMinutes)
-                        startReminderAudio(context, prayer)
+                        val assetPath = ReminderAudioService.resolveAssetPath(
+                            type = ReminderAudioService.TYPE_PREP,
+                            prayer = prayer.name,
+                            isFriday = IslamicDateHelper.isFriday()
+                        )
+                        val volume = settingsRepository.getAdhanVolume()
+                        if (assetPath != null) {
+                            asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
+                                context = context,
+                                assetPath = assetPath,
+                                volume = volume,
+                                onComplete = { finishOnce() }
+                            )
+                        }
                     }
                 } else {
                     val muezzinId = config.muezzinId.ifBlank { intentMuezzinId.orEmpty() }
@@ -71,7 +95,9 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             } catch (err: Exception) {
                 Timber.w(err, "Failed handling prayer alarm for %s", prayer)
             } finally {
-                pendingResult.finish()
+                if (!asyncPlaybackStarted) {
+                    finishOnce()
+                }
             }
         }
     }
@@ -94,28 +120,6 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 Timber.e(err, "Foreground service start blocked for Adhan (%s)", prayer)
             } else {
                 Timber.e(err, "Failed to start AdhanPlayerService for %s", prayer)
-            }
-        }
-    }
-
-    private fun startReminderAudio(context: Context, prayer: PrayerName) {
-        try {
-            ContextCompat.startForegroundService(
-                context,
-                ReminderAudioService.startIntent(
-                    context = context,
-                    type = ReminderAudioService.TYPE_PREP,
-                    prayer = prayer.name,
-                    suppressAlertNotification = true
-                )
-            )
-        } catch (err: Exception) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                err is ForegroundServiceStartNotAllowedException
-            ) {
-                Timber.e(err, "Foreground service start blocked for pre-prayer reminder (%s)", prayer)
-            } else {
-                Timber.e(err, "Failed to start ReminderAudioService for %s", prayer)
             }
         }
     }

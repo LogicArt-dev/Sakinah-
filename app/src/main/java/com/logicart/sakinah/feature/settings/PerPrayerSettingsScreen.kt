@@ -24,10 +24,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,6 +42,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -76,12 +80,15 @@ fun PerPrayerSettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val globalNotificationsEnabled by viewModel.globalNotificationsEnabled.collectAsStateWithLifecycle()
     val adhanVolume by viewModel.adhanVolume.collectAsStateWithLifecycle()
+    val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val availability = viewModel.muezzinAvailability
+    val isDuaAudioAvailable = viewModel.isDuaAudioAvailable
 
     val tokens = SakinahThemeExt.tokens
     val prayerColor = PrayerColors.colorFor(prayer)
     val prayerLabel = stringResource(prayer.localizedLabelRes())
     var showPreMinutesSheet by remember { mutableStateOf(false) }
+    var showDuaDelaySheet by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -184,9 +191,9 @@ fun PerPrayerSettingsScreen(
                             }
 
                             AnimatedVisibility(visible = settings.adhanEnabled) {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     HorizontalDivider(color = tokens.cardBorder)
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -197,63 +204,135 @@ fun PerPrayerSettingsScreen(
                                             tint = prayerColor,
                                             modifier = Modifier.size(18.dp)
                                         )
-                                        Text(
-                                            text = stringResource(R.string.per_prayer_muezzin_label),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = prayerColor
-                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.per_prayer_muezzin_label),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = prayerColor
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.muezzin_tap_preview_hint),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = tokens.textSecondary
+                                            )
+                                        }
                                     }
 
                                     MuezzinRegistry.ALL.forEach { muezzin ->
                                         val isAvailable = availability[muezzin.id] ?: false
                                         val isSelected = settings.muezzinId == muezzin.id
-                                        Row(
+                                        val isThisPlaying = playbackState.isPlaying && playbackState.muezzinId == muezzin.id
+
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (isSelected) {
+                                                prayerColor.copy(alpha = 0.08f)
+                                            } else {
+                                                tokens.surfaceVariant.copy(alpha = 0.45f)
+                                            },
+                                            border = BorderStroke(
+                                                width = if (isSelected) 1.25.dp else 0.75.dp,
+                                                color = if (isSelected) prayerColor.copy(alpha = 0.55f) else tokens.cardBorder
+                                            ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .heightIn(min = 52.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .then(
-                                                    if (isAvailable) {
-                                                        Modifier.clickable { viewModel.selectMuezzin(muezzin.id) }
-                                                    } else {
-                                                        Modifier.alpha(0.5f)
-                                                    }
-                                                )
-                                                .padding(horizontal = 8.dp, vertical = 6.dp)
-                                                .testTag("muezzin_option_${muezzin.id}"),
-                                            verticalAlignment = Alignment.CenterVertically
+                                                .alpha(if (isAvailable) 1f else 0.5f)
                                         ) {
-                                            RadioButton(
-                                                selected = isSelected,
-                                                onClick = null,
-                                                enabled = isAvailable,
-                                                colors = RadioButtonDefaults.colors(
-                                                    selectedColor = prayerColor,
-                                                    unselectedColor = tokens.textSecondary
-                                                )
-                                            )
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Text(
-                                                text = stringResource(muezzin.nameRes),
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                                color = if (isSelected) prayerColor else tokens.textPrimary,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            if (!isAvailable) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(999.dp),
-                                                    color = tokens.surfaceVariant,
-                                                    border = BorderStroke(1.dp, tokens.cardBorder),
-                                                    modifier = Modifier.testTag("muezzin_unavailable_${muezzin.id}")
+                                            Column(modifier = Modifier.fillMaxWidth()) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .heightIn(min = 52.dp)
+                                                        .then(
+                                                            if (isAvailable) {
+                                                                Modifier.clickable { viewModel.selectMuezzin(muezzin.id) }
+                                                            } else {
+                                                                Modifier
+                                                            }
+                                                        )
+                                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                                        .testTag("muezzin_option_${muezzin.id}"),
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Text(
-                                                        text = stringResource(R.string.muezzin_not_available),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = tokens.textSecondary,
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                    RadioButton(
+                                                        selected = isSelected,
+                                                        onClick = null,
+                                                        enabled = isAvailable,
+                                                        colors = RadioButtonDefaults.colors(
+                                                            selectedColor = prayerColor,
+                                                            unselectedColor = tokens.textSecondary
+                                                        )
                                                     )
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = stringResource(muezzin.nameRes),
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                            color = if (isSelected) prayerColor else tokens.textPrimary
+                                                        )
+                                                        if (isThisPlaying) {
+                                                            Text(
+                                                                text = stringResource(
+                                                                    if (playbackState.isPreview) R.string.muezzin_preview_playing
+                                                                    else R.string.muezzin_full_playing
+                                                                ),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontWeight = FontWeight.Medium,
+                                                                color = prayerColor,
+                                                                modifier = Modifier.testTag("muezzin_playing_indicator_${muezzin.id}")
+                                                            )
+                                                        }
+                                                    }
+
+                                                    if (!isAvailable) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(999.dp),
+                                                            color = tokens.surfaceVariant,
+                                                            border = BorderStroke(1.dp, tokens.cardBorder),
+                                                            modifier = Modifier.testTag("muezzin_unavailable_${muezzin.id}")
+                                                        ) {
+                                                            Text(
+                                                                text = stringResource(R.string.muezzin_not_available),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = tokens.textSecondary,
+                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                            )
+                                                        }
+                                                    } else if (isThisPlaying) {
+                                                        IconButton(
+                                                            onClick = { viewModel.stopMuezzinPlayback() },
+                                                            modifier = Modifier.testTag("muezzin_stop_button_${muezzin.id}")
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Outlined.Stop,
+                                                                contentDescription = stringResource(R.string.muezzin_stop),
+                                                                tint = MaterialTheme.colorScheme.error,
+                                                                modifier = Modifier.size(22.dp)
+                                                            )
+                                                        }
+                                                    } else {
+                                                        TextButton(
+                                                            onClick = { viewModel.playFullMuezzin(muezzin.id) },
+                                                            modifier = Modifier
+                                                                .heightIn(min = 48.dp)
+                                                                .testTag("muezzin_play_full_${muezzin.id}")
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Outlined.PlayArrow,
+                                                                contentDescription = null,
+                                                                tint = prayerColor,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                            Spacer(modifier = Modifier.width(4.dp))
+                                                            Text(
+                                                                text = stringResource(R.string.muezzin_play_full),
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                color = prayerColor
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -424,6 +503,138 @@ fun PerPrayerSettingsScreen(
                         }
                     }
                 }
+
+                // ═══ CARD 4: POST-PRAYER DUA ═══
+                item {
+                    SakinahCard(
+                        showPattern = false,
+                        accentBorderColor = prayerColor.copy(alpha = 0.36f)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SakinahIconBadge(
+                                    icon = Icons.Outlined.FavoriteBorder,
+                                    tint = prayerColor,
+                                    size = 40.dp,
+                                    iconSize = 20.dp
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.post_prayer_dua_card_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = tokens.textPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.post_prayer_dua_card_subtitle, prayerLabel),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = tokens.textSecondary
+                                    )
+                                }
+                                Switch(
+                                    checked = settings.duaAfterEnabled,
+                                    onCheckedChange = { viewModel.setDuaAfterEnabled(it) },
+                                    modifier = Modifier.testTag("per_prayer_dua_after_switch")
+                                )
+                            }
+
+                            AnimatedVisibility(visible = settings.duaAfterEnabled) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    HorizontalDivider(color = tokens.cardBorder)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 52.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { showDuaDelaySheet = true }
+                                            .padding(horizontal = 4.dp, vertical = 10.dp)
+                                            .testTag("per_prayer_dua_delay_item"),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Alarm,
+                                            contentDescription = null,
+                                            tint = prayerColor,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = stringResource(R.string.post_prayer_dua_delay_label),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = tokens.textPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = prayerColor.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.dp, prayerColor.copy(alpha = 0.45f))
+                                        ) {
+                                            val delayLabel = if (settings.duaAfterDelayMinutes == 0) {
+                                                stringResource(R.string.post_prayer_dua_delay_immediate)
+                                            } else {
+                                                stringResource(
+                                                    R.string.settings_pre_adhan_minutes_value,
+                                                    settings.duaAfterDelayMinutes
+                                                )
+                                            }
+                                            Text(
+                                                text = delayLabel,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = prayerColor,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = tokens.surfaceVariant.copy(alpha = 0.55f),
+                                        border = BorderStroke(0.75.dp, tokens.cardBorder),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.post_prayer_dua_body),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = prayerColor
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.post_prayer_dua_reference),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = tokens.textSecondary
+                                            )
+                                            Text(
+                                                text = stringResource(
+                                                    if (isDuaAudioAvailable) R.string.post_prayer_dua_audio_available
+                                                    else R.string.post_prayer_dua_audio_missing
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = tokens.textSecondary,
+                                                modifier = Modifier.padding(top = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -436,6 +647,18 @@ fun PerPrayerSettingsScreen(
             testTagPrefix = "per_prayer_pre_option",
             onSelect = { viewModel.setPreReminderMinutes(it) },
             onDismiss = { showPreMinutesSheet = false }
+        )
+    }
+
+    if (showDuaDelaySheet) {
+        PrepLeadMinutesBottomSheet(
+            title = stringResource(R.string.post_prayer_dua_delay_label),
+            selectedMinutes = settings.duaAfterDelayMinutes,
+            options = PerPrayerSettings.DUA_AFTER_DELAY_OPTIONS,
+            testTagPrefix = "per_prayer_dua_delay_option",
+            onSelect = { viewModel.setDuaAfterDelayMinutes(it) },
+            onDismiss = { showDuaDelaySheet = false },
+            zeroLabel = stringResource(R.string.post_prayer_dua_delay_immediate)
         )
     }
 }

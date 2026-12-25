@@ -44,6 +44,7 @@ object PrayerColors {
     fun argbForQiyam(): Int = CreativeViolet.toArgb()
     fun argbForSalawat(): Int = SakinahGold.toArgb()
     fun argbForDailyDhikr(): Int = SakinahLimeGreen.toArgb()
+    fun argbForRamadan(): Int = SakinahGold.toArgb()
     fun argbForError(): Int = ErrorLight.toArgb()
 
     fun renderPrayerLargeIcon(context: Context, prayer: PrayerName): Bitmap {

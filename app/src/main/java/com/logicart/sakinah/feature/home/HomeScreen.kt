@@ -1,6 +1,7 @@
 package com.logicart.sakinah.feature.home
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FormatQuote
@@ -42,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -71,6 +74,7 @@ import com.logicart.sakinah.core.design.CairoFamily
 import com.logicart.sakinah.core.design.LocalSakinahColors2
 import com.logicart.sakinah.core.design.QuranFontFamily
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.occasions.Occasion
 import com.logicart.sakinah.core.prayer.NextPrayerData
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.prayer.PrayerTimesData
@@ -84,8 +88,10 @@ import com.logicart.sakinah.core.ui.StaggeredFadeIn
 import com.logicart.sakinah.core.ui.rememberBreathingAlpha
 import com.logicart.sakinah.core.ui.rememberPulseScale
 import com.logicart.sakinah.core.utils.AllahName
+import com.logicart.sakinah.core.utils.IslamicDateHelper
 import com.logicart.sakinah.navigation.SakinahDestination
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -186,9 +192,57 @@ fun HomeScreen(
             item {
                 state.nextPrayer?.let { next ->
                     StaggeredFadeIn(index = 0) {
-                        NextPrayerHero(
-                            nextPrayer = next,
-                            locale = currentLocale
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            NextPrayerHero(
+                                nextPrayer = next,
+                                locale = currentLocale
+                            )
+                            SeasonalHeroOverlay(
+                                occasionState = state.occasionState,
+                                animationsEnabled = state.seasonalAnimationsEnabled,
+                                modifier = Modifier.matchParentSize()
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ═══ SECTION 1A: SEASONAL GREETING BANNER ═══
+            if (state.occasionState.primaryOccasion != Occasion.NONE) {
+                item {
+                    StaggeredFadeIn(index = 1) {
+                        SeasonalGreetingBanner(
+                            occasionState = state.occasionState,
+                            hijriYear = state.hijriYear,
+                            isArabic = isArabic
+                        )
+                    }
+                }
+            }
+
+            // ═══ SECTION 1B: HIJRI & GREGORIAN CALENDAR STRIP ═══
+            if (state.showCalendarOnHome) {
+                item {
+                    StaggeredFadeIn(index = 1) {
+                        HomeCalendarStrip(
+                            today = state.now.toLocalDate(),
+                            hijriOffset = state.hijriDayOffset,
+                            isArabic = isArabic,
+                            onClick = { navController.navigate("ramadan_settings") }
+                        )
+                    }
+                }
+            }
+
+            // ═══ SECTION 1C: RAMADAN BANNER ═══
+            if (state.isRamadanActive) {
+                item {
+                    StaggeredFadeIn(index = 1) {
+                        RamadanHomeBanner(
+                            state = state,
+                            isArabic = isArabic,
+                            locale = currentLocale,
+                            onOpenImsakiyya = { navController.navigate("ramadan_imsakiyya") }
                         )
                     }
                 }
@@ -197,7 +251,7 @@ fun HomeScreen(
             // ═══ SECTION 2: 5 PRAYER TIMES BAR ═══
             item {
                 state.times?.let { times ->
-                    StaggeredFadeIn(index = 1) {
+                    StaggeredFadeIn(index = 2) {
                         PrayerTimesBar(
                             times = times,
                             nextPrayer = state.nextPrayer
@@ -302,8 +356,15 @@ private fun NextPrayerHero(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                val heroPrayerLabelRes = if (nextPrayer.prayer == PrayerName.DHUHR &&
+                    IslamicDateHelper.isFriday(nextPrayer.time.toLocalDate())
+                ) {
+                    R.string.prayer_jumuah
+                } else {
+                    nextPrayer.prayer.labelRes()
+                }
                 Text(
-                    text = stringResource(nextPrayer.prayer.labelRes()),
+                    text = stringResource(heroPrayerLabelRes),
                     fontSize = 44.sp,
                     lineHeight = 50.sp,
                     fontWeight = FontWeight.Bold,
@@ -401,6 +462,7 @@ private fun PrayerTimesBar(
             tokens.cardBorder
         }
     ) {
+        val isFridayToday = IslamicDateHelper.isFriday(times.date)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -412,14 +474,239 @@ private fun PrayerTimesBar(
                     !nextPrayer.isTomorrow &&
                     nextPrayer.prayer == prayer
                 val isPast = !isHighlighted && time.isBefore(now)
+                val labelRes = if (prayer == PrayerName.DHUHR && isFridayToday) {
+                    R.string.prayer_jumuah
+                } else {
+                    prayer.labelRes()
+                }
                 PrayerBarItem(
                     prayer = prayer,
-                    name = stringResource(prayer.labelRes()),
+                    name = stringResource(labelRes),
                     time = time,
                     isHighlighted = isHighlighted,
                     isPast = isPast,
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeCalendarStrip(
+    today: LocalDate,
+    hijriOffset: Int,
+    isArabic: Boolean,
+    onClick: () -> Unit
+) {
+    val tokens = SakinahThemeExt.tokens
+    val accent = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan
+    val isFriday = IslamicDateHelper.isFriday(today)
+    val hijriText = IslamicDateHelper.formatHijri(today, hijriOffset, isArabic)
+    val gregText = IslamicDateHelper.formatGregorian(today, isArabic)
+
+    SakinahCard(
+        showPattern = false,
+        accentBorderColor = accent.copy(alpha = 0.38f),
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+            .testTag("home_calendar_strip")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SakinahIconBadge(
+                icon = Icons.Outlined.CalendarMonth,
+                tint = accent,
+                size = 38.dp,
+                iconSize = 20.dp
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = hijriText,
+                    fontFamily = if (isArabic) CairoFamily else MaterialTheme.typography.bodyMedium.fontFamily,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = gregText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (isFriday) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = tokens.accentGold.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, tokens.accentGold.copy(alpha = 0.55f))
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_jumuah_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.accentGold,
+                        modifier = Modifier
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .testTag("home_jumuah_badge")
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RamadanHomeBanner(
+    state: HomeViewModel.UiState,
+    isArabic: Boolean,
+    locale: Locale,
+    onOpenImsakiyya: () -> Unit
+) {
+    val tokens = SakinahThemeExt.tokens
+    val gold = tokens.accentGold
+    val timeFormatter = remember(locale) { DateTimeFormatter.ofPattern("h:mm a", locale) }
+    val dayDisplay = if (isArabic) ArabicNumerals.toArabicIndic(state.ramadanDayNumber) else state.ramadanDayNumber.toString()
+
+    SakinahCard(
+        showPattern = true,
+        patternColor = gold,
+        patternAlpha = if (tokens.isArtMode) 0.10f else 0.05f,
+        accentBorderColor = gold.copy(alpha = 0.65f),
+        onClick = onOpenImsakiyya,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+            .testTag("home_ramadan_banner")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SakinahIconBadge(
+                    icon = Icons.Outlined.NightsStay,
+                    tint = gold,
+                    size = 40.dp,
+                    iconSize = 22.dp
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.ramadan_banner_title),
+                        fontFamily = if (isArabic) CairoFamily else MaterialTheme.typography.titleMedium.fontFamily,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = gold
+                    )
+                    Text(
+                        text = stringResource(R.string.ramadan_day_label, dayDisplay),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary
+                    )
+                }
+                TextButton(
+                    onClick = onOpenImsakiyya,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("home_ramadan_imsakiyya_button")
+                ) {
+                    Text(
+                        text = stringResource(R.string.ramadan_imsakiyya_cta),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = gold
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (state.isFastingNow) gold.copy(alpha = 0.16f) else tokens.surfaceVariant.copy(alpha = 0.65f),
+                    border = BorderStroke(
+                        width = if (state.isFastingNow) 1.dp else 0.75.dp,
+                        color = if (state.isFastingNow) gold.copy(alpha = 0.6f) else tokens.cardBorder
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ramadan_iftar_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = gold
+                        )
+                        Text(
+                            text = state.iftarRemaining?.let(::formatCountdown) ?: "--:--:--",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.textPrimary
+                        )
+                        Text(
+                            text = state.iftarTime?.format(timeFormatter).orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.textSecondary
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (!state.isFastingNow) tokens.accentCyan.copy(alpha = 0.16f) else tokens.surfaceVariant.copy(alpha = 0.65f),
+                    border = BorderStroke(
+                        width = if (!state.isFastingNow) 1.dp else 0.75.dp,
+                        color = if (!state.isFastingNow) tokens.accentCyan.copy(alpha = 0.6f) else tokens.cardBorder
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ramadan_imsak_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.accentCyan
+                        )
+                        Text(
+                            text = state.imsakRemaining?.let(::formatCountdown) ?: "--:--:--",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.textPrimary
+                        )
+                        Text(
+                            text = state.imsakTime?.format(timeFormatter).orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.textSecondary
+                        )
+                    }
+                }
             }
         }
     }

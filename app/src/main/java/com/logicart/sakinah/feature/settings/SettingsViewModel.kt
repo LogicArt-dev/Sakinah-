@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
-import com.logicart.sakinah.core.data.prefs.SalawatIntensity
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.design.ThemeMode
@@ -15,7 +14,9 @@ import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
+import com.logicart.sakinah.core.notifications.RamadanScheduler
 import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
+import com.logicart.sakinah.core.occasions.OccasionPrefs
 import com.logicart.sakinah.core.prayer.AsrMadhab
 import com.logicart.sakinah.core.prayer.PrayerMethod
 import com.logicart.sakinah.core.prayer.PrayerName
@@ -28,6 +29,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -41,6 +43,7 @@ class SettingsViewModel @Inject constructor(
     private val dailyDhikrScheduler: DailyDhikrScheduler,
     private val salawatRandomScheduler: SalawatRandomScheduler,
     private val preparationReminderScheduler: PreparationReminderScheduler,
+    private val ramadanScheduler: RamadanScheduler,
     private val dailyDhikrNotifier: DailyDhikrNotifier,
     private val biometricAuthManager: BiometricAuthManager,
     private val appLockState: AppLockState
@@ -93,12 +96,12 @@ class SettingsViewModel @Inject constructor(
     val dailyDhikrMinute: StateFlow<Int> = settingsRepository.dailyDhikrMinute
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
-    // Salawat Random Reminders
+    // Salawat Interval Reminders
     val salawatRemindersEnabled: StateFlow<Boolean> = settingsRepository.salawatRemindersEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    val salawatIntensity: StateFlow<SalawatIntensity> = settingsRepository.salawatIntensity
-        .stateIn(viewModelScope, SharingStarted.Eagerly, SalawatIntensity.MEDIUM)
+    val salawatIntervalMinutes: StateFlow<Int> = settingsRepository.salawatIntervalMinutes
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_SALAWAT_INTERVAL_MINUTES)
 
     val salawatStartHour: StateFlow<Int> = settingsRepository.salawatStartHour
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_SALAWAT_START_HOUR)
@@ -113,6 +116,19 @@ class SettingsViewModel @Inject constructor(
     val prepQiyamLeadMinutes: StateFlow<Int> = settingsRepository.prepQiyamLeadMinutes
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_PREP_QIYAM_LEAD_MINUTES)
 
+    // Ramadan & Calendar status summary
+    val isRamadanActiveNow: StateFlow<Boolean> = combine(
+        settingsRepository.ramadanModeAuto,
+        settingsRepository.ramadanManualForce,
+        settingsRepository.hijriDayOffset
+    ) { auto, manual, offset ->
+        settingsRepository.isRamadanModeActive(auto = auto, manualForce = manual, hijriOffset = offset)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    // Seasonal Atmosphere
+    val occasionPrefs: StateFlow<OccasionPrefs> = settingsRepository.occasionPrefs
+        .stateIn(viewModelScope, SharingStarted.Eagerly, OccasionPrefs())
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             settingsRepository.setThemeMode(mode)
@@ -126,6 +142,7 @@ class SettingsViewModel @Inject constructor(
             alarmScheduler.rescheduleAll()
             focusModeScheduler.rescheduleAll()
             preparationReminderScheduler.rescheduleAll()
+            ramadanScheduler.rescheduleAll()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
     }
@@ -136,6 +153,7 @@ class SettingsViewModel @Inject constructor(
             alarmScheduler.rescheduleAll()
             focusModeScheduler.rescheduleAll()
             preparationReminderScheduler.rescheduleAll()
+            ramadanScheduler.rescheduleAll()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
     }
@@ -154,6 +172,7 @@ class SettingsViewModel @Inject constructor(
             alarmScheduler.rescheduleAll()
             focusModeScheduler.rescheduleAll()
             preparationReminderScheduler.rescheduleAll()
+            ramadanScheduler.rescheduleAll()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
     }
@@ -234,7 +253,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    // Salawat Random Reminders controls
+    // Salawat Interval Reminders controls
     fun setSalawatRemindersEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setSalawatRemindersEnabled(enabled)
@@ -242,9 +261,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setSalawatIntensity(intensity: SalawatIntensity) {
+    fun setSalawatIntervalMinutes(minutes: Int) {
         viewModelScope.launch {
-            settingsRepository.setSalawatIntensity(intensity)
+            settingsRepository.setSalawatIntervalMinutes(minutes)
             salawatRandomScheduler.rescheduleAll()
         }
     }
@@ -269,5 +288,30 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.setPrepQiyamLeadMinutes(minutes)
             preparationReminderScheduler.rescheduleAll()
         }
+    }
+
+    // Seasonal Atmosphere controls
+    fun setSeasonalAtmosphereEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSeasonalAtmosphereEnabled(enabled) }
+    }
+
+    fun setSeasonalAnimationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSeasonalAnimationsEnabled(enabled) }
+    }
+
+    fun setSeasonalRamadanEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSeasonalRamadanEnabled(enabled) }
+    }
+
+    fun setSeasonalEidFitrEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSeasonalEidFitrEnabled(enabled) }
+    }
+
+    fun setSeasonalEidAdhaEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSeasonalEidAdhaEnabled(enabled) }
+    }
+
+    fun setSeasonalOtherEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSeasonalOtherEnabled(enabled) }
     }
 }

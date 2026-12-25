@@ -26,6 +26,9 @@
     <!-- Focus Mode DND control (special permission granted via system settings) -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
+    <!-- Optional battery optimization exclusion prompt for reliable screen-off alarms -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <application
         android:name=".app.SakinahApplication"
         android:allowBackup="true"
@@ -70,6 +73,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
 
@@ -101,6 +106,14 @@
 
         <receiver
             android:name=".core.notifications.DailyDhikrReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".core.notifications.RamadanAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".core.notifications.PostPrayerDuaReceiver"
             android:exported="false" />
 
         <provider

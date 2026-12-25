@@ -51,15 +51,14 @@ class DailyDhikrScheduler @Inject constructor(
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        try {
-            if (ExactAlarmHelper.canScheduleExact(context)) {
-                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
-            } else {
-                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
-            }
-        } catch (_: SecurityException) {
-            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
-        }
+        AlarmSchedulingUtils.scheduleReliableAlarm(
+            context = context,
+            alarmManager = manager,
+            triggerAtMillis = millis,
+            operation = pi,
+            showIntentRequestCode = SHOW_INTENT_REQUEST_CODE,
+            tag = "DailyDhikr"
+        )
     }
 
     fun cancel() {
@@ -75,5 +74,9 @@ class DailyDhikrScheduler @Inject constructor(
             manager.cancel(it)
             it.cancel()
         }
+    }
+
+    companion object {
+        private const val SHOW_INTENT_REQUEST_CODE = 5099
     }
 }

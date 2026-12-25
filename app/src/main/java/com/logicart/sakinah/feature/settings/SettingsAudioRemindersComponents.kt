@@ -15,15 +15,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AlarmOn
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -35,6 +39,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -44,7 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.logicart.sakinah.R
-import com.logicart.sakinah.core.data.prefs.SalawatIntensity
+import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.notifications.PowerReliabilityHelper
 
@@ -113,6 +121,31 @@ fun BackgroundReliabilityDialog(
                     }
                 }
 
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = colors.card,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_reliability_oem_title),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_reliability_oem_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.muted
+                        )
+                    }
+                }
+
                 OutlinedButton(
                     onClick = { PowerReliabilityHelper.openAppDetailsSettings(context) },
                     modifier = Modifier
@@ -128,6 +161,12 @@ fun BackgroundReliabilityDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = stringResource(R.string.settings_reliability_open_app_info))
                 }
+
+                Text(
+                    text = stringResource(R.string.settings_reliability_doze_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.muted
+                )
             }
         },
         confirmButton = {
@@ -196,9 +235,9 @@ private fun ReliabilityStatusRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SalawatIntensityBottomSheet(
-    selected: SalawatIntensity,
-    onSelect: (SalawatIntensity) -> Unit,
+fun SalawatIntervalBottomSheet(
+    selectedMinutes: Int,
+    onSelect: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -212,30 +251,25 @@ fun SalawatIntensityBottomSheet(
     ) {
         Column(modifier = Modifier.padding(bottom = 24.dp)) {
             Text(
-                text = stringResource(R.string.settings_salawat_intensity),
+                text = stringResource(R.string.settings_salawat_interval),
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.primaryAccent,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
             LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                items(SalawatIntensity.entries) { option ->
-                    val isSelected = option == selected
-                    val labelRes = when (option) {
-                        SalawatIntensity.LOW -> R.string.settings_salawat_intensity_low
-                        SalawatIntensity.MEDIUM -> R.string.settings_salawat_intensity_medium
-                        SalawatIntensity.HIGH -> R.string.settings_salawat_intensity_high
-                    }
+                items(SettingsRepository.SALAWAT_INTERVAL_OPTIONS) { minutes ->
+                    val isSelected = minutes == selectedMinutes
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp)
                             .clickable {
-                                onSelect(option)
+                                onSelect(minutes)
                                 onDismiss()
                             }
                             .padding(horizontal = 20.dp, vertical = 8.dp)
-                            .testTag("salawat_intensity_${option.name}"),
+                            .testTag("salawat_interval_$minutes"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -248,7 +282,7 @@ fun SalawatIntensityBottomSheet(
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Text(
-                            text = stringResource(labelRes),
+                            text = stringResource(R.string.settings_salawat_interval_value, minutes),
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (isSelected) colors.primaryAccent else MaterialTheme.colorScheme.onSurface
                         )
@@ -269,11 +303,8 @@ fun SalawatHoursBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val colors = SakinahThemeExt.colors
-    val windows = listOf(
-        7 to 21,
-        8 to 22,
-        9 to 23
-    )
+    var draftStart by remember(startHour) { mutableIntStateOf(startHour.coerceIn(0, 22)) }
+    var draftEnd by remember(endHour) { mutableIntStateOf(endHour.coerceIn(draftStart + 1, 23)) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -281,62 +312,146 @@ fun SalawatHoursBottomSheet(
         containerColor = colors.surface,
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
-        Column(modifier = Modifier.padding(bottom = 24.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Text(
                 text = stringResource(R.string.settings_salawat_hours),
                 style = MaterialTheme.typography.titleLarge,
-                color = colors.primaryAccent,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                color = colors.primaryAccent
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                items(windows) { (start, end) ->
-                    val isSelected = startHour == start && endHour == end
-                    Row(
+
+            HourStepperRow(
+                label = stringResource(R.string.settings_salawat_start_hour),
+                hour = draftStart,
+                canDecrease = draftStart > 0,
+                canIncrease = draftStart < 22 && draftStart + 1 < draftEnd,
+                onDecrease = { draftStart = (draftStart - 1).coerceAtLeast(0) },
+                onIncrease = { draftStart = (draftStart + 1).coerceAtMost(draftEnd - 1) },
+                testTagPrefix = "salawat_start_hour"
+            )
+
+            HorizontalDivider(color = colors.card)
+
+            HourStepperRow(
+                label = stringResource(R.string.settings_salawat_end_hour),
+                hour = draftEnd,
+                canDecrease = draftEnd > draftStart + 1,
+                canIncrease = draftEnd < 23,
+                onDecrease = { draftEnd = (draftEnd - 1).coerceAtLeast(draftStart + 1) },
+                onIncrease = { draftEnd = (draftEnd + 1).coerceAtMost(23) },
+                testTagPrefix = "salawat_end_hour"
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(6 to 22, 8 to 22, 9 to 23).forEach { (s, e) ->
+                    OutlinedButton(
+                        onClick = {
+                            draftStart = s
+                            draftEnd = e
+                        },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .clickable {
-                                onSelect(start, end)
-                                onDismiss()
-                            }
-                            .padding(horizontal = 20.dp, vertical = 8.dp)
-                            .testTag("salawat_hours_${start}_${end}"),
-                        verticalAlignment = Alignment.CenterVertically
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("salawat_hours_${s}_${e}")
                     ) {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = null,
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = colors.primaryAccent,
-                                unselectedColor = colors.muted
-                            )
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
                         Text(
-                            text = formatHourRange(start, end),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (isSelected) colors.primaryAccent else MaterialTheme.colorScheme.onSurface
+                            text = "${s}:00-${e}:00",
+                            style = MaterialTheme.typography.labelSmall
                         )
                     }
                 }
+            }
+
+            Button(
+                onClick = {
+                    onSelect(draftStart, draftEnd)
+                    onDismiss()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("salawat_hours_save")
+            ) {
+                Text(stringResource(R.string.mushaf_jump_go))
             }
         }
     }
 }
 
-fun formatHourRange(startHour: Int, endHour: Int): String {
-    fun formatSingle(hour: Int): String {
-        val h12 = when {
-            hour == 0 -> 12
-            hour > 12 -> hour - 12
-            else -> hour
+@Composable
+private fun HourStepperRow(
+    label: String,
+    hour: Int,
+    canDecrease: Boolean,
+    canIncrease: Boolean,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    testTagPrefix: String
+) {
+    val colors = SakinahThemeExt.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(
+            onClick = onDecrease,
+            enabled = canDecrease,
+            modifier = Modifier.testTag("${testTagPrefix}_minus")
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Remove,
+                contentDescription = stringResource(R.string.calendar_hijri_offset_minus),
+                tint = if (canDecrease) colors.primaryAccent else colors.muted
+            )
         }
-        val suffix = if (hour < 12) "AM" else "PM"
-        return "$h12:00 $suffix"
+        Text(
+            text = formatSingleHour(hour),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = colors.primaryAccent
+        )
+        IconButton(
+            onClick = onIncrease,
+            enabled = canIncrease,
+            modifier = Modifier.testTag("${testTagPrefix}_plus")
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Add,
+                contentDescription = stringResource(R.string.calendar_hijri_offset_plus),
+                tint = if (canIncrease) colors.primaryAccent else colors.muted
+            )
+        }
     }
-    return "${formatSingle(startHour)} - ${formatSingle(endHour)}"
 }
+
+private fun formatSingleHour(hour: Int): String {
+    val h12 = when {
+        hour == 0 -> 12
+        hour > 12 -> hour - 12
+        else -> hour
+    }
+    val suffix = if (hour < 12) "AM" else "PM"
+    return "$h12:00 $suffix"
+}
+
+fun formatHourRange(startHour: Int, endHour: Int): String =
+    "${formatSingleHour(startHour)} - ${formatSingleHour(endHour)}"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -346,7 +461,8 @@ fun PrepLeadMinutesBottomSheet(
     options: List<Int>,
     testTagPrefix: String,
     onSelect: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    zeroLabel: String? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val colors = SakinahThemeExt.colors
@@ -368,6 +484,11 @@ fun PrepLeadMinutesBottomSheet(
             LazyColumn(modifier = Modifier.fillMaxWidth()) {
                 items(options) { minutes ->
                     val isSelected = selectedMinutes == minutes
+                    val labelText = if (minutes == 0 && zeroLabel != null) {
+                        zeroLabel
+                    } else {
+                        stringResource(R.string.settings_pre_adhan_minutes_value, minutes)
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -390,7 +511,7 @@ fun PrepLeadMinutesBottomSheet(
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Text(
-                            text = stringResource(R.string.settings_pre_adhan_minutes_value, minutes),
+                            text = labelText,
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (isSelected) colors.primaryAccent else MaterialTheme.colorScheme.onSurface
                         )

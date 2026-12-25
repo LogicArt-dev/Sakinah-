@@ -22,7 +22,8 @@ class StaticChecksTest {
             "VIBRATE",
             "WAKE_LOCK",
             "SCHEDULE_EXACT_ALARM",
-            "RECEIVE_BOOT_COMPLETED"
+            "RECEIVE_BOOT_COMPLETED",
+            "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
         )
         required.forEach { perm ->
             assertTrue("Missing permission: $perm", manifest.contains(perm))
@@ -48,10 +49,14 @@ class StaticChecksTest {
             "FocusModeStartReceiver",
             "FocusModeEndReceiver",
             "DailyDhikrReceiver",
+            "RamadanAlarmReceiver",
+            "PostPrayerDuaReceiver",
             "NextPrayerWidgetProvider"
         ).forEach { name ->
             assertTrue("Receiver $name missing", manifest.contains(name))
         }
+        assertTrue("TIMEZONE_CHANGED missing from BootReceiver", manifest.contains("TIMEZONE_CHANGED"))
+        assertTrue("TIME_SET missing from BootReceiver", manifest.contains("android.intent.action.TIME_SET"))
     }
 
     @Test
@@ -72,6 +77,8 @@ class StaticChecksTest {
             "assets/hadith/nawawi40.json",
             "assets/hadith/qudsi40.json",
             "assets/hadith/riyad.json",
+            "assets/hadith/bukhari.json",
+            "assets/hadith/muslim.json",
             "assets/stories/prophets.json",
             "assets/islamic_info/info.json",
             "assets/duas/duas.json",
@@ -80,6 +87,7 @@ class StaticChecksTest {
             "assets/audio/tobar_adhan.mp3",
             "assets/audio/warda_adhan.mp3",
             "assets/audio/jazi_adhan.mp3",
+            "assets/audio/iftar_cannon.mp3",
             "assets/audio/reminders/salawat.mp3",
             "assets/audio/reminders/prep_fajr.mp3",
             "assets/audio/reminders/prep_dhuhr.mp3",
@@ -121,6 +129,18 @@ class StaticChecksTest {
         fonts.forEach { rel ->
             val f = filePath(rel)
             assertTrue("Missing font: $rel", f.exists() && f.length() > 1000)
+        }
+    }
+
+    @Test
+    fun `seasonal vector drawables exist`() {
+        listOf(
+            "res/drawable/fanous_lantern.xml",
+            "res/drawable/crescent_moon.xml",
+            "res/drawable/star_eight.xml"
+        ).forEach { rel ->
+            val f = filePath(rel)
+            assertTrue("Missing drawable: $rel", f.exists() && f.length() > 100)
         }
     }
 

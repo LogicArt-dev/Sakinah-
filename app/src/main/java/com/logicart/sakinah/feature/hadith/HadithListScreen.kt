@@ -58,7 +58,9 @@ import kotlinx.coroutines.withContext
 private data class HadithCounts(
     val nawawi: Int = 42,
     val qudsi: Int = 40,
-    val riyad: Int = 1896
+    val riyad: Int = 1896,
+    val bukhari: Int = 7580,
+    val muslim: Int = 7360
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,7 +69,9 @@ fun HadithListScreen(
     onBack: () -> Unit,
     onOpenNawawi: () -> Unit,
     onOpenQudsi: () -> Unit,
-    onOpenRiyad: () -> Unit
+    onOpenRiyad: () -> Unit,
+    onOpenBukhari: () -> Unit = {},
+    onOpenMuslim: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val tokens = LocalSakinahColors2.current
@@ -77,7 +81,9 @@ fun HadithListScreen(
             HadithCounts(
                 nawawi = HadithLoader.loadNawawi(context).size,
                 qudsi = HadithLoader.loadQudsi(context).size,
-                riyad = HadithLoader.loadRiyad(context).hadiths.size
+                riyad = HadithLoader.loadRiyad(context).hadiths.size,
+                bukhari = HadithLoader.loadBukhari(context).hadiths.size,
+                muslim = HadithLoader.loadMuslim(context).hadiths.size
             )
         }
     }
@@ -188,6 +194,40 @@ fun HadithListScreen(
                             badgeSize = 62.dp,
                             onClick = onOpenRiyad,
                             testTag = "hadith_riyad_card"
+                        )
+                    }
+                }
+
+                // CARD 4: Sahih al-Bukhari
+                item(key = "bukhari_card") {
+                    StaggeredFadeIn(index = 3) {
+                        CollectionCard(
+                            title = stringResource(R.string.hadith_bukhari_title),
+                            subtitle = stringResource(R.string.hadith_bukhari_subtitle),
+                            countText = String.format("%,d", counts.bukhari),
+                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            accent = tokens.accentLime,
+                            featured = false,
+                            badgeSize = 54.dp,
+                            onClick = onOpenBukhari,
+                            testTag = "hadith_bukhari_card"
+                        )
+                    }
+                }
+
+                // CARD 5: Sahih Muslim
+                item(key = "muslim_card") {
+                    StaggeredFadeIn(index = 4) {
+                        CollectionCard(
+                            title = stringResource(R.string.hadith_muslim_title),
+                            subtitle = stringResource(R.string.hadith_muslim_subtitle),
+                            countText = String.format("%,d", counts.muslim),
+                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            accent = tokens.accentViolet,
+                            featured = false,
+                            badgeSize = 54.dp,
+                            onClick = onOpenMuslim,
+                            testTag = "hadith_muslim_card"
                         )
                     }
                 }

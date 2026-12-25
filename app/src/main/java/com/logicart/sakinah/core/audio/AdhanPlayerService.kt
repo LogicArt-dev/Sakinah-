@@ -31,6 +31,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -39,6 +42,12 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
+
+data class AdhanPlaybackState(
+    val isPlaying: Boolean = false,
+    val muezzinId: String? = null,
+    val isPreview: Boolean = false
+)
 
 @AndroidEntryPoint
 class AdhanPlayerService : Service() {
@@ -70,16 +79,26 @@ class AdhanPlayerService : Service() {
 
             ACTION_PLAY_ADHAN -> {
                 val previewMode = intent.getBooleanExtra(EXTRA_PREVIEW_MODE, false)
+                val previewDurationMs = intent.getLongExtra(EXTRA_PREVIEW_DURATION_MS, PREVIEW_DURATION_MS)
+                    .coerceIn(1_000L, 60_000L)
+                val replaceExisting = intent.getBooleanExtra(EXTRA_REPLACE_EXISTING, false)
                 val muezzinId = intent.getStringExtra(EXTRA_MUEZZIN_ID) ?: PerPrayerSettings.DEFAULT_MUEZZIN_ID
                 val prayerNameStr = intent.getStringExtra(EXTRA_PRAYER_NAME)
                 val muezzin = MuezzinRegistry.byId(muezzinId)
                 val prayer = prayerNameStr?.let { runCatching { PrayerName.valueOf(it) }.getOrNull() }
+                if (replaceExisting && (mediaPlayer?.isPlaying == true || isPreparingOrPlaying.get())) {
+                    stopPlayback()
+                }
                 if (!promoteToForeground(muezzin, prayer)) {
                     postErrorNotification()
                     stopAndSelf()
                     return START_NOT_STICKY
                 }
-                startAdhanPlayback(previewMode = previewMode, requestedMuezzin = muezzin)
+                startAdhanPlayback(
+                    previewMode = previewMode,
+                    previewDurationMs = previewDurationMs,
+                    requestedMuezzin = muezzin
+                )
                 return START_NOT_STICKY
             }
 
@@ -106,11 +125,21 @@ class AdhanPlayerService : Service() {
         }
     }
 
-    private fun startAdhanPlayback(previewMode: Boolean, requestedMuezzin: Muezzin) {
+    private fun startAdhanPlayback(
+        previewMode: Boolean,
+        previewDurationMs: Long,
+        requestedMuezzin: Muezzin
+    ) {
         if (mediaPlayer?.isPlaying == true || !isPreparingOrPlaying.compareAndSet(false, true)) {
             Timber.d("Adhan already playing or preparing; ignoring duplicate trigger")
             return
         }
+
+        _playbackState.value = AdhanPlaybackState(
+            isPlaying = true,
+            muezzinId = requestedMuezzin.id,
+            isPreview = previewMode
+        )
 
         acquireWakeLock()
         playbackJob?.cancel()
@@ -179,8 +208,8 @@ class AdhanPlayerService : Service() {
 
                 if (previewMode) {
                     previewStopJob = serviceScope.launch {
-                        delay(PREVIEW_DURATION_MS)
-                        Timber.d("Adhan preview duration reached; stopping")
+                        delay(previewDurationMs)
+                        Timber.d("Adhan preview duration (%dms) reached; stopping", previewDurationMs)
                         stopAndSelf()
                     }
                 }
@@ -315,6 +344,7 @@ class AdhanPlayerService : Service() {
 
     private fun stopPlayback() {
         isPreparingOrPlaying.set(false)
+        _playbackState.value = AdhanPlaybackState()
         previewStopJob?.cancel()
         previewStopJob = null
         playbackJob?.cancel()
@@ -393,17 +423,22 @@ class AdhanPlayerService : Service() {
         const val ACTION_PLAY_ADHAN = "com.logicart.sakinah.action.PLAY_ADHAN"
         const val ACTION_STOP_ADHAN = "com.logicart.sakinah.action.STOP_ADHAN"
         const val EXTRA_PREVIEW_MODE = "extra_preview_mode"
+        const val EXTRA_PREVIEW_DURATION_MS = "extra_preview_duration_ms"
+        const val EXTRA_REPLACE_EXISTING = "extra_replace_existing"
         const val EXTRA_MUEZZIN_ID = "extra_muezzin_id"
         const val EXTRA_PRAYER_NAME = "extra_prayer_name"
         const val NOTIFICATION_ID = 9001
         const val NOTIFICATION_ID_ERROR = 9004
+
+        private val _playbackState = MutableStateFlow(AdhanPlaybackState())
+        val playbackState: StateFlow<AdhanPlaybackState> = _playbackState.asStateFlow()
 
         private const val ASSET_DIR = "audio"
         private const val MIN_VALID_CACHE_BYTES = 10_000L
         private const val DEFAULT_VOLUME = 0.9f
         private const val WAKE_LOCK_TAG = "sakinah:adhan_playback"
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
-        private const val PREVIEW_DURATION_MS = 8_000L
+        const val PREVIEW_DURATION_MS = 12_000L
         private const val CONTENT_REQUEST_CODE = 9002
         private const val STOP_REQUEST_CODE = 9003
 
@@ -411,12 +446,16 @@ class AdhanPlayerService : Service() {
             context: Context,
             muezzinId: String = PerPrayerSettings.DEFAULT_MUEZZIN_ID,
             previewMode: Boolean = false,
-            prayerName: String? = null
+            prayerName: String? = null,
+            previewDurationMs: Long = PREVIEW_DURATION_MS,
+            replaceExisting: Boolean = false
         ): Intent {
             return Intent(context, AdhanPlayerService::class.java).apply {
                 action = ACTION_PLAY_ADHAN
                 putExtra(EXTRA_MUEZZIN_ID, muezzinId)
                 putExtra(EXTRA_PREVIEW_MODE, previewMode)
+                putExtra(EXTRA_PREVIEW_DURATION_MS, previewDurationMs)
+                putExtra(EXTRA_REPLACE_EXISTING, replaceExisting)
                 if (prayerName != null) {
                     putExtra(EXTRA_PRAYER_NAME, prayerName)
                 }

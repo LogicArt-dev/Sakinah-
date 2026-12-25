@@ -48,3 +48,25 @@ data class RiyadFile(
     val chapters: List<RiyadChapter>,
     val hadiths: List<RiyadHadith>
 )
+
+@Serializable
+data class SahihChapter(
+    val id: Int,
+    @SerialName("title_en") val titleEn: String = ""
+)
+
+@Serializable
+data class SahihHadith(
+    val id: Int,
+    val number: Int,
+    val book: Int = 0,
+    val arabic: String
+)
+
+@Serializable
+data class SahihCollectionFile(
+    @SerialName("collection_ar") val collectionAr: String = "",
+    @SerialName("collection_en") val collectionEn: String = "",
+    val chapters: List<SahihChapter> = emptyList(),
+    val hadiths: List<SahihHadith> = emptyList()
+)

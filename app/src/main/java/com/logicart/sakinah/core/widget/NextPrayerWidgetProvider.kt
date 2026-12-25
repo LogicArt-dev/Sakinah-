@@ -14,6 +14,7 @@ import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.core.prayer.PrayerEngine
 import com.logicart.sakinah.core.prayer.PrayerName
+import com.logicart.sakinah.core.utils.IslamicDateHelper
 import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -119,7 +120,13 @@ class NextPrayerWidgetProvider : AppWidgetProvider() {
         }.getOrNull()
 
         if (nextPrayer != null) {
-            val prayerName = localizedContext.getString(nextPrayer.prayer.displayNameRes())
+            val prayerName = if (nextPrayer.prayer == PrayerName.DHUHR &&
+                IslamicDateHelper.isFriday(nextPrayer.time.toLocalDate())
+            ) {
+                localizedContext.getString(R.string.prayer_jumuah)
+            } else {
+                localizedContext.getString(nextPrayer.prayer.displayNameRes())
+            }
             val totalMinutes = nextPrayer.remaining.toMinutes().coerceAtLeast(0L)
             val hours = totalMinutes / 60L
             val minutes = totalMinutes % 60L

@@ -77,15 +77,6 @@ class PreparationReminderScheduler @Inject constructor(
             horizonDays = HORIZON_DAYS
         )
 
-        val showIntent = PendingIntent.getActivity(
-            context,
-            SHOW_INTENT_REQUEST_CODE,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         for (trigger in triggers) {
             val intent = Intent(context, PreparationReminderReceiver::class.java).apply {
                 putExtra(PreparationReminderReceiver.EXTRA_PRAYER, trigger.prayer.name)
@@ -96,15 +87,14 @@ class PreparationReminderScheduler @Inject constructor(
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            try {
-                manager.setAlarmClock(
-                    AlarmManager.AlarmClockInfo(trigger.triggerMillis, showIntent),
-                    pendingIntent
-                )
-            } catch (err: SecurityException) {
-                Timber.w(err, "setAlarmClock denied for Prep %s; falling back", trigger.prayer)
-                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.triggerMillis, pendingIntent)
-            }
+            AlarmSchedulingUtils.scheduleReliableAlarm(
+                context = context,
+                alarmManager = manager,
+                triggerAtMillis = trigger.triggerMillis,
+                operation = pendingIntent,
+                showIntentRequestCode = SHOW_INTENT_REQUEST_CODE,
+                tag = "Prep_${trigger.prayer.name}"
+            )
         }
 
         Timber.d("Scheduled %d preparation reminder alarms across %d days", triggers.size, HORIZON_DAYS)

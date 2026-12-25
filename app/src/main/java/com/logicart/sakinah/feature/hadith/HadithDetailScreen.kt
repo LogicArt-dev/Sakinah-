@@ -143,6 +143,44 @@ fun HadithDetailScreen(
                         )
                     }
                 }
+                "bukhari" -> HadithLoader.loadBukhari(context).let { file ->
+                    val found = file.hadiths.firstOrNull { it.id == hadithId }
+                        ?: file.hadiths.firstOrNull { it.number == hadithId }
+                    found?.let { h ->
+                        val chapter = file.chapters.firstOrNull { it.id == h.book }
+                        HadithDetailData(
+                            number = h.number,
+                            collection = context.getString(R.string.hadith_source_bukhari),
+                            reference = if (isArabic) {
+                                "صحيح البخاري - حديث ${h.number}"
+                            } else {
+                                "Sahih al-Bukhari - Hadith #${h.number}"
+                            },
+                            chapterTitle = chapter?.titleEn.orEmpty(),
+                            arabicText = h.arabic,
+                            englishText = ""
+                        )
+                    }
+                }
+                "muslim" -> HadithLoader.loadMuslim(context).let { file ->
+                    val found = file.hadiths.firstOrNull { it.id == hadithId }
+                        ?: file.hadiths.firstOrNull { it.number == hadithId }
+                    found?.let { h ->
+                        val chapter = file.chapters.firstOrNull { it.id == h.book }
+                        HadithDetailData(
+                            number = h.number,
+                            collection = context.getString(R.string.hadith_source_muslim),
+                            reference = if (isArabic) {
+                                "صحيح مسلم - حديث ${h.number}"
+                            } else {
+                                "Sahih Muslim - Hadith #${h.number}"
+                            },
+                            chapterTitle = chapter?.titleEn.orEmpty(),
+                            arabicText = h.arabic,
+                            englishText = ""
+                        )
+                    }
+                }
                 else -> null
             }
             if (loaded != null) HadithDetailUiState.Loaded(loaded) else HadithDetailUiState.NotFound
@@ -152,8 +190,12 @@ fun HadithDetailScreen(
     val accent = when (source) {
         "nawawi" -> tokens.accentMagenta
         "qudsi" -> tokens.accentCyan
+        "bukhari" -> tokens.accentLime
+        "muslim" -> tokens.accentViolet
         else -> tokens.accentGold
     }
+
+    val displayNumber = (uiState as? HadithDetailUiState.Loaded)?.data?.number ?: hadithId
 
     Scaffold(
         containerColor = tokens.background,
@@ -161,7 +203,7 @@ fun HadithDetailScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.hadith_number_label, hadithId),
+                        text = stringResource(R.string.hadith_number_label, displayNumber),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = tokens.textPrimary,

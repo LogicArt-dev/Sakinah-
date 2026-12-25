@@ -4,28 +4,25 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.logicart.sakinah.core.design.ThemeMode
+import com.logicart.sakinah.core.occasions.OccasionPrefs
 import com.logicart.sakinah.core.prayer.AsrMadhab
 import com.logicart.sakinah.core.prayer.PrayerMethod
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.quran.QuranFontChoice
 import com.logicart.sakinah.core.quran.QuranViewMode
 import com.logicart.sakinah.core.quran.WordSpacing
+import com.logicart.sakinah.core.utils.IslamicDateHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
 data class UserLocation(val latitude: Double, val longitude: Double, val name: String)
 data class QuranLastPosition(val surah: Int, val ayah: Int, val updatedAt: Long)
-
-enum class SalawatIntensity(val dailyCount: Int) {
-    LOW(3),
-    MEDIUM(6),
-    HIGH(12)
-}
 
 @Singleton
 class SettingsRepository @Inject constructor(
@@ -85,18 +82,59 @@ class SettingsRepository @Inject constructor(
     val dailyDhikrMinute: Flow<Int> =
         dataStore.data.map { (it[PreferenceKeys.DAILY_DHIKR_MINUTE] ?: 0).coerceIn(0, 59) }
 
-    // Salawat Random Reminders
+    // Salawat Interval Reminders
     val salawatRemindersEnabled: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.SALAWAT_REMINDERS_ENABLED] ?: false }
-    val salawatIntensity: Flow<SalawatIntensity> = dataStore.data.map { prefs ->
-        prefs[PreferenceKeys.SALAWAT_INTENSITY]?.let {
-            runCatching { SalawatIntensity.valueOf(it) }.getOrDefault(SalawatIntensity.MEDIUM)
-        } ?: SalawatIntensity.MEDIUM
+    val salawatIntervalMinutes: Flow<Int> = dataStore.data.map { prefs ->
+        val explicit = prefs[PreferenceKeys.SALAWAT_INTERVAL_MINUTES]
+        if (explicit != null) {
+            explicit.coerceIn(3, 60)
+        } else {
+            when (prefs[PreferenceKeys.SALAWAT_INTENSITY]) {
+                "LOW" -> 60
+                "HIGH" -> 10
+                else -> DEFAULT_SALAWAT_INTERVAL_MINUTES
+            }
+        }
     }
     val salawatStartHour: Flow<Int> =
         dataStore.data.map { (it[PreferenceKeys.SALAWAT_START_HOUR] ?: DEFAULT_SALAWAT_START_HOUR).coerceIn(0, 22) }
     val salawatEndHour: Flow<Int> =
         dataStore.data.map { (it[PreferenceKeys.SALAWAT_END_HOUR] ?: DEFAULT_SALAWAT_END_HOUR).coerceIn(1, 23) }
+
+    // Calendar & Ramadan Mode
+    val ramadanModeAuto: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_MODE_AUTO] ?: true }
+    val ramadanManualForce: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_MANUAL_FORCE] ?: false }
+    val ramadanIftarNotifEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_IFTAR_NOTIF_ENABLED] ?: true }
+    val ramadanIftarCannonEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_IFTAR_CANNON_ENABLED] ?: true }
+    val ramadanImsakEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_IMSAK_ENABLED] ?: true }
+    val ramadanImsakMinutesBefore: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.RAMADAN_IMSAK_MINUTES_BEFORE] ?: DEFAULT_RAMADAN_IMSAK_MINUTES).coerceIn(5, 30) }
+    val ramadanQiyamEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_QIYAM_ENABLED] ?: true }
+    val ramadanQiyamAfterIshaMinutes: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.RAMADAN_QIYAM_AFTER_ISHA_MINUTES] ?: DEFAULT_RAMADAN_QIYAM_MINUTES).coerceIn(15, 60) }
+    val hijriDayOffset: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.HIJRI_DAY_OFFSET] ?: 0).coerceIn(-2, 2) }
+    val showCalendarOnHome: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.SHOW_CALENDAR_ON_HOME] ?: true }
+
+    // Seasonal Atmosphere
+    val occasionPrefs: Flow<OccasionPrefs> = dataStore.data.map { prefs ->
+        OccasionPrefs(
+            masterEnabled = prefs[PreferenceKeys.SEASONAL_ATMOSPHERE_ENABLED] ?: true,
+            animationsEnabled = prefs[PreferenceKeys.SEASONAL_ANIMATIONS_ENABLED] ?: true,
+            ramadanEnabled = prefs[PreferenceKeys.SEASONAL_RAMADAN_ENABLED] ?: true,
+            eidFitrEnabled = prefs[PreferenceKeys.SEASONAL_EID_FITR_ENABLED] ?: true,
+            eidAdhaEnabled = prefs[PreferenceKeys.SEASONAL_EID_ADHA_ENABLED] ?: true,
+            otherEnabled = prefs[PreferenceKeys.SEASONAL_OTHER_ENABLED] ?: true
+        )
+    }
 
     // Pre-Prayer Preparation Reminders
     val prepRemindersEnabled: Flow<Boolean> =
@@ -235,13 +273,13 @@ class SettingsRepository @Inject constructor(
         }
     }
 
-    // Salawat Random Reminders setters
+    // Salawat Interval Reminders setters
     suspend fun setSalawatRemindersEnabled(enabled: Boolean) {
         dataStore.edit { it[PreferenceKeys.SALAWAT_REMINDERS_ENABLED] = enabled }
     }
 
-    suspend fun setSalawatIntensity(intensity: SalawatIntensity) {
-        dataStore.edit { it[PreferenceKeys.SALAWAT_INTENSITY] = intensity.name }
+    suspend fun setSalawatIntervalMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.SALAWAT_INTERVAL_MINUTES] = minutes.coerceIn(3, 60) }
     }
 
     suspend fun setSalawatHours(startHour: Int, endHour: Int) {
@@ -251,6 +289,72 @@ class SettingsRepository @Inject constructor(
             prefs[PreferenceKeys.SALAWAT_START_HOUR] = safeStart
             prefs[PreferenceKeys.SALAWAT_END_HOUR] = safeEnd
         }
+    }
+
+    // Calendar & Ramadan Mode setters
+    suspend fun setRamadanModeAuto(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_MODE_AUTO] = enabled }
+    }
+
+    suspend fun setRamadanManualForce(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_MANUAL_FORCE] = enabled }
+    }
+
+    suspend fun setRamadanIftarNotifEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_IFTAR_NOTIF_ENABLED] = enabled }
+    }
+
+    suspend fun setRamadanIftarCannonEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_IFTAR_CANNON_ENABLED] = enabled }
+    }
+
+    suspend fun setRamadanImsakEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_IMSAK_ENABLED] = enabled }
+    }
+
+    suspend fun setRamadanImsakMinutesBefore(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_IMSAK_MINUTES_BEFORE] = minutes.coerceIn(5, 30) }
+    }
+
+    suspend fun setRamadanQiyamEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_QIYAM_ENABLED] = enabled }
+    }
+
+    suspend fun setRamadanQiyamAfterIshaMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_QIYAM_AFTER_ISHA_MINUTES] = minutes.coerceIn(15, 60) }
+    }
+
+    suspend fun setHijriDayOffset(offset: Int) {
+        dataStore.edit { it[PreferenceKeys.HIJRI_DAY_OFFSET] = offset.coerceIn(-2, 2) }
+    }
+
+    suspend fun setShowCalendarOnHome(show: Boolean) {
+        dataStore.edit { it[PreferenceKeys.SHOW_CALENDAR_ON_HOME] = show }
+    }
+
+    // Seasonal Atmosphere setters
+    suspend fun setSeasonalAtmosphereEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.SEASONAL_ATMOSPHERE_ENABLED] = enabled }
+    }
+
+    suspend fun setSeasonalAnimationsEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.SEASONAL_ANIMATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setSeasonalRamadanEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.SEASONAL_RAMADAN_ENABLED] = enabled }
+    }
+
+    suspend fun setSeasonalEidFitrEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.SEASONAL_EID_FITR_ENABLED] = enabled }
+    }
+
+    suspend fun setSeasonalEidAdhaEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.SEASONAL_EID_ADHA_ENABLED] = enabled }
+    }
+
+    suspend fun setSeasonalOtherEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.SEASONAL_OTHER_ENABLED] = enabled }
     }
 
     // Pre-Prayer Preparation Reminders setters
@@ -314,8 +418,33 @@ class SettingsRepository @Inject constructor(
         }.first()
 
     suspend fun isSalawatRemindersEnabled(): Boolean = salawatRemindersEnabled.first()
-    suspend fun getSalawatIntensity(): SalawatIntensity = salawatIntensity.first()
+    suspend fun getSalawatIntervalMinutes(): Int = salawatIntervalMinutes.first()
     suspend fun getSalawatHours(): Pair<Int, Int> = salawatStartHour.first() to salawatEndHour.first()
+
+    suspend fun isRamadanModeAuto(): Boolean = ramadanModeAuto.first()
+    suspend fun isRamadanManualForce(): Boolean = ramadanManualForce.first()
+    suspend fun isRamadanIftarNotifEnabled(): Boolean = ramadanIftarNotifEnabled.first()
+    suspend fun isRamadanIftarCannonEnabled(): Boolean = ramadanIftarCannonEnabled.first()
+    suspend fun isRamadanImsakEnabled(): Boolean = ramadanImsakEnabled.first()
+    suspend fun getRamadanImsakMinutesBefore(): Int = ramadanImsakMinutesBefore.first()
+    suspend fun isRamadanQiyamEnabled(): Boolean = ramadanQiyamEnabled.first()
+    suspend fun getRamadanQiyamAfterIshaMinutes(): Int = ramadanQiyamAfterIshaMinutes.first()
+    suspend fun getHijriDayOffset(): Int = hijriDayOffset.first()
+    suspend fun isShowCalendarOnHome(): Boolean = showCalendarOnHome.first()
+
+    suspend fun isRamadanModeActiveNow(date: LocalDate = LocalDate.now()): Boolean {
+        val manual = isRamadanManualForce()
+        val auto = isRamadanModeAuto()
+        val offset = getHijriDayOffset()
+        return isRamadanModeActive(auto = auto, manualForce = manual, hijriOffset = offset, date = date)
+    }
+
+    fun isRamadanModeActive(
+        auto: Boolean,
+        manualForce: Boolean,
+        hijriOffset: Int,
+        date: LocalDate = LocalDate.now()
+    ): Boolean = manualForce || (auto && IslamicDateHelper.isRamadan(date, hijriOffset))
 
     suspend fun isPrepRemindersEnabled(): Boolean = prepRemindersEnabled.first()
     suspend fun isPrepFajrEnabled(): Boolean = prepFajrEnabled.first()
@@ -372,7 +501,8 @@ class SettingsRepository @Inject constructor(
     suspend fun setPerPrayerSettings(prayer: PrayerName, settings: PerPrayerSettings) {
         val key = preferenceKeyFor(prayer) ?: return
         val sanitized = settings.copy(
-            preReminderMinutes = settings.preReminderMinutes.coerceIn(5, 60)
+            preReminderMinutes = settings.preReminderMinutes.coerceIn(5, 60),
+            duaAfterDelayMinutes = settings.duaAfterDelayMinutes.coerceIn(0, 15)
         )
         dataStore.edit { prefs ->
             prefs[key] = json.encodeToString(sanitized)
@@ -455,10 +585,16 @@ class SettingsRepository @Inject constructor(
             encodeDefaults = true
         }
         const val DEFAULT_ADHAN_VOLUME = 0.9f
+        const val DEFAULT_SALAWAT_INTERVAL_MINUTES = 15
+        val SALAWAT_INTERVAL_OPTIONS = listOf(3, 5, 10, 15, 30, 60)
         const val DEFAULT_SALAWAT_START_HOUR = 8
         const val DEFAULT_SALAWAT_END_HOUR = 22
         const val DEFAULT_PREP_LEAD_MINUTES = 15
         const val DEFAULT_PREP_QIYAM_LEAD_MINUTES = 30
+        const val DEFAULT_RAMADAN_IMSAK_MINUTES = 10
+        val RAMADAN_IMSAK_OPTIONS = listOf(5, 10, 15, 20, 30)
+        const val DEFAULT_RAMADAN_QIYAM_MINUTES = 30
+        val RAMADAN_QIYAM_OPTIONS = listOf(15, 30, 45, 60)
         const val DEFAULT_QURAN_FONT_SIZE = 22f
         const val MIN_QURAN_FONT_SIZE = 16f
         const val MAX_QURAN_FONT_SIZE = 40f
