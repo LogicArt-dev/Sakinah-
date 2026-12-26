@@ -15,6 +15,7 @@ object NotificationChannels {
     const val CHANNEL_ADHAN_FULLSCREEN = "adhan_fullscreen"
     const val CHANNEL_ONGOING_PRAYERS = "prayer_ongoing"
     const val CHANNEL_IQAMAH = "prayer_iqamah"
+    const val CHANNEL_MEDIA_PLAYBACK = "media_playback"
 
     fun createAll(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -108,6 +109,17 @@ object NotificationChannels {
             vibrationPattern = longArrayOf(0L, 220L, 120L, 220L)
         }
 
+        val mediaPlaybackChannel = NotificationChannel(
+            CHANNEL_MEDIA_PLAYBACK,
+            "تشغيل الصوتيات",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "عناصر التحكم في إذاعة القرآن الكريم والرقية الشرعية"
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        }
+
         manager.createNotificationChannels(
             listOf(
                 prayerChannel,
@@ -117,7 +129,8 @@ object NotificationChannels {
                 audioRemindersChannel,
                 adhanFullscreenChannel,
                 ongoingPrayersChannel,
-                iqamahChannel
+                iqamahChannel,
+                mediaPlaybackChannel
             )
         )
     }

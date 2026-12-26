@@ -58,4 +58,28 @@ object FocusModeHelper {
             false
         }
     }
+
+    data class DndMergeResult(
+        val mergedEndEpochMs: Long,
+        val shouldActivateSystemDnd: Boolean,
+        val wasExtended: Boolean
+    )
+
+    fun resolveDndMerge(
+        nowEpochMs: Long,
+        currentManagedEndEpochMs: Long,
+        requestedDurationMinutes: Int,
+        isAppDndActive: Boolean,
+        isSystemDndActive: Boolean
+    ): DndMergeResult {
+        val safeDurationMs = requestedDurationMinutes.coerceIn(1, 240) * 60_000L
+        val requestedEndMs = nowEpochMs + safeDurationMs
+        val mergedEndMs = maxOf(currentManagedEndEpochMs, requestedEndMs)
+        val wasExtended = isAppDndActive || currentManagedEndEpochMs > nowEpochMs
+        return DndMergeResult(
+            mergedEndEpochMs = mergedEndMs,
+            shouldActivateSystemDnd = !isSystemDndActive,
+            wasExtended = wasExtended
+        )
+    }
 }

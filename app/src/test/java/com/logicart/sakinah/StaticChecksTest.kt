@@ -25,7 +25,8 @@ class StaticChecksTest {
             "RECEIVE_BOOT_COMPLETED",
             "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
             "USE_FULL_SCREEN_INTENT",
-            "SYSTEM_ALERT_WINDOW"
+            "SYSTEM_ALERT_WINDOW",
+            "RECORD_AUDIO"
         )
         required.forEach { perm ->
             assertTrue("Missing permission: $perm", manifest.contains(perm))
@@ -38,7 +39,8 @@ class StaticChecksTest {
         val manifest = filePath("AndroidManifest.xml").readText()
         assertTrue("AdhanPlayerService missing", manifest.contains("AdhanPlayerService"))
         assertTrue("ReminderAudioService missing", manifest.contains("ReminderAudioService"))
-        assertFalse("RuqyahPlayerService should be removed", manifest.contains("RuqyahPlayerService"))
+        assertTrue("RadioPlayerService missing", manifest.contains("RadioPlayerService"))
+        assertTrue("RuqyahPlayerService missing", manifest.contains("RuqyahPlayerService"))
     }
 
     @Test
@@ -59,6 +61,9 @@ class StaticChecksTest {
             "IqamahReceiver",
             "OngoingPrayersReceiver",
             "FridayAlarmReceiver",
+            "EidTakbeerReceiver",
+            "VoluntaryFastingReceiver",
+            "QuranRandomReceiver",
             "NextPrayerWidgetProvider"
         ).forEach { name ->
             assertTrue("Receiver $name missing", manifest.contains(name))
@@ -115,7 +120,10 @@ class StaticChecksTest {
             "assets/audio/yasser_adhan.mp3",
             "assets/audio/mansour_adhan.mp3",
             "assets/audio/rifaat_adhan.mp3",
-            "assets/audio/minshawi_adhan.mp3"
+            "assets/audio/minshawi_adhan.mp3",
+            "assets/audio/reminders/dua_iftar.mp3",
+            "assets/audio/ruqyah/ruqyah_maher.mp3",
+            "assets/ruqyah/ruqyah_text.json"
         )
         assets.forEach { rel ->
             val f = filePath(rel)
@@ -131,7 +139,7 @@ class StaticChecksTest {
             .forEach { file ->
                 val content = file.readText()
                 assertFalse("TextToSpeech found in ${file.path}", content.contains("TextToSpeech"))
-                assertFalse("android.speech found in ${file.path}", content.contains("android.speech"))
+                assertFalse("android.speech.tts found in ${file.path}", content.contains("android.speech.tts"))
             }
     }
 
@@ -186,8 +194,8 @@ class StaticChecksTest {
         val extraInAr = ar.keys - en.keys
         assertTrue("Missing Arabic translations: $missingInAr", missingInAr.isEmpty())
         assertTrue("Extra Arabic keys missing in English: $extraInAr", extraInAr.isEmpty())
-        assertFalse("Ruqyah English strings should be removed", en.keys.any { it.startsWith("ruqyah_") || it == "shortcut_ruqyah" })
-        assertFalse("Ruqyah Arabic strings should be removed", ar.keys.any { it.startsWith("ruqyah_") || it == "shortcut_ruqyah" })
+        assertTrue("Ruqyah English strings missing", en.containsKey("ruqyah_title") && en.containsKey("shortcut_ruqyah"))
+        assertTrue("Ruqyah Arabic strings missing", ar.containsKey("ruqyah_title") && ar.containsKey("shortcut_ruqyah"))
         assertTrue("Exact Tobar EN name missing", en["muezzin_tobar"] == "Sheikh Nasr El-Din Tobar")
         assertTrue("Exact Tobar AR name missing", ar["muezzin_tobar"] == "الشيخ نصر الدين طوبار")
         assertTrue("Exact Warda EN name missing", en["muezzin_warda"] == "Sheikh El Said Warda")
@@ -201,12 +209,12 @@ class StaticChecksTest {
     }
 
     @Test
-    fun `ruqyah files removed`() {
-        assertFalse(filePath("assets/ruqyah/ruqyah_text.json").exists())
-        assertFalse(filePath("assets/audio/ruqyah").exists())
-        assertFalse(filePath("java/com/logicart/sakinah/feature/ruqyah").exists())
-        assertFalse(filePath("java/com/logicart/sakinah/core/ruqyah").exists())
-        assertFalse(filePath("java/com/logicart/sakinah/core/audio/RuqyahPlayerService.kt").exists())
+    fun `ruqyah files present for Maher Al-Muaiqly`() {
+        assertTrue(filePath("assets/ruqyah/ruqyah_text.json").exists())
+        assertTrue(filePath("assets/audio/ruqyah/ruqyah_maher.mp3").exists())
+        assertTrue(filePath("java/com/logicart/sakinah/feature/ruqyah/RuqyahPlayerScreen.kt").exists())
+        assertTrue(filePath("java/com/logicart/sakinah/core/ruqyah/RuqyahTextLoader.kt").exists())
+        assertTrue(filePath("java/com/logicart/sakinah/core/audio/RuqyahPlayerService.kt").exists())
     }
 
     @Test

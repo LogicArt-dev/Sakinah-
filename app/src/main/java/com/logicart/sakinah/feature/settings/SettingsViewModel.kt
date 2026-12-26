@@ -3,7 +3,10 @@ package com.logicart.sakinah.feature.settings
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.logicart.sakinah.core.audio.QuranRandomClip
+import com.logicart.sakinah.core.audio.QuranRandomRepository
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
+import com.logicart.sakinah.core.data.prefs.QuranRandomSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.design.ThemeMode
@@ -11,18 +14,25 @@ import com.logicart.sakinah.core.location.City
 import com.logicart.sakinah.core.notifications.DailyDhikrNotifier
 import com.logicart.sakinah.core.notifications.DailyDhikrScheduler
 import com.logicart.sakinah.core.notifications.DuhaReminderScheduler
+import com.logicart.sakinah.core.notifications.EidTakbeerScheduler
 import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.FridayScheduler
 import com.logicart.sakinah.core.notifications.OngoingPrayersNotifier
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
+import com.logicart.sakinah.core.notifications.QuranRandomScheduler
 import com.logicart.sakinah.core.notifications.RamadanScheduler
 import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
+import com.logicart.sakinah.core.notifications.VoluntaryFastingScheduler
 import com.logicart.sakinah.core.occasions.OccasionPrefs
 import com.logicart.sakinah.core.prayer.AsrMadhab
 import com.logicart.sakinah.core.prayer.PrayerMethod
 import com.logicart.sakinah.core.prayer.PrayerName
+import com.logicart.sakinah.core.quran.DailyWirdUnit
+import com.logicart.sakinah.core.quran.PageTurnDirection
+import com.logicart.sakinah.core.quran.QuranReadingMode
+import com.logicart.sakinah.core.quran.QuranReadingPreferences
 import com.logicart.sakinah.core.security.AppLockState
 import com.logicart.sakinah.core.security.BiometricAuthManager
 import com.logicart.sakinah.core.utils.SakinahLocaleManager
@@ -49,6 +59,9 @@ class SettingsViewModel @Inject constructor(
     private val ramadanScheduler: RamadanScheduler,
     private val duhaReminderScheduler: DuhaReminderScheduler,
     private val fridayScheduler: FridayScheduler,
+    private val eidTakbeerScheduler: EidTakbeerScheduler,
+    private val voluntaryFastingScheduler: VoluntaryFastingScheduler,
+    private val quranRandomScheduler: QuranRandomScheduler,
     private val ongoingPrayersNotifier: OngoingPrayersNotifier,
     private val dailyDhikrNotifier: DailyDhikrNotifier,
     private val biometricAuthManager: BiometricAuthManager,
@@ -143,6 +156,17 @@ class SettingsViewModel @Inject constructor(
     val ongoingPrayersEnabled: StateFlow<Boolean> = settingsRepository.ongoingPrayersNotificationEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    // Random Quran Audio Notifications
+    val quranRandomSettings: StateFlow<QuranRandomSettings> = settingsRepository.quranRandomSettings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, QuranRandomSettings())
+
+    val quranRandomClips: List<QuranRandomClip> = QuranRandomRepository.loadClips(appContext)
+    val quranRandomFilterTags: List<String> = QuranRandomRepository.availableFilterTags(quranRandomClips)
+
+    // Quran Reading Settings
+    val quranReadingPrefs: StateFlow<QuranReadingPreferences> = settingsRepository.quranReadingPreferences
+        .stateIn(viewModelScope, SharingStarted.Eagerly, QuranReadingPreferences())
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             settingsRepository.setThemeMode(mode)
@@ -160,6 +184,7 @@ class SettingsViewModel @Inject constructor(
             ramadanScheduler.rescheduleAll()
             duhaReminderScheduler.rescheduleAll()
             fridayScheduler.rescheduleAll()
+            eidTakbeerScheduler.rescheduleAll()
             ongoingPrayersNotifier.refreshOrCancel()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
@@ -174,6 +199,7 @@ class SettingsViewModel @Inject constructor(
             ramadanScheduler.rescheduleAll()
             duhaReminderScheduler.rescheduleAll()
             fridayScheduler.rescheduleAll()
+            eidTakbeerScheduler.rescheduleAll()
             ongoingPrayersNotifier.refreshOrCancel()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
@@ -197,6 +223,7 @@ class SettingsViewModel @Inject constructor(
             ramadanScheduler.rescheduleAll()
             duhaReminderScheduler.rescheduleAll()
             fridayScheduler.rescheduleAll()
+            eidTakbeerScheduler.rescheduleAll()
             ongoingPrayersNotifier.refreshOrCancel()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
@@ -356,5 +383,69 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.setDuhaReminderEnabled(enabled)
             duhaReminderScheduler.rescheduleAll()
         }
+    }
+
+    // Random Quran Audio Notifications controls
+    fun setQuranRandomEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setQuranRandomEnabled(enabled)
+            quranRandomScheduler.rescheduleAll()
+        }
+    }
+
+    fun setQuranRandomIntervalMinutes(minutes: Int) {
+        viewModelScope.launch {
+            settingsRepository.setQuranRandomIntervalMinutes(minutes)
+            quranRandomScheduler.rescheduleAll()
+        }
+    }
+
+    fun setQuranRandomHours(startHour: Int, endHour: Int) {
+        viewModelScope.launch {
+            settingsRepository.setQuranRandomHours(startHour, endHour)
+            quranRandomScheduler.rescheduleAll()
+        }
+    }
+
+    fun toggleQuranRandomFilter(tag: String) {
+        viewModelScope.launch {
+            val cur = quranRandomSettings.value.selectedFilters
+            val next = if (tag in cur) cur - tag else cur + tag
+            settingsRepository.setQuranRandomFilters(next)
+            quranRandomScheduler.rescheduleAll()
+        }
+    }
+
+    // Quran Reading Mode & Display Settings
+    fun setQuranReadingMode(mode: QuranReadingMode) {
+        viewModelScope.launch { settingsRepository.setQuranReadingMode(mode) }
+    }
+
+    fun setQuranPageTurnDirection(direction: PageTurnDirection) {
+        viewModelScope.launch { settingsRepository.setQuranPageTurnDirection(direction) }
+    }
+
+    fun setQuranAllowRotation(allow: Boolean) {
+        viewModelScope.launch { settingsRepository.setQuranAllowRotation(allow) }
+    }
+
+    fun setQuranAutoPageTurnEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setQuranAutoPageTurnEnabled(enabled) }
+    }
+
+    fun setQuranAutoPageTurnSeconds(seconds: Int) {
+        viewModelScope.launch { settingsRepository.setQuranAutoPageTurnSeconds(seconds) }
+    }
+
+    fun setQuranKeepScreenOn(keepOn: Boolean) {
+        viewModelScope.launch { settingsRepository.setQuranKeepScreenOn(keepOn) }
+    }
+
+    fun setQuranNightAutoAtNight(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setQuranNightAutoAtNight(enabled) }
+    }
+
+    fun setDailyWirdTarget(unit: DailyWirdUnit, target: Int) {
+        viewModelScope.launch { settingsRepository.setDailyWirdTarget(unit, target) }
     }
 }

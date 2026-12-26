@@ -55,6 +55,15 @@ import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material.icons.outlined.ScreenRotation
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -90,6 +99,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
+import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.design.ArtColors
 import com.logicart.sakinah.core.design.LogicBlack
@@ -102,6 +112,9 @@ import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.PowerReliabilityHelper
 import com.logicart.sakinah.core.notifications.PrayerColors
 import com.logicart.sakinah.core.prayer.PrayerName
+import com.logicart.sakinah.core.quran.AutoPageTurnLogic
+import com.logicart.sakinah.core.quran.DailyWirdUnit
+import com.logicart.sakinah.core.quran.PageTurnDirection
 import com.logicart.sakinah.core.security.BiometricAuthManager
 import com.logicart.sakinah.core.ui.CityPickerSheet
 import com.logicart.sakinah.core.ui.ManualLocationDialog
@@ -110,6 +123,10 @@ import com.logicart.sakinah.core.ui.SakinahCard
 import com.logicart.sakinah.core.ui.SakinahIconBadge
 import com.logicart.sakinah.core.ui.SakinahSectionDivider
 import com.logicart.sakinah.core.ui.isArabicLocale
+import com.logicart.sakinah.feature.quran.AutoTurnSpeedBottomSheet
+import com.logicart.sakinah.feature.quran.DailyWirdTargetDialog
+import com.logicart.sakinah.feature.quran.ReadingModeBottomSheet
+import com.logicart.sakinah.feature.quran.readingModeLabelRes
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -120,6 +137,8 @@ fun SettingsScreen(
     onOpenRamadanSettings: () -> Unit = {},
     onOpenImsakiyya: () -> Unit = {},
     onOpenFridaySettings: () -> Unit = {},
+    onOpenVoluntaryFasting: () -> Unit = {},
+    onOpenRadio: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -144,8 +163,10 @@ fun SettingsScreen(
     val prepQiyamLeadMinutes by viewModel.prepQiyamLeadMinutes.collectAsStateWithLifecycle()
     val duhaReminderEnabled by viewModel.duhaReminderEnabled.collectAsStateWithLifecycle()
     val ongoingPrayersEnabled by viewModel.ongoingPrayersEnabled.collectAsStateWithLifecycle()
+    val quranRandomSettings by viewModel.quranRandomSettings.collectAsStateWithLifecycle()
     val isRamadanActiveNow by viewModel.isRamadanActiveNow.collectAsStateWithLifecycle()
     val occasionPrefs by viewModel.occasionPrefs.collectAsStateWithLifecycle()
+    val quranReadingPrefs by viewModel.quranReadingPrefs.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -174,6 +195,11 @@ fun SettingsScreen(
     var showSalawatIntervalSheet by remember { mutableStateOf(false) }
     var showSalawatHoursSheet by remember { mutableStateOf(false) }
     var showPrepQiyamLeadSheet by remember { mutableStateOf(false) }
+    var showQuranRandomIntervalSheet by remember { mutableStateOf(false) }
+    var showQuranRandomHoursSheet by remember { mutableStateOf(false) }
+    var showQuranReadingModeSheet by remember { mutableStateOf(false) }
+    var showDailyWirdTargetDialog by remember { mutableStateOf(false) }
+    var showAutoTurnSpeedSheet by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var biometricDialogMessageRes by remember { mutableStateOf<Int?>(null) }
@@ -352,6 +378,131 @@ fun SettingsScreen(
                 )
             }
 
+            // ═══ SECTION 2B: QURAN READING (LogicCyan) ═══
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_quran_reading), tokens.accentCyan) }
+            item {
+                SettingsItemRow(
+                    icon = Icons.AutoMirrored.Outlined.MenuBook,
+                    accent = tokens.accentCyan,
+                    title = stringResource(R.string.quran_reading_mode_title),
+                    trailingText = stringResource(readingModeLabelRes(quranReadingPrefs.readingMode)),
+                    showChevron = true,
+                    testTag = "settings_quran_reading_mode_item",
+                    onClick = { showQuranReadingModeSheet = true }
+                )
+            }
+            item {
+                val nextDirection = if (quranReadingPrefs.pageTurnDirection == PageTurnDirection.HORIZONTAL) {
+                    PageTurnDirection.VERTICAL
+                } else {
+                    PageTurnDirection.HORIZONTAL
+                }
+                val directionLabel = stringResource(
+                    if (quranReadingPrefs.pageTurnDirection == PageTurnDirection.HORIZONTAL) {
+                        R.string.quran_direction_horizontal
+                    } else {
+                        R.string.quran_direction_vertical
+                    }
+                )
+                SettingsItemRow(
+                    icon = Icons.Outlined.SwapVert,
+                    accent = tokens.accentCyan,
+                    title = stringResource(R.string.quran_page_turn_direction_title),
+                    trailingText = directionLabel,
+                    showChevron = true,
+                    testTag = "settings_quran_direction_item",
+                    onClick = { viewModel.setQuranPageTurnDirection(nextDirection) }
+                )
+            }
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.ScreenRotation,
+                    accent = tokens.accentCyan,
+                    title = stringResource(R.string.quran_allow_rotation_title),
+                    subtitle = stringResource(R.string.quran_allow_rotation_subtitle),
+                    checked = quranReadingPrefs.allowRotation,
+                    enabled = true,
+                    showComingSoonBadge = false,
+                    testTag = "settings_quran_rotation_item",
+                    switchTestTag = "settings_quran_rotation_switch",
+                    onCheckedChange = { viewModel.setQuranAllowRotation(it) }
+                )
+            }
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.PlayArrow,
+                    accent = tokens.accentCyan,
+                    title = stringResource(R.string.quran_auto_turn_title),
+                    subtitle = stringResource(R.string.quran_auto_turn_subtitle),
+                    checked = quranReadingPrefs.autoPageTurnEnabled,
+                    enabled = true,
+                    showComingSoonBadge = false,
+                    testTag = "settings_quran_auto_turn_item",
+                    switchTestTag = "settings_quran_auto_turn_switch",
+                    onCheckedChange = { viewModel.setQuranAutoPageTurnEnabled(it) }
+                )
+            }
+            if (quranReadingPrefs.autoPageTurnEnabled) {
+                item {
+                    SettingsItemRow(
+                        icon = Icons.Outlined.Timer,
+                        accent = tokens.accentCyan,
+                        title = stringResource(R.string.quran_auto_turn_speed_title),
+                        trailingText = stringResource(
+                            R.string.quran_auto_turn_seconds_value,
+                            quranReadingPrefs.autoPageTurnSeconds
+                        ),
+                        showChevron = true,
+                        testTag = "settings_quran_auto_turn_speed_item",
+                        onClick = { showAutoTurnSpeedSheet = true }
+                    )
+                }
+            }
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.WbSunny,
+                    accent = tokens.accentCyan,
+                    title = stringResource(R.string.quran_keep_screen_on_title),
+                    subtitle = stringResource(R.string.quran_keep_screen_on_subtitle),
+                    checked = quranReadingPrefs.keepScreenOn,
+                    enabled = true,
+                    showComingSoonBadge = false,
+                    testTag = "settings_quran_keep_screen_on_item",
+                    switchTestTag = "settings_quran_keep_screen_on_switch",
+                    onCheckedChange = { viewModel.setQuranKeepScreenOn(it) }
+                )
+            }
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.NightsStay,
+                    accent = tokens.accentCyan,
+                    title = stringResource(R.string.quran_night_auto_title),
+                    subtitle = stringResource(R.string.quran_night_auto_subtitle),
+                    checked = quranReadingPrefs.nightAutoAtNight,
+                    enabled = true,
+                    showComingSoonBadge = false,
+                    testTag = "settings_quran_night_auto_item",
+                    switchTestTag = "settings_quran_night_auto_switch",
+                    onCheckedChange = { viewModel.setQuranNightAutoAtNight(it) }
+                )
+            }
+            item {
+                val wirdLabel = if (quranReadingPrefs.wirdUnit == DailyWirdUnit.PAGES) {
+                    stringResource(R.string.quran_wird_pages_value, quranReadingPrefs.wirdTarget)
+                } else {
+                    stringResource(R.string.quran_wird_ayahs_value, quranReadingPrefs.wirdTarget)
+                }
+                SettingsItemRow(
+                    icon = Icons.Outlined.AutoStories,
+                    accent = tokens.accentCyan,
+                    title = stringResource(R.string.quran_wird_target_label),
+                    trailingText = wirdLabel,
+                    showChevron = true,
+                    testTag = "settings_quran_wird_target_item",
+                    onClick = { showDailyWirdTargetDialog = true }
+                )
+            }
+
             // ═══ SECTION 3: AUDIO (SakinahOrange) ═══
             item { SettingsSectionHeader(stringResource(R.string.settings_section_audio), tokens.accentWarm) }
             item {
@@ -450,6 +601,17 @@ fun SettingsScreen(
                     onClick = { onOpenPrayerSettings(prayer) }
                 )
             }
+            item {
+                SettingsItemRow(
+                    icon = Icons.Outlined.Radio,
+                    accent = tokens.accentCyan,
+                    title = stringResource(R.string.radio_title),
+                    subtitle = stringResource(R.string.radio_row_subtitle),
+                    showChevron = true,
+                    testTag = "settings_radio_item",
+                    onClick = onOpenRadio
+                )
+            }
 
             // ═══ SECTION 3B: AUDIO REMINDERS (SakinahOrange / Gold) ═══
             item { SettingsSectionHeader(stringResource(R.string.settings_section_audio_reminders), tokens.accentGold) }
@@ -525,6 +687,93 @@ fun SettingsScreen(
                     )
                 }
             }
+            item {
+                val hasClips = viewModel.quranRandomClips.isNotEmpty()
+                val subtitleText = if (hasClips) {
+                    stringResource(R.string.quran_random_subtitle)
+                } else {
+                    "${stringResource(R.string.quran_random_subtitle)} — ${stringResource(R.string.quran_random_empty_note)}"
+                }
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.AutoStories,
+                    accent = tokens.accentGold,
+                    title = stringResource(R.string.quran_random_title),
+                    subtitle = subtitleText,
+                    checked = quranRandomSettings.enabled && hasClips,
+                    enabled = hasClips,
+                    showComingSoonBadge = false,
+                    testTag = "settings_quran_random_item",
+                    switchTestTag = "settings_quran_random_switch",
+                    onCheckedChange = { viewModel.setQuranRandomEnabled(it) }
+                )
+            }
+            if (quranRandomSettings.enabled && viewModel.quranRandomClips.isNotEmpty()) {
+                item {
+                    SettingsItemRow(
+                        icon = Icons.Outlined.Schedule,
+                        accent = tokens.accentGold,
+                        title = stringResource(R.string.quran_random_interval_label),
+                        trailingText = stringResource(
+                            R.string.settings_salawat_interval_value,
+                            quranRandomSettings.intervalMinutes
+                        ),
+                        showChevron = true,
+                        testTag = "settings_quran_random_interval_item",
+                        onClick = { showQuranRandomIntervalSheet = true }
+                    )
+                }
+                item {
+                    SettingsItemRow(
+                        icon = Icons.Outlined.AccessTime,
+                        accent = tokens.accentGold,
+                        title = stringResource(R.string.quran_random_hours_label),
+                        trailingText = formatHourRange(
+                            quranRandomSettings.startHour,
+                            quranRandomSettings.endHour
+                        ),
+                        showChevron = true,
+                        testTag = "settings_quran_random_hours_item",
+                        onClick = { showQuranRandomHoursSheet = true }
+                    )
+                }
+                if (viewModel.quranRandomFilterTags.isNotEmpty()) {
+                    item {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 64.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.quran_random_filters_label),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = tokens.textSecondary
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                viewModel.quranRandomFilterTags.forEach { tag ->
+                                    val selected = tag in quranRandomSettings.selectedFilters
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { viewModel.toggleQuranRandomFilter(tag) },
+                                        label = { Text(tag) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = tokens.accentGold.copy(alpha = 0.2f),
+                                            selectedLabelColor = tokens.accentGold
+                                        ),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("quran_random_filter_$tag")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             // ═══ SECTION 3C: RAMADAN & HIJRI CALENDAR (SakinahGold) ═══
             item { SettingsSectionHeader(stringResource(R.string.settings_section_ramadan_calendar), tokens.accentGold) }
@@ -552,6 +801,17 @@ fun SettingsScreen(
                     showChevron = true,
                     testTag = "settings_imsakiyya_item",
                     onClick = onOpenImsakiyya
+                )
+            }
+            item {
+                SettingsItemRow(
+                    icon = Icons.Outlined.Spa,
+                    accent = tokens.accentGold,
+                    title = stringResource(R.string.voluntary_fasting_title),
+                    subtitle = stringResource(R.string.voluntary_fasting_row_subtitle),
+                    showChevron = true,
+                    testTag = "settings_voluntary_fasting_item",
+                    onClick = onOpenVoluntaryFasting
                 )
             }
 
@@ -1136,6 +1396,59 @@ fun SettingsScreen(
             testTagPrefix = "prep_qiyam_lead_option",
             onSelect = { viewModel.setPrepQiyamLeadMinutes(it) },
             onDismiss = { showPrepQiyamLeadSheet = false }
+        )
+    }
+
+    if (showQuranRandomIntervalSheet) {
+        PrepLeadMinutesBottomSheet(
+            title = stringResource(R.string.quran_random_interval_label),
+            selectedMinutes = quranRandomSettings.intervalMinutes,
+            options = SettingsRepository.SALAWAT_INTERVAL_OPTIONS,
+            testTagPrefix = "quran_random_interval_option",
+            onSelect = { viewModel.setQuranRandomIntervalMinutes(it) },
+            onDismiss = { showQuranRandomIntervalSheet = false }
+        )
+    }
+
+    if (showQuranRandomHoursSheet) {
+        SalawatHoursBottomSheet(
+            startHour = quranRandomSettings.startHour,
+            endHour = quranRandomSettings.endHour,
+            onSelect = { s, e -> viewModel.setQuranRandomHours(s, e) },
+            onDismiss = { showQuranRandomHoursSheet = false }
+        )
+    }
+
+    if (showQuranReadingModeSheet) {
+        ReadingModeBottomSheet(
+            prefs = quranReadingPrefs,
+            showPageReaderControls = true,
+            onSelectMode = { viewModel.setQuranReadingMode(it) },
+            onSelectDirection = { viewModel.setQuranPageTurnDirection(it) },
+            onToggleAllowRotation = { viewModel.setQuranAllowRotation(it) },
+            onToggleAutoTurn = { viewModel.setQuranAutoPageTurnEnabled(it) },
+            onSelectAutoTurnSpeed = { viewModel.setQuranAutoPageTurnSeconds(it) },
+            onToggleKeepScreenOn = { viewModel.setQuranKeepScreenOn(it) },
+            onToggleNightAuto = { viewModel.setQuranNightAutoAtNight(it) },
+            onOpenWirdTargetDialog = { showDailyWirdTargetDialog = true },
+            onDismiss = { showQuranReadingModeSheet = false }
+        )
+    }
+
+    if (showDailyWirdTargetDialog) {
+        DailyWirdTargetDialog(
+            currentUnit = quranReadingPrefs.wirdUnit,
+            currentTarget = quranReadingPrefs.wirdTarget,
+            onConfirm = { unit, target -> viewModel.setDailyWirdTarget(unit, target) },
+            onDismiss = { showDailyWirdTargetDialog = false }
+        )
+    }
+
+    if (showAutoTurnSpeedSheet) {
+        AutoTurnSpeedBottomSheet(
+            selectedSeconds = quranReadingPrefs.autoPageTurnSeconds,
+            onSelect = { viewModel.setQuranAutoPageTurnSeconds(it) },
+            onDismiss = { showAutoTurnSpeedSheet = false }
         )
     }
 

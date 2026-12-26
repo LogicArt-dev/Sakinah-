@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.TextDecrease
 import androidx.compose.material.icons.outlined.TextIncrease
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,6 +59,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -64,6 +68,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -76,14 +82,21 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.quran.AutoPageTurnLogic
 import com.logicart.sakinah.core.quran.JuzData
+import com.logicart.sakinah.core.quran.MemorizationProgressLogic
 import com.logicart.sakinah.core.quran.MushafPage
+import com.logicart.sakinah.core.quran.NightModeHelper
 import com.logicart.sakinah.core.quran.PageMetadataLoader
+import com.logicart.sakinah.core.quran.PageTurnDirection
+import com.logicart.sakinah.core.quran.QuranReadingMode
 import com.logicart.sakinah.core.ui.isArabicLocale
 import com.logicart.sakinah.core.utils.ArabicNumerals
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,12 +112,25 @@ fun QuranPageScreen(
     val colors = SakinahThemeExt.colors
     val coroutineScope = rememberCoroutineScope()
     val fontSize by viewModel.fontSize.collectAsStateWithLifecycle()
+    val readingPrefs by viewModel.readingPrefs.collectAsStateWithLifecycle()
+    val bookmarksList by viewModel.bookmarksList.collectAsStateWithLifecycle()
     val bookmarkedKeys by viewModel.bookmarkedKeys.collectAsStateWithLifecycle()
     val tafseerState by viewModel.tafseerState.collectAsStateWithLifecycle()
     val tafseerSurahNameAr by viewModel.tafseerSurahNameAr.collectAsStateWithLifecycle()
 
     var isFullscreen by remember { mutableStateOf(false) }
     var showJumpDialog by remember { mutableStateOf(false) }
+    var showReadingModeSheet by remember { mutableStateOf(false) }
+    var showWirdTargetDialog by remember { mutableStateOf(false) }
+    var memoCurrentRepeat by remember { mutableIntStateOf(0) }
+    var memoHideText by remember { mutableStateOf(false) }
+    var memoRepeatPageLock by remember { mutableStateOf(false) }
+    var reviewBookmarkIdx by remember { mutableIntStateOf(0) }
+    var isAutoTurnUserPaused by remember { mutableStateOf(false) }
+    var lastInteractionMs by remember { mutableLongStateOf(0L) }
+
+    KeepScreenOnEffect(enabled = readingPrefs.keepScreenOn)
+    MushafOrientationEffect(allowRotation = readingPrefs.allowRotation)
 
     val pagesState by produceState<List<MushafPage>?>(initialValue = null, context) {
         value = withContext(Dispatchers.IO) {
@@ -212,9 +238,76 @@ fun QuranPageScreen(
 
     val currentPageObj = pages.getOrNull(pagerState.currentPage) ?: pages.first()
     val isCurrentBookmarked = "${currentPageObj.startSurah}:${currentPageObj.startAyah}" in bookmarkedKeys
+    val effectiveFontSize = if (readingPrefs.readingMode == QuranReadingMode.ROAD) {
+        maxOf(fontSize, 28f)
+    } else {
+        fontSize
+    }
+    val isCompactChrome = readingPrefs.readingMode == QuranReadingMode.ROAD
+    val isAutoTurnEffective = AutoPageTurnLogic.isAutoTurnEnabled(
+        mode = readingPrefs.readingMode,
+        autoTurnSettingEnabled = readingPrefs.autoPageTurnEnabled
+    )
+    val autoTurnSpeedSec = AutoPageTurnLogic.effectiveSpeedSeconds(
+        mode = readingPrefs.readingMode,
+        configuredSeconds = readingPrefs.autoPageTurnSeconds
+    )
+    val isNightOverlayActive = NightModeHelper.isNightOverlayActive(
+        mode = readingPrefs.readingMode,
+        autoAtNight = readingPrefs.nightAutoAtNight,
+        hourOfDay = LocalTime.now().hour
+    )
+
+    val safeReviewIndex = if (bookmarksList.isNotEmpty()) {
+        reviewBookmarkIdx.coerceIn(0, bookmarksList.lastIndex)
+    } else {
+        0
+    }
+    val activeReviewBookmark = if (readingPrefs.readingMode == QuranReadingMode.REVIEW) {
+        bookmarksList.getOrNull(safeReviewIndex)
+    } else {
+        null
+    }
+    val highlightedReviewKey = activeReviewBookmark?.let { "${it.surahNumber}:${it.ayahNumber}" }
 
     LaunchedEffect(pagerState.currentPage) {
         viewModel.saveCurrentPage(currentPageObj.pageNumber)
+        memoCurrentRepeat = 0
+    }
+
+    LaunchedEffect(
+        isAutoTurnEffective,
+        autoTurnSpeedSec,
+        isAutoTurnUserPaused,
+        memoRepeatPageLock,
+        pagerState.currentPage,
+        lastInteractionMs
+    ) {
+        val cooldown = AutoPageTurnLogic.interactionCooldownRemainingMs(
+            lastInteractionMs = lastInteractionMs,
+            nowMs = System.currentTimeMillis()
+        )
+        if (cooldown > 0L) delay(cooldown)
+        if (AutoPageTurnLogic.shouldAdvanceTick(
+                autoTurnActive = isAutoTurnEffective,
+                repeatPageLock = readingPrefs.readingMode == QuranReadingMode.MEMORIZATION && memoRepeatPageLock,
+                isUserPaused = isAutoTurnUserPaused,
+                currentPageIndex = pagerState.currentPage,
+                lastPageIndex = pages.lastIndex
+            )
+        ) {
+            delay(autoTurnSpeedSec * 1000L)
+            if (!pagerState.isScrollInProgress) {
+                val targetIndex = AutoPageTurnLogic.nextPageIndex(
+                    currentIndex = pagerState.currentPage,
+                    lastPageIndex = pages.lastIndex,
+                    repeatCurrentPage = false
+                )
+                if (targetIndex != null && targetIndex != pagerState.currentPage) {
+                    pagerState.animateScrollToPage(targetIndex)
+                }
+            }
+        }
     }
 
     Scaffold(
@@ -224,11 +317,20 @@ fun QuranPageScreen(
             if (!isFullscreen) {
                 TopAppBar(
                     title = {
-                        Text(
-                            text = stringResource(R.string.mushaf_mode_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Column {
+                            Text(
+                                text = stringResource(R.string.mushaf_mode_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            if (readingPrefs.readingMode != QuranReadingMode.NORMAL && !isCompactChrome) {
+                                Text(
+                                    text = stringResource(readingModeLabelRes(readingPrefs.readingMode)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = tokens.accentCyan
+                                )
+                            }
+                        }
                     },
                     navigationIcon = {
                         IconButton(
@@ -243,6 +345,20 @@ fun QuranPageScreen(
                         }
                     },
                     actions = {
+                        IconButton(
+                            onClick = { showReadingModeSheet = true },
+                            modifier = Modifier.testTag("quran_reading_mode_button")
+                        ) {
+                            Icon(
+                                imageVector = readingModeIcon(readingPrefs.readingMode),
+                                contentDescription = stringResource(R.string.quran_reading_mode_title),
+                                tint = if (readingPrefs.readingMode == QuranReadingMode.NORMAL) {
+                                    tokens.textPrimary
+                                } else {
+                                    tokens.accentCyan
+                                }
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 viewModel.switchToAyahMode(
@@ -276,28 +392,187 @@ fun QuranPageScreen(
                 .padding(padding)
                 .then(if (isFullscreen) Modifier.statusBarsPadding() else Modifier)
         ) {
-            // RTL-aware pager: in RTL, swiping LEFT advances to the next page (index + 1)
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                HorizontalPager(
-                    state = pagerState,
-                    beyondViewportPageCount = 1,
-                    contentPadding = PaddingValues(horizontal = 2.dp),
-                    pageSpacing = 8.dp,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("mushaf_horizontal_pager")
-                ) { pageIndex ->
-                    val page = pages[pageIndex]
-                    val juzInfo = remember(page.pageNumber, pages) {
-                        JuzData.computeJuzHizbRub(page, pages)
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (!isFullscreen) {
+                    when (readingPrefs.readingMode) {
+                        QuranReadingMode.MEMORIZATION -> {
+                            val currentKey = MemorizationProgressLogic.keyFor(
+                                currentPageObj.startSurah,
+                                currentPageObj.startAyah
+                            )
+                            val memorizedInPageSurah = MemorizationProgressLogic.countMemorizedInSurah(
+                                readingPrefs.memorizedAyahKeys,
+                                currentPageObj.startSurah
+                            )
+                            MemorizationModeBar(
+                                repeatTarget = readingPrefs.memoRepeatTarget,
+                                currentRepeat = memoCurrentRepeat,
+                                hideText = memoHideText,
+                                repeatPageLock = memoRepeatPageLock,
+                                memorizedCountLabel = stringResource(
+                                    R.string.quran_memo_progress_summary,
+                                    memorizedInPageSurah,
+                                    readingPrefs.memorizedAyahKeys.size.coerceAtLeast(memorizedInPageSurah)
+                                ),
+                                isCurrentMemorized = currentKey in readingPrefs.memorizedAyahKeys,
+                                onStepRepeat = {
+                                    memoCurrentRepeat = if (memoCurrentRepeat >= readingPrefs.memoRepeatTarget) 1
+                                    else memoCurrentRepeat + 1
+                                },
+                                onResetRepeat = { memoCurrentRepeat = 0 },
+                                onSelectRepeatTarget = { target ->
+                                    viewModel.setMemoRepeatTarget(target)
+                                    memoCurrentRepeat = 0
+                                },
+                                onToggleHideText = { memoHideText = !memoHideText },
+                                onToggleRepeatPageLock = { memoRepeatPageLock = !memoRepeatPageLock },
+                                onToggleMarkMemorized = {
+                                    viewModel.toggleAyahMemorized(
+                                        currentPageObj.startSurah,
+                                        currentPageObj.startAyah
+                                    )
+                                }
+                            )
+                        }
+                        QuranReadingMode.REVIEW -> {
+                            val bm = activeReviewBookmark
+                            val label = if (bm != null) {
+                                stringResource(R.string.quran_bookmark_label, bm.surahNumber, bm.ayahNumber)
+                            } else {
+                                stringResource(R.string.quran_page_of, currentPageObj.pageNumber, pages.size)
+                            }
+                            ReviewModeBar(
+                                bookmarkCount = bookmarksList.size,
+                                currentIndex = safeReviewIndex,
+                                label = label,
+                                onPrevBookmark = {
+                                    if (bookmarksList.isNotEmpty()) {
+                                        val nextIdx = (safeReviewIndex - 1 + bookmarksList.size) % bookmarksList.size
+                                        reviewBookmarkIdx = nextIdx
+                                        val target = bookmarksList[nextIdx]
+                                        val page = PageMetadataLoader.getPageForAyah(
+                                            context,
+                                            target.surahNumber,
+                                            target.ayahNumber
+                                        ) ?: 1
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage((page - 1).coerceIn(0, pages.lastIndex))
+                                        }
+                                    }
+                                },
+                                onNextBookmark = {
+                                    if (bookmarksList.isNotEmpty()) {
+                                        val nextIdx = (safeReviewIndex + 1) % bookmarksList.size
+                                        reviewBookmarkIdx = nextIdx
+                                        val target = bookmarksList[nextIdx]
+                                        val page = PageMetadataLoader.getPageForAyah(
+                                            context,
+                                            target.surahNumber,
+                                            target.ayahNumber
+                                        ) ?: 1
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage((page - 1).coerceIn(0, pages.lastIndex))
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                        QuranReadingMode.DAILY_WIRD -> {
+                            DailyWirdBar(
+                                prefs = readingPrefs,
+                                onConfigureTarget = { showWirdTargetDialog = true }
+                            )
+                        }
+                        else -> Unit
                     }
-                    MushafPageView(
-                        page = page,
-                        juzInfo = juzInfo,
-                        fontSize = fontSize,
-                        isFullscreen = isFullscreen,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.changes.any { it.pressed }) {
+                                        lastInteractionMs = System.currentTimeMillis()
+                                    }
+                                }
+                            }
+                        }
+                ) {
+                    if (readingPrefs.pageTurnDirection == PageTurnDirection.VERTICAL) {
+                        VerticalPager(
+                            state = pagerState,
+                            beyondViewportPageCount = 1,
+                            contentPadding = PaddingValues(vertical = 2.dp),
+                            pageSpacing = 8.dp,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("mushaf_vertical_pager")
+                        ) { pageIndex ->
+                            val page = pages[pageIndex]
+                            val juzInfo = remember(page.pageNumber, pages) {
+                                JuzData.computeJuzHizbRub(page, pages)
+                            }
+                            MushafPageView(
+                                page = page,
+                                juzInfo = juzInfo,
+                                fontSize = effectiveFontSize,
+                                isFullscreen = isFullscreen,
+                                hideTextForMemo = readingPrefs.readingMode == QuranReadingMode.MEMORIZATION && memoHideText,
+                                highlightedAyahKey = highlightedReviewKey,
+                                isCompactChrome = isCompactChrome,
+                                onRevealPageText = { memoHideText = false },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    } else {
+                        // RTL-aware pager: in RTL, swiping LEFT advances to the next page (index + 1)
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            HorizontalPager(
+                                state = pagerState,
+                                beyondViewportPageCount = 1,
+                                contentPadding = PaddingValues(horizontal = 2.dp),
+                                pageSpacing = 8.dp,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("mushaf_horizontal_pager")
+                            ) { pageIndex ->
+                                val page = pages[pageIndex]
+                                val juzInfo = remember(page.pageNumber, pages) {
+                                    JuzData.computeJuzHizbRub(page, pages)
+                                }
+                                MushafPageView(
+                                    page = page,
+                                    juzInfo = juzInfo,
+                                    fontSize = effectiveFontSize,
+                                    isFullscreen = isFullscreen,
+                                    hideTextForMemo = readingPrefs.readingMode == QuranReadingMode.MEMORIZATION && memoHideText,
+                                    highlightedAyahKey = highlightedReviewKey,
+                                    isCompactChrome = isCompactChrome,
+                                    onRevealPageText = { memoHideText = false },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    }
+
+                    if (isAutoTurnEffective) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(top = 12.dp, start = 14.dp)
+                        ) {
+                            AutoPageTurnPill(
+                                speedSeconds = autoTurnSpeedSec,
+                                isPaused = isAutoTurnUserPaused,
+                                isRoadMode = readingPrefs.readingMode == QuranReadingMode.ROAD,
+                                onTogglePause = { isAutoTurnUserPaused = !isAutoTurnUserPaused }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -448,9 +723,23 @@ fun QuranPageScreen(
                                 modifier = Modifier.size(21.dp)
                             )
                         }
+                        // 7. Reader Mode & Settings
+                        IconButton(
+                            onClick = { showReadingModeSheet = true },
+                            modifier = Modifier.testTag("mushaf_mode_toolbar_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = stringResource(R.string.quran_reading_mode_title),
+                                tint = tokens.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
+
+            NightReadingOverlay(visible = isNightOverlayActive)
         }
     }
 
@@ -483,6 +772,31 @@ fun QuranPageScreen(
                 }
             },
             onDismiss = { showJumpDialog = false }
+        )
+    }
+
+    if (showReadingModeSheet) {
+        ReadingModeBottomSheet(
+            prefs = readingPrefs,
+            showPageReaderControls = true,
+            onSelectMode = { viewModel.setReadingMode(it) },
+            onSelectDirection = { viewModel.setPageTurnDirection(it) },
+            onToggleAllowRotation = { viewModel.setAllowRotation(it) },
+            onToggleAutoTurn = { viewModel.setAutoPageTurnEnabled(it) },
+            onSelectAutoTurnSpeed = { viewModel.setAutoPageTurnSeconds(it) },
+            onToggleKeepScreenOn = { viewModel.setKeepScreenOn(it) },
+            onToggleNightAuto = { viewModel.setNightAutoAtNight(it) },
+            onOpenWirdTargetDialog = { showWirdTargetDialog = true },
+            onDismiss = { showReadingModeSheet = false }
+        )
+    }
+
+    if (showWirdTargetDialog) {
+        DailyWirdTargetDialog(
+            currentUnit = readingPrefs.wirdUnit,
+            currentTarget = readingPrefs.wirdTarget,
+            onConfirm = { unit, target -> viewModel.setDailyWirdTarget(unit, target) },
+            onDismiss = { showWirdTargetDialog = false }
         )
     }
 }

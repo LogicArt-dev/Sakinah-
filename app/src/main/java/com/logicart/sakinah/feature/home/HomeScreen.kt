@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LightMode
@@ -92,6 +93,7 @@ import com.logicart.sakinah.core.ui.rememberBreathingAlpha
 import com.logicart.sakinah.core.ui.rememberPulseScale
 import com.logicart.sakinah.core.utils.AllahName
 import com.logicart.sakinah.core.utils.IslamicDateHelper
+import com.logicart.sakinah.navigation.ROUTE_RUQYAH
 import com.logicart.sakinah.navigation.ROUTE_TASBIH
 import com.logicart.sakinah.navigation.SakinahDestination
 import java.time.Duration
@@ -183,7 +185,13 @@ fun HomeScreen(
                 labelRes = R.string.shortcut_tasbih,
                 icon = Icons.Outlined.BrightnessLow,
                 tint = tokens.accentGold
-            ) { navController.navigate(ROUTE_TASBIH) }
+            ) { navController.navigate(ROUTE_TASBIH) },
+            HomeShortcut(
+                id = "ruqyah",
+                labelRes = R.string.shortcut_ruqyah,
+                icon = Icons.Outlined.GraphicEq,
+                tint = tokens.accentViolet
+            ) { navController.navigate(ROUTE_RUQYAH) }
         )
     }
 

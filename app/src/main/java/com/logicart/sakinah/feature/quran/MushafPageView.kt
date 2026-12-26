@@ -4,15 +4,19 @@ import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -68,7 +72,11 @@ fun MushafPageView(
     juzInfo: PageJuzInfo,
     fontSize: Float,
     isFullscreen: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hideTextForMemo: Boolean = false,
+    highlightedAyahKey: String? = null,
+    isCompactChrome: Boolean = false,
+    onRevealPageText: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val tokens = SakinahThemeExt.tokens
@@ -106,7 +114,7 @@ fun MushafPageView(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .padding(
@@ -118,6 +126,10 @@ fun MushafPageView(
             .clip(RoundedCornerShape(16.dp))
             .background(tokens.background)
     ) {
+        val isLandscape = maxWidth > maxHeight
+        val effectiveFontSize = if (isLandscape) (fontSize + 2f).coerceAtMost(42f) else fontSize
+        val frameHorizontalPad = if (isLandscape) 28.dp else 20.dp
+        val frameVerticalPad = if (isCompactChrome || isLandscape) 12.dp else 18.dp
         SakinahPatternBackground(
             modifier = Modifier.fillMaxSize(),
             tileSize = 72.dp,
@@ -178,7 +190,7 @@ fun MushafPageView(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                        .padding(horizontal = frameHorizontalPad, vertical = frameVerticalPad)
                         .testTag("mushaf_page_${page.pageNumber}"),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -254,9 +266,10 @@ fun MushafPageView(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .widthIn(max = if (isLandscape) 780.dp else 640.dp)
                             .weight(1f)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                            .padding(horizontal = if (isLandscape) 12.dp else 4.dp, vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         pageSections.forEachIndexed { sectionIndex, (surah, refs, startsSurah) ->
@@ -318,13 +331,31 @@ fun MushafPageView(
                                 Spacer(modifier = Modifier.height(6.dp))
                             }
 
-                            val annotatedFlow = remember(surah.number, refs, ayahMarkerColor) {
+                            val annotatedFlow = remember(
+                                surah.number,
+                                refs,
+                                ayahMarkerColor,
+                                highlightedAyahKey,
+                                tokens.accentMagenta
+                            ) {
                                 buildAnnotatedString {
                                     refs.forEachIndexed { index, ref ->
                                         val ayah = surah.ayahs.firstOrNull { it.number == ref.ayahNumber }
                                         val text = ayah?.text ?: return@forEachIndexed
                                         if (index > 0) append(' ')
-                                        append(text)
+                                        val isHighlighted = highlightedAyahKey == "${surah.number}:${ref.ayahNumber}"
+                                        if (isHighlighted) {
+                                            withStyle(
+                                                SpanStyle(
+                                                    background = tokens.accentMagenta.copy(alpha = 0.22f),
+                                                    color = tokens.textPrimary
+                                                )
+                                            ) {
+                                                append(text)
+                                            }
+                                        } else {
+                                            append(text)
+                                        }
                                         append(' ')
                                         withStyle(
                                             SpanStyle(
@@ -340,16 +371,45 @@ fun MushafPageView(
                                 }
                             }
 
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                Text(
-                                    text = annotatedFlow,
-                                    fontFamily = QuranFontFamily,
-                                    fontSize = fontSize.sp,
-                                    lineHeight = (fontSize * 1.85f).sp,
-                                    color = tokens.textPrimary,
-                                    textAlign = TextAlign.Justify,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                            if (hideTextForMemo) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = tokens.surfaceVariant.copy(alpha = 0.65f),
+                                    border = BorderStroke(1.dp, primaryBorderColor.copy(alpha = 0.45f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 120.dp)
+                                        .clickable(enabled = onRevealPageText != null) {
+                                            onRevealPageText?.invoke()
+                                        }
+                                        .testTag("mushaf_memo_hidden_box")
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.quran_memo_tap_to_reveal),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = primaryBorderColor,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            } else {
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                    Text(
+                                        text = annotatedFlow,
+                                        fontFamily = QuranFontFamily,
+                                        fontSize = effectiveFontSize.sp,
+                                        lineHeight = (effectiveFontSize * 1.85f).sp,
+                                        color = tokens.textPrimary,
+                                        textAlign = TextAlign.Justify,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(14.dp))

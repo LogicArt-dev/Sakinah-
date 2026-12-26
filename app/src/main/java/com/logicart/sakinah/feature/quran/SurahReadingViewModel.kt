@@ -7,9 +7,14 @@ import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.core.data.db.QuranBookmarkDao
 import com.logicart.sakinah.core.data.db.QuranBookmarkEntity
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.quran.DailyWirdUnit
+import com.logicart.sakinah.core.quran.PageMetadataLoader
+import com.logicart.sakinah.core.quran.PageTurnDirection
 import com.logicart.sakinah.core.quran.QuranAyah
 import com.logicart.sakinah.core.quran.QuranDataLoader
 import com.logicart.sakinah.core.quran.QuranFontChoice
+import com.logicart.sakinah.core.quran.QuranReadingMode
+import com.logicart.sakinah.core.quran.QuranReadingPreferences
 import com.logicart.sakinah.core.quran.QuranSurah
 import com.logicart.sakinah.core.quran.QuranViewMode
 import com.logicart.sakinah.core.quran.TafseerLoader
@@ -96,7 +101,19 @@ class SurahReadingViewModel @Inject constructor(
         initialValue = 1
     )
 
-    val bookmarkedAyahs: StateFlow<Set<Int>> = bookmarkDao.observeAll()
+    val readingPrefs: StateFlow<QuranReadingPreferences> = settingsRepository.quranReadingPreferences.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = QuranReadingPreferences()
+    )
+
+    val bookmarksList: StateFlow<List<QuranBookmarkEntity>> = bookmarkDao.observeAll().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    val bookmarkedAyahs: StateFlow<Set<Int>> = bookmarksList
         .map { list ->
             list.filter { it.surahNumber == surahNumber }
                 .map { it.ayahNumber }
@@ -187,7 +204,41 @@ class SurahReadingViewModel @Inject constructor(
         if (surahNumber !in 1..114 || ayahNumber < 1) return
         persistenceScope.launch {
             settingsRepository.setQuranLastPosition(surahNumber, ayahNumber)
+            val page = PageMetadataLoader.getPageForAyah(appContext, surahNumber, ayahNumber)
+            settingsRepository.recordDailyWirdRead(
+                pageNumber = page,
+                surahNumber = surahNumber,
+                ayahNumber = ayahNumber
+            )
         }
+    }
+
+    fun setReadingMode(mode: QuranReadingMode) {
+        viewModelScope.launch { settingsRepository.setQuranReadingMode(mode) }
+    }
+
+    fun setPageTurnDirection(direction: PageTurnDirection) {
+        viewModelScope.launch { settingsRepository.setQuranPageTurnDirection(direction) }
+    }
+
+    fun setKeepScreenOn(keepOn: Boolean) {
+        viewModelScope.launch { settingsRepository.setQuranKeepScreenOn(keepOn) }
+    }
+
+    fun setNightAutoAtNight(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setQuranNightAutoAtNight(enabled) }
+    }
+
+    fun setMemoRepeatTarget(count: Int) {
+        viewModelScope.launch { settingsRepository.setQuranMemoRepeatTarget(count) }
+    }
+
+    fun toggleAyahMemorized(ayahNumber: Int) {
+        viewModelScope.launch { settingsRepository.toggleAyahMemorized(surahNumber, ayahNumber) }
+    }
+
+    fun setDailyWirdTarget(unit: DailyWirdUnit, target: Int) {
+        viewModelScope.launch { settingsRepository.setDailyWirdTarget(unit, target) }
     }
 
     fun toggleViewMode() {

@@ -54,15 +54,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.outlined.DoNotDisturbOn
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.ui.platform.LocalContext
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.data.prefs.EidAdhaTakbeerFrequency
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.ui.SakinahCard
 import com.logicart.sakinah.core.ui.SakinahIconBadge
 import com.logicart.sakinah.core.ui.isArabicLocale
 import com.logicart.sakinah.core.utils.IslamicDateHelper
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RamadanSettingsScreen(
     onBack: () -> Unit,
@@ -73,20 +83,36 @@ fun RamadanSettingsScreen(
     val manualForce by viewModel.ramadanManualForce.collectAsStateWithLifecycle()
     val iftarNotif by viewModel.ramadanIftarNotifEnabled.collectAsStateWithLifecycle()
     val iftarCannon by viewModel.ramadanIftarCannonEnabled.collectAsStateWithLifecycle()
+    val iftarDua by viewModel.ramadanIftarDuaEnabled.collectAsStateWithLifecycle()
     val imsakEnabled by viewModel.ramadanImsakEnabled.collectAsStateWithLifecycle()
     val imsakMinutes by viewModel.ramadanImsakMinutesBefore.collectAsStateWithLifecycle()
     val qiyamEnabled by viewModel.ramadanQiyamEnabled.collectAsStateWithLifecycle()
     val qiyamAfterIsha by viewModel.ramadanQiyamAfterIshaMinutes.collectAsStateWithLifecycle()
+    val qiyamDndEnabled by viewModel.ramadanQiyamDndEnabled.collectAsStateWithLifecycle()
+    val qiyamDndOffset by viewModel.ramadanQiyamDndOffsetMinutes.collectAsStateWithLifecycle()
+    val qiyamDndDuration by viewModel.ramadanQiyamDndDurationMinutes.collectAsStateWithLifecycle()
+    val tawashihFajr by viewModel.ramadanTawashihFajrEnabled.collectAsStateWithLifecycle()
+    val tawashihMaghrib by viewModel.ramadanTawashihMaghribEnabled.collectAsStateWithLifecycle()
+    val tawashihAfterAdhan by viewModel.ramadanTawashihAfterAdhan.collectAsStateWithLifecycle()
+    val eidFitrTakbeer by viewModel.eidFitrTakbeerEnabled.collectAsStateWithLifecycle()
+    val eidAdhaTakbeer by viewModel.eidAdhaTakbeerEnabled.collectAsStateWithLifecycle()
+    val eidAdhaFreq by viewModel.eidAdhaTakbeerFrequency.collectAsStateWithLifecycle()
+    val radioSettings by viewModel.radioSettings.collectAsStateWithLifecycle()
     val hijriOffset by viewModel.hijriDayOffset.collectAsStateWithLifecycle()
     val showCalendar by viewModel.showCalendarOnHome.collectAsStateWithLifecycle()
     val isActiveNow by viewModel.isRamadanActiveNow.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
     val tokens = SakinahThemeExt.tokens
     val isArabic = isArabicLocale()
     val accent = tokens.accentGold
 
     var showImsakSheet by remember { mutableStateOf(false) }
     var showQiyamSheet by remember { mutableStateOf(false) }
+    var showQiyamDndOffsetSheet by remember { mutableStateOf(false) }
+    var showQiyamDndDurationSheet by remember { mutableStateOf(false) }
+    var showRadioDurationSheet by remember { mutableStateOf(false) }
+    var showFocusPermissionDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = tokens.background,
@@ -249,6 +275,14 @@ fun RamadanSettingsScreen(
                                 testTag = "ramadan_iftar_cannon_switch",
                                 onCheckedChange = { viewModel.setRamadanIftarCannonEnabled(it) }
                             )
+                            HorizontalDivider(color = tokens.cardBorder)
+                            RamadanToggleRow(
+                                title = stringResource(R.string.ramadan_iftar_dua_title),
+                                subtitle = stringResource(R.string.ramadan_iftar_dua_subtitle),
+                                checked = iftarDua,
+                                testTag = "ramadan_iftar_dua_switch",
+                                onCheckedChange = { viewModel.setRamadanIftarDuaEnabled(it) }
+                            )
                         }
                     }
                 }
@@ -373,6 +407,296 @@ fun RamadanSettingsScreen(
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = tokens.accentViolet
+                                        )
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = tokens.cardBorder)
+                            RamadanToggleRow(
+                                title = stringResource(R.string.ramadan_qiyam_dnd_title),
+                                subtitle = stringResource(R.string.ramadan_qiyam_dnd_subtitle),
+                                checked = qiyamDndEnabled,
+                                testTag = "ramadan_qiyam_dnd_switch",
+                                onCheckedChange = { wantEnabled ->
+                                    if (!wantEnabled) {
+                                        viewModel.setRamadanQiyamDndEnabled(false)
+                                    } else if (!FocusModeHelper.hasPermission(context)) {
+                                        showFocusPermissionDialog = true
+                                    } else {
+                                        viewModel.setRamadanQiyamDndEnabled(true)
+                                    }
+                                }
+                            )
+                            AnimatedVisibility(visible = qiyamDndEnabled) {
+                                Column {
+                                    HorizontalDivider(color = tokens.cardBorder)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 52.dp)
+                                            .clickable { showQiyamDndOffsetSheet = true }
+                                            .padding(vertical = 8.dp)
+                                            .testTag("ramadan_qiyam_dnd_offset_item"),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.ramadan_qiyam_dnd_offset_label),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = tokens.textPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.settings_pre_adhan_minutes_value, qiyamDndOffset),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tokens.accentViolet
+                                        )
+                                    }
+                                    HorizontalDivider(color = tokens.cardBorder)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 52.dp)
+                                            .clickable { showQiyamDndDurationSheet = true }
+                                            .padding(vertical = 8.dp)
+                                            .testTag("ramadan_qiyam_dnd_duration_item"),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.ramadan_qiyam_dnd_duration_label),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = tokens.textPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.settings_pre_adhan_minutes_value, qiyamDndDuration),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tokens.accentViolet
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ═══ CARD 5B: RAMADAN TAWASHIH ═══
+                item {
+                    SakinahCard(accentBorderColor = accent.copy(alpha = 0.38f)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SakinahIconBadge(
+                                    icon = Icons.Outlined.GraphicEq,
+                                    tint = accent,
+                                    size = 38.dp,
+                                    iconSize = 20.dp
+                                )
+                                Text(
+                                    text = stringResource(R.string.ramadan_tawashih_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = tokens.textPrimary
+                                )
+                            }
+                            RamadanToggleRow(
+                                title = stringResource(R.string.ramadan_tawashih_fajr),
+                                subtitle = if (viewModel.hasTawashihFajrAsset) {
+                                    stringResource(R.string.ramadan_tawashih_fajr_subtitle)
+                                } else {
+                                    "${stringResource(R.string.ramadan_tawashih_fajr_subtitle)} (${stringResource(R.string.audio_asset_not_available)})"
+                                },
+                                checked = tawashihFajr,
+                                testTag = "ramadan_tawashih_fajr_switch",
+                                onCheckedChange = { viewModel.setRamadanTawashihFajrEnabled(it) }
+                            )
+                            HorizontalDivider(color = tokens.cardBorder)
+                            RamadanToggleRow(
+                                title = stringResource(R.string.ramadan_tawashih_maghrib),
+                                subtitle = if (viewModel.hasTawashihMaghribAsset) {
+                                    stringResource(R.string.ramadan_tawashih_maghrib_subtitle)
+                                } else {
+                                    "${stringResource(R.string.ramadan_tawashih_maghrib_subtitle)} (${stringResource(R.string.audio_asset_not_available)})"
+                                },
+                                checked = tawashihMaghrib,
+                                testTag = "ramadan_tawashih_maghrib_switch",
+                                onCheckedChange = { viewModel.setRamadanTawashihMaghribEnabled(it) }
+                            )
+                            HorizontalDivider(color = tokens.cardBorder)
+                            RamadanToggleRow(
+                                title = stringResource(R.string.ramadan_tawashih_after_adhan),
+                                subtitle = stringResource(R.string.ramadan_tawashih_after_adhan_subtitle),
+                                checked = tawashihAfterAdhan,
+                                testTag = "ramadan_tawashih_after_adhan_switch",
+                                onCheckedChange = { viewModel.setRamadanTawashihAfterAdhan(it) }
+                            )
+                        }
+                    }
+                }
+
+                // ═══ CARD 5C: EID TAKBEER ALERTS ═══
+                item {
+                    SakinahCard(accentBorderColor = tokens.accentSuccess.copy(alpha = 0.38f)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SakinahIconBadge(
+                                    icon = Icons.Outlined.Notifications,
+                                    tint = tokens.accentSuccess,
+                                    size = 38.dp,
+                                    iconSize = 20.dp
+                                )
+                                Text(
+                                    text = stringResource(R.string.eid_takbeer_section_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = tokens.textPrimary
+                                )
+                            }
+                            RamadanToggleRow(
+                                title = stringResource(R.string.eid_fitr_takbeer_title),
+                                subtitle = stringResource(R.string.eid_fitr_takbeer_subtitle),
+                                checked = eidFitrTakbeer,
+                                testTag = "eid_fitr_takbeer_switch",
+                                onCheckedChange = { viewModel.setEidFitrTakbeerEnabled(it) }
+                            )
+                            HorizontalDivider(color = tokens.cardBorder)
+                            RamadanToggleRow(
+                                title = stringResource(R.string.eid_adha_takbeer_title),
+                                subtitle = stringResource(R.string.eid_adha_takbeer_setting_subtitle),
+                                checked = eidAdhaTakbeer,
+                                testTag = "eid_adha_takbeer_switch",
+                                onCheckedChange = { viewModel.setEidAdhaTakbeerEnabled(it) }
+                            )
+                            AnimatedVisibility(visible = eidAdhaTakbeer) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    HorizontalDivider(color = tokens.cardBorder)
+                                    Text(
+                                        text = stringResource(R.string.eid_adha_frequency_label),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = tokens.textPrimary
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        val freqs = listOf(
+                                            EidAdhaTakbeerFrequency.AFTER_EACH_PRAYER to R.string.eid_freq_after_prayer,
+                                            EidAdhaTakbeerFrequency.EVERY_2_HOURS to R.string.eid_freq_every_2_hours,
+                                            EidAdhaTakbeerFrequency.ONCE_DAILY to R.string.eid_freq_once_daily
+                                        )
+                                        freqs.forEach { (freq, labelRes) ->
+                                            FilterChip(
+                                                selected = eidAdhaFreq == freq,
+                                                onClick = { viewModel.setEidAdhaTakbeerFrequency(freq) },
+                                                label = { Text(stringResource(labelRes)) },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = tokens.accentSuccess.copy(alpha = 0.2f),
+                                                    selectedLabelColor = tokens.accentSuccess
+                                                ),
+                                                modifier = Modifier
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("eid_adha_freq_${freq.name}")
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ═══ CARD 5D: AUTO-PLAY QURAN RADIO IN RAMADAN ═══
+                item {
+                    SakinahCard(accentBorderColor = tokens.accentCyan.copy(alpha = 0.38f)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SakinahIconBadge(
+                                    icon = Icons.Outlined.Radio,
+                                    tint = tokens.accentCyan,
+                                    size = 38.dp,
+                                    iconSize = 20.dp
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.radio_ramadan_section_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = tokens.textPrimary
+                                    )
+                                    if (!viewModel.hasRadioTracks) {
+                                        Text(
+                                            text = stringResource(R.string.radio_empty_state),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = tokens.textSecondary
+                                        )
+                                    }
+                                }
+                            }
+                            RamadanToggleRow(
+                                title = stringResource(R.string.radio_ramadan_fajr_title),
+                                subtitle = stringResource(R.string.radio_ramadan_fajr_subtitle),
+                                checked = radioSettings.ramadanFajrEnabled,
+                                testTag = "ramadan_radio_fajr_switch",
+                                onCheckedChange = { viewModel.setRadioRamadanFajrEnabled(it) }
+                            )
+                            HorizontalDivider(color = tokens.cardBorder)
+                            RamadanToggleRow(
+                                title = stringResource(R.string.radio_ramadan_maghrib_title),
+                                subtitle = stringResource(R.string.radio_ramadan_maghrib_subtitle),
+                                checked = radioSettings.ramadanMaghribEnabled,
+                                testTag = "ramadan_radio_maghrib_switch",
+                                onCheckedChange = { viewModel.setRadioRamadanMaghribEnabled(it) }
+                            )
+                            AnimatedVisibility(visible = radioSettings.ramadanFajrEnabled || radioSettings.ramadanMaghribEnabled) {
+                                Column {
+                                    HorizontalDivider(color = tokens.cardBorder)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 52.dp)
+                                            .clickable { showRadioDurationSheet = true }
+                                            .padding(vertical = 8.dp)
+                                            .testTag("ramadan_radio_duration_item"),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.radio_ramadan_duration_label),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = tokens.textPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                R.string.settings_pre_adhan_minutes_value,
+                                                radioSettings.ramadanDurationMinutes
+                                            ),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tokens.accentCyan
                                         )
                                     }
                                 }
@@ -514,6 +838,46 @@ fun RamadanSettingsScreen(
             testTagPrefix = "ramadan_qiyam_option",
             onSelect = { viewModel.setRamadanQiyamAfterIshaMinutes(it) },
             onDismiss = { showQiyamSheet = false }
+        )
+    }
+
+    if (showQiyamDndOffsetSheet) {
+        PrepLeadMinutesBottomSheet(
+            title = stringResource(R.string.ramadan_qiyam_dnd_offset_label),
+            selectedMinutes = qiyamDndOffset,
+            options = SettingsRepository.RAMADAN_QIYAM_OPTIONS,
+            testTagPrefix = "ramadan_qiyam_dnd_offset_option",
+            onSelect = { viewModel.setRamadanQiyamDndOffsetMinutes(it) },
+            onDismiss = { showQiyamDndOffsetSheet = false }
+        )
+    }
+
+    if (showQiyamDndDurationSheet) {
+        PrepLeadMinutesBottomSheet(
+            title = stringResource(R.string.ramadan_qiyam_dnd_duration_label),
+            selectedMinutes = qiyamDndDuration,
+            options = SettingsRepository.RAMADAN_QIYAM_DND_DURATION_OPTIONS,
+            testTagPrefix = "ramadan_qiyam_dnd_duration_option",
+            onSelect = { viewModel.setRamadanQiyamDndDurationMinutes(it) },
+            onDismiss = { showQiyamDndDurationSheet = false }
+        )
+    }
+
+    if (showRadioDurationSheet) {
+        PrepLeadMinutesBottomSheet(
+            title = stringResource(R.string.radio_ramadan_duration_label),
+            selectedMinutes = radioSettings.ramadanDurationMinutes,
+            options = SettingsRepository.RADIO_SLEEP_TIMER_OPTIONS,
+            testTagPrefix = "ramadan_radio_duration_option",
+            onSelect = { viewModel.setRadioRamadanDurationMinutes(it) },
+            onDismiss = { showRadioDurationSheet = false }
+        )
+    }
+
+    if (showFocusPermissionDialog) {
+        FocusModePermissionDialog(
+            onOpenSettings = { FocusModeHelper.openPermissionSettings(context) },
+            onDismiss = { showFocusPermissionDialog = false }
         )
     }
 }

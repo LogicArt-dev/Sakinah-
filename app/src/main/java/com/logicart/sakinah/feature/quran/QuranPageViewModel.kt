@@ -5,8 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.core.data.db.QuranBookmarkDao
 import com.logicart.sakinah.core.data.db.QuranBookmarkEntity
+import com.logicart.sakinah.core.data.prefs.QuranLastPosition
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.quran.DailyWirdUnit
+import com.logicart.sakinah.core.quran.PageTurnDirection
 import com.logicart.sakinah.core.quran.QuranDataLoader
+import com.logicart.sakinah.core.quran.QuranReadingMode
+import com.logicart.sakinah.core.quran.QuranReadingPreferences
 import com.logicart.sakinah.core.quran.QuranViewMode
 import com.logicart.sakinah.core.quran.TafseerLoader
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,7 +46,20 @@ class QuranPageViewModel @Inject constructor(
             initialValue = SettingsRepository.DEFAULT_QURAN_FONT_SIZE
         )
 
-    val bookmarkedKeys: StateFlow<Set<String>> = bookmarkDao.observeAll()
+    val readingPrefs: StateFlow<QuranReadingPreferences> = settingsRepository.quranReadingPreferences
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = QuranReadingPreferences()
+        )
+
+    val lastPosition: StateFlow<QuranLastPosition?> = settingsRepository.quranLastPosition
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val bookmarksList: StateFlow<List<QuranBookmarkEntity>> = bookmarkDao.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val bookmarkedKeys: StateFlow<Set<String>> = bookmarksList
         .map { list -> list.map { "${it.surahNumber}:${it.ayahNumber}" }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
@@ -55,6 +73,7 @@ class QuranPageViewModel @Inject constructor(
         if (page !in 1..604) return
         persistenceScope.launch {
             settingsRepository.setQuranLastPage(page)
+            settingsRepository.recordDailyWirdRead(pageNumber = page)
         }
     }
 
@@ -63,6 +82,7 @@ class QuranPageViewModel @Inject constructor(
             settingsRepository.setQuranViewMode(QuranViewMode.PAGE)
             if (page in 1..604) {
                 settingsRepository.setQuranLastPage(page)
+                settingsRepository.recordDailyWirdRead(pageNumber = page)
             }
         }
     }
@@ -74,6 +94,46 @@ class QuranPageViewModel @Inject constructor(
                 settingsRepository.setQuranLastPosition(surahNumber, ayahNumber)
             }
         }
+    }
+
+    fun setReadingMode(mode: QuranReadingMode) {
+        viewModelScope.launch { settingsRepository.setQuranReadingMode(mode) }
+    }
+
+    fun setPageTurnDirection(direction: PageTurnDirection) {
+        viewModelScope.launch { settingsRepository.setQuranPageTurnDirection(direction) }
+    }
+
+    fun setAllowRotation(allow: Boolean) {
+        viewModelScope.launch { settingsRepository.setQuranAllowRotation(allow) }
+    }
+
+    fun setAutoPageTurnEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setQuranAutoPageTurnEnabled(enabled) }
+    }
+
+    fun setAutoPageTurnSeconds(seconds: Int) {
+        viewModelScope.launch { settingsRepository.setQuranAutoPageTurnSeconds(seconds) }
+    }
+
+    fun setKeepScreenOn(keepOn: Boolean) {
+        viewModelScope.launch { settingsRepository.setQuranKeepScreenOn(keepOn) }
+    }
+
+    fun setNightAutoAtNight(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setQuranNightAutoAtNight(enabled) }
+    }
+
+    fun setMemoRepeatTarget(count: Int) {
+        viewModelScope.launch { settingsRepository.setQuranMemoRepeatTarget(count) }
+    }
+
+    fun toggleAyahMemorized(surahNumber: Int, ayahNumber: Int) {
+        viewModelScope.launch { settingsRepository.toggleAyahMemorized(surahNumber, ayahNumber) }
+    }
+
+    fun setDailyWirdTarget(unit: DailyWirdUnit, target: Int) {
+        viewModelScope.launch { settingsRepository.setDailyWirdTarget(unit, target) }
     }
 
     fun increaseFontSize() {

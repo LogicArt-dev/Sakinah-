@@ -23,9 +23,18 @@ class FocusModeEndReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 if (!settingsRepository.isFocusModeActive()) return@launch
-                FocusModeHelper.deactivateDnd(context)
                 settingsRepository.setFocusModeActive(false)
-                Timber.d("Focus Mode deactivated")
+                val managedEnd = settingsRepository.getDndManagedEndEpochMs()
+                val nowMs = System.currentTimeMillis()
+                val otherAppDndActive = settingsRepository.isFridayKhutbahDndActive() ||
+                    settingsRepository.isRamadanQiyamDndActive()
+                if (nowMs >= managedEnd - 5_000L && !otherAppDndActive) {
+                    FocusModeHelper.deactivateDnd(context)
+                    settingsRepository.setDndManagedEndEpochMs(0L)
+                    Timber.d("Focus Mode deactivated")
+                } else {
+                    Timber.i("Focus Mode ended, keeping DND active for merged window until %d", managedEnd)
+                }
             } catch (e: Exception) {
                 Timber.e(e, "FocusModeEndReceiver failed")
             } finally {

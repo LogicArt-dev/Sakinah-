@@ -456,6 +456,100 @@ class PrayerNotifier @Inject constructor(
         )
     }
 
+    fun notifyRamadanIftarDua() {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForRamadan()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "ramadan_iftar_dua", accentColor)
+        val title = context.getString(R.string.notif_ramadan_iftar_dua_title)
+        val body = context.getString(R.string.notif_ramadan_iftar_dua_body)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_AUDIO_REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 140L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_RAMADAN_IFTAR_DUA, notification)
+    }
+
+    fun notifyEidTakbeer(isAdha: Boolean) {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForRamadan()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "eid_takbeer", accentColor)
+        val title = context.getString(
+            if (isAdha) R.string.notif_eid_adha_takbeer_title else R.string.notif_eid_fitr_takbeer_title
+        )
+        val body = context.getString(R.string.notif_eid_takbeer_body)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_AUDIO_REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 180L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(if (isAdha) NOTIFICATION_ID_EID_ADHA_TAKBEER else NOTIFICATION_ID_EID_FITR_TAKBEER, notification)
+    }
+
+    fun notifyVoluntaryFast(fastTitle: String, dateLabel: String) {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForDailyDhikr()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "voluntary_fast", accentColor)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRE_ADHAN)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(fastTitle)
+            .setContentText(dateLabel)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(dateLabel))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 140L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_VOLUNTARY_FAST, notification)
+    }
+
+    fun notifyQuranRandom(title: String, ayahText: String) {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForSalawat()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "quran_random", accentColor)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_AUDIO_REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(ayahText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(ayahText))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 140L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_QURAN_RANDOM, notification)
+    }
+
     private fun postSafely(id: Int, notification: android.app.Notification) {
         try {
             manager.notify(id, notification)
@@ -516,6 +610,11 @@ class PrayerNotifier @Inject constructor(
         private const val NOTIFICATION_ID_FRIDAY_ADHAN_SECOND = 2209
         private const val NOTIFICATION_ID_POST_DUA_BASE = 2300
         private const val NOTIFICATION_ID_IQAMAH_BASE = 2350
+        private const val NOTIFICATION_ID_RAMADAN_IFTAR_DUA = 2400
+        private const val NOTIFICATION_ID_EID_FITR_TAKBEER = 2401
+        private const val NOTIFICATION_ID_EID_ADHA_TAKBEER = 2402
+        private const val NOTIFICATION_ID_VOLUNTARY_FAST = 2403
+        private const val NOTIFICATION_ID_QURAN_RANDOM = 2404
         private const val FULLSCREEN_REQUEST_CODE_BASE = 3000
         private const val STOP_FULLSCREEN_REQUEST_CODE_BASE = 3100
     }

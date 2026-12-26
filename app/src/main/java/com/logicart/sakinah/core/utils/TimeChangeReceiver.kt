@@ -5,13 +5,16 @@ import android.content.Context
 import android.content.Intent
 import com.logicart.sakinah.core.notifications.DailyDhikrScheduler
 import com.logicart.sakinah.core.notifications.DuhaReminderScheduler
+import com.logicart.sakinah.core.notifications.EidTakbeerScheduler
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.FridayScheduler
 import com.logicart.sakinah.core.notifications.OngoingPrayersNotifier
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
+import com.logicart.sakinah.core.notifications.QuranRandomScheduler
 import com.logicart.sakinah.core.notifications.RamadanScheduler
 import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
+import com.logicart.sakinah.core.notifications.VoluntaryFastingScheduler
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +52,15 @@ class TimeChangeReceiver : BroadcastReceiver() {
     lateinit var fridayScheduler: FridayScheduler
 
     @Inject
+    lateinit var eidTakbeerScheduler: EidTakbeerScheduler
+
+    @Inject
+    lateinit var voluntaryFastingScheduler: VoluntaryFastingScheduler
+
+    @Inject
+    lateinit var quranRandomScheduler: QuranRandomScheduler
+
+    @Inject
     lateinit var ongoingPrayersNotifier: OngoingPrayersNotifier
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -75,6 +87,12 @@ class TimeChangeReceiver : BroadcastReceiver() {
                     .onFailure { Timber.w(it, "Failed to reschedule Duha reminder on %s", action) }
                 runCatching { fridayScheduler.rescheduleAll() }
                     .onFailure { Timber.w(it, "Failed to reschedule Friday alarms on %s", action) }
+                runCatching { eidTakbeerScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Eid Takbeer alarms on %s", action) }
+                runCatching { voluntaryFastingScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Voluntary Fasting alarms on %s", action) }
+                runCatching { quranRandomScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Random Quran alarms on %s", action) }
                 runCatching { ongoingPrayersNotifier.refreshOrCancel() }
                     .onFailure { Timber.w(it, "Failed to refresh ongoing prayers notification on %s", action) }
                 runCatching { NextPrayerWidgetProvider.requestUpdate(context) }

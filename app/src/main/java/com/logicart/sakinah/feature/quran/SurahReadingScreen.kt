@@ -39,8 +39,10 @@ import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkRemove
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Share
@@ -105,9 +107,12 @@ import com.logicart.sakinah.R
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.design.QuranFontFamily
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.quran.MemorizationProgressLogic
+import com.logicart.sakinah.core.quran.NightModeHelper
 import com.logicart.sakinah.core.quran.PageMetadataLoader
 import com.logicart.sakinah.core.quran.QuranAyah
 import com.logicart.sakinah.core.quran.QuranFontChoice
+import com.logicart.sakinah.core.quran.QuranReadingMode
 import com.logicart.sakinah.core.quran.QuranSurah
 import com.logicart.sakinah.core.quran.WordSpacing
 import com.logicart.sakinah.core.ui.SakinahPatternBackground
@@ -116,6 +121,7 @@ import com.logicart.sakinah.core.utils.ArabicNumerals
 import com.logicart.sakinah.core.utils.WordSpacingHelper
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import java.time.LocalTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,24 +129,37 @@ fun SurahReadingScreen(
     onBack: () -> Unit,
     onNavigateToShareImage: (Int, Int) -> Unit,
     onSwitchToPageView: (Int) -> Unit = {},
+    onOpenSurahAyah: (Int, Int) -> Unit = { _, _ -> },
     viewModel: SurahReadingViewModel = hiltViewModel()
 ) {
     val contentState by viewModel.contentState.collectAsStateWithLifecycle()
     val fontSize by viewModel.fontSize.collectAsStateWithLifecycle()
     val wordSpacing by viewModel.wordSpacing.collectAsStateWithLifecycle()
     val fontFamilyChoice by viewModel.fontFamily.collectAsStateWithLifecycle()
+    val readingPrefs by viewModel.readingPrefs.collectAsStateWithLifecycle()
+    val bookmarksList by viewModel.bookmarksList.collectAsStateWithLifecycle()
     val bookmarkedAyahs by viewModel.bookmarkedAyahs.collectAsStateWithLifecycle()
     val tafseerState by viewModel.tafseerState.collectAsStateWithLifecycle()
     val colors = SakinahThemeExt.colors
+    val tokens = SakinahThemeExt.tokens
     val context = LocalContext.current
 
     var isFullscreen by remember { mutableStateOf(false) }
     var showOptionsSheet by remember { mutableStateOf(false) }
     var showJumpDialog by remember { mutableStateOf(false) }
+    var showReadingModeSheet by remember { mutableStateOf(false) }
+    var showWirdTargetDialog by remember { mutableStateOf(false) }
+    var assistantInitialAyah by remember { mutableStateOf<Int?>(null) }
     var jumpRequest by remember { mutableStateOf<Pair<Int, Long>?>(null) }
     var currentVisibleAyah by remember(viewModel.surahNumber, viewModel.initialAyah) {
         mutableIntStateOf(viewModel.initialAyah)
     }
+    var memoCurrentRepeat by remember { mutableIntStateOf(0) }
+    var memoHideText by remember { mutableStateOf(false) }
+    var revealedAyahs by remember { mutableStateOf(emptySet<Int>()) }
+    var reviewBookmarkIdx by remember { mutableIntStateOf(0) }
+
+    KeepScreenOnEffect(enabled = readingPrefs.keepScreenOn)
 
     val loadedSurah = (contentState as? SurahReadingContentState.Success)?.surah
     val decreaseDesc = stringResource(R.string.quran_font_size_decrease)
@@ -149,6 +168,37 @@ fun SurahReadingScreen(
         QuranFontFamily
     } else {
         FontFamily.Default
+    }
+    val effectiveFontSize = if (readingPrefs.readingMode == QuranReadingMode.ROAD) {
+        maxOf(fontSize, 28f)
+    } else {
+        fontSize
+    }
+    val isNightOverlayActive = NightModeHelper.isNightOverlayActive(
+        mode = readingPrefs.readingMode,
+        autoAtNight = readingPrefs.nightAutoAtNight,
+        hourOfDay = LocalTime.now().hour
+    )
+    val safeReviewIndex = if (bookmarksList.isNotEmpty()) {
+        reviewBookmarkIdx.coerceIn(0, bookmarksList.lastIndex)
+    } else {
+        0
+    }
+    val activeReviewBookmark = if (readingPrefs.readingMode == QuranReadingMode.REVIEW) {
+        bookmarksList.getOrNull(safeReviewIndex)
+    } else {
+        null
+    }
+    val highlightedReviewAyah = if (activeReviewBookmark?.surahNumber == viewModel.surahNumber) {
+        activeReviewBookmark.ayahNumber
+    } else {
+        null
+    }
+    val memorizedAyahsInSurah = remember(readingPrefs.memorizedAyahKeys, viewModel.surahNumber) {
+        MemorizationProgressLogic.memorizedAyahsInSurah(
+            keys = readingPrefs.memorizedAyahKeys,
+            surahNumber = viewModel.surahNumber
+        )
     }
 
     Scaffold(
@@ -171,15 +221,17 @@ fun SurahReadingScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(
-                                    text = "${loadedSurah.nameLatin} · ${
-                                        stringResource(R.string.quran_verses_count, loadedSurah.ayahCount)
-                                    }",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.muted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                if (readingPrefs.readingMode != QuranReadingMode.ROAD) {
+                                    Text(
+                                        text = "${loadedSurah.nameLatin} · ${
+                                            stringResource(R.string.quran_verses_count, loadedSurah.ayahCount)
+                                        }",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.muted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         } else {
                             Text(
@@ -235,6 +287,32 @@ fun SurahReadingScreen(
                                     MaterialTheme.colorScheme.onBackground
                                 } else {
                                     colors.muted.copy(alpha = 0.4f)
+                                }
+                            )
+                        }
+                        if (loadedSurah != null) {
+                            IconButton(
+                                onClick = { assistantInitialAyah = currentVisibleAyah },
+                                modifier = Modifier.testTag("quran_recitation_review_topbar_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Mic,
+                                    contentDescription = stringResource(R.string.quran_recitation_review_title),
+                                    tint = tokens.accentCyan
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { showReadingModeSheet = true },
+                            modifier = Modifier.testTag("quran_reading_mode_button")
+                        ) {
+                            Icon(
+                                imageVector = readingModeIcon(readingPrefs.readingMode),
+                                contentDescription = stringResource(R.string.quran_reading_mode_title),
+                                tint = if (readingPrefs.readingMode == QuranReadingMode.NORMAL) {
+                                    MaterialTheme.colorScheme.onBackground
+                                } else {
+                                    tokens.accentCyan
                                 }
                             )
                         }
@@ -335,27 +413,132 @@ fun SurahReadingScreen(
                 }
 
                 is SurahReadingContentState.Success -> {
-                    SurahReadingContent(
-                        surah = state.surah,
-                        initialAyah = viewModel.initialAyah,
-                        fontSize = fontSize,
-                        fontFamily = resolvedFontFamily,
-                        wordSpacing = wordSpacing,
-                        bookmarkedAyahs = bookmarkedAyahs,
-                        jumpRequest = jumpRequest,
-                        onToggleFullscreen = { isFullscreen = !isFullscreen },
-                        onCopyAyah = { ayah -> copyAyahToClipboard(context, ayah.text) },
-                        onViewTafseer = { ayah -> viewModel.openTafseer(ayah) },
-                        onShareAyah = { ayah -> shareAyahText(context, state.surah, ayah) },
-                        onShareAyahImage = { ayah -> onNavigateToShareImage(state.surah.number, ayah.number) },
-                        onToggleBookmark = { ayahNumber -> viewModel.toggleBookmark(ayahNumber) },
-                        onSaveLastRead = { ayahNumber ->
-                            currentVisibleAyah = ayahNumber
-                            viewModel.saveLastRead(ayahNumber)
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (!isFullscreen) {
+                            when (readingPrefs.readingMode) {
+                                QuranReadingMode.MEMORIZATION -> {
+                                    MemorizationModeBar(
+                                        repeatTarget = readingPrefs.memoRepeatTarget,
+                                        currentRepeat = memoCurrentRepeat,
+                                        hideText = memoHideText,
+                                        repeatPageLock = null,
+                                        memorizedCountLabel = stringResource(
+                                            R.string.quran_memo_progress_summary,
+                                            memorizedAyahsInSurah.size,
+                                            state.surah.ayahCount
+                                        ),
+                                        isCurrentMemorized = currentVisibleAyah in memorizedAyahsInSurah,
+                                        onStepRepeat = {
+                                            memoCurrentRepeat = if (memoCurrentRepeat >= readingPrefs.memoRepeatTarget) 1
+                                            else memoCurrentRepeat + 1
+                                        },
+                                        onResetRepeat = { memoCurrentRepeat = 0 },
+                                        onSelectRepeatTarget = { target ->
+                                            viewModel.setMemoRepeatTarget(target)
+                                            memoCurrentRepeat = 0
+                                        },
+                                        onToggleHideText = {
+                                            memoHideText = !memoHideText
+                                            revealedAyahs = emptySet()
+                                        },
+                                        onToggleMarkMemorized = {
+                                            viewModel.toggleAyahMemorized(currentVisibleAyah)
+                                        },
+                                        onOpenRecitationReview = {
+                                            assistantInitialAyah = currentVisibleAyah
+                                        }
+                                    )
+                                }
+                                QuranReadingMode.REVIEW -> {
+                                    val bm = activeReviewBookmark
+                                    val label = if (bm != null) {
+                                        stringResource(R.string.quran_bookmark_label, bm.surahNumber, bm.ayahNumber)
+                                    } else {
+                                        stringResource(
+                                            R.string.quran_surah_ayah_format,
+                                            state.surah.name,
+                                            currentVisibleAyah
+                                        )
+                                    }
+                                    ReviewModeBar(
+                                        bookmarkCount = bookmarksList.size,
+                                        currentIndex = safeReviewIndex,
+                                        label = label,
+                                        onPrevBookmark = {
+                                            if (bookmarksList.isNotEmpty()) {
+                                                val nextIdx = (safeReviewIndex - 1 + bookmarksList.size) % bookmarksList.size
+                                                reviewBookmarkIdx = nextIdx
+                                                val target = bookmarksList[nextIdx]
+                                                if (target.surahNumber == state.surah.number) {
+                                                    jumpRequest = target.ayahNumber to System.nanoTime()
+                                                } else {
+                                                    onOpenSurahAyah(target.surahNumber, target.ayahNumber)
+                                                }
+                                            }
+                                        },
+                                        onNextBookmark = {
+                                            if (bookmarksList.isNotEmpty()) {
+                                                val nextIdx = (safeReviewIndex + 1) % bookmarksList.size
+                                                reviewBookmarkIdx = nextIdx
+                                                val target = bookmarksList[nextIdx]
+                                                if (target.surahNumber == state.surah.number) {
+                                                    jumpRequest = target.ayahNumber to System.nanoTime()
+                                                } else {
+                                                    onOpenSurahAyah(target.surahNumber, target.ayahNumber)
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                                QuranReadingMode.DAILY_WIRD -> {
+                                    DailyWirdBar(
+                                        prefs = readingPrefs,
+                                        onConfigureTarget = { showWirdTargetDialog = true }
+                                    )
+                                }
+                                else -> Unit
+                            }
                         }
-                    )
+
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            SurahReadingContent(
+                                surah = state.surah,
+                                initialAyah = viewModel.initialAyah,
+                                fontSize = effectiveFontSize,
+                                fontFamily = resolvedFontFamily,
+                                wordSpacing = wordSpacing,
+                                bookmarkedAyahs = bookmarkedAyahs,
+                                memorizedAyahs = memorizedAyahsInSurah,
+                                hideTextForMemo = readingPrefs.readingMode == QuranReadingMode.MEMORIZATION && memoHideText,
+                                revealedAyahs = revealedAyahs,
+                                highlightedReviewAyah = highlightedReviewAyah,
+                                jumpRequest = jumpRequest,
+                                onToggleFullscreen = { isFullscreen = !isFullscreen },
+                                onToggleRevealAyah = { ayahNum ->
+                                    revealedAyahs = if (ayahNum in revealedAyahs) {
+                                        revealedAyahs - ayahNum
+                                    } else {
+                                        revealedAyahs + ayahNum
+                                    }
+                                },
+                                onToggleMemorized = { ayahNum -> viewModel.toggleAyahMemorized(ayahNum) },
+                                onRecitationReview = { ayah -> assistantInitialAyah = ayah.number },
+                                onCopyAyah = { ayah -> copyAyahToClipboard(context, ayah.text) },
+                                onViewTafseer = { ayah -> viewModel.openTafseer(ayah) },
+                                onShareAyah = { ayah -> shareAyahText(context, state.surah, ayah) },
+                                onShareAyahImage = { ayah -> onNavigateToShareImage(state.surah.number, ayah.number) },
+                                onToggleBookmark = { ayahNumber -> viewModel.toggleBookmark(ayahNumber) },
+                                onSaveLastRead = { ayahNumber ->
+                                    currentVisibleAyah = ayahNumber
+                                    viewModel.saveLastRead(ayahNumber)
+                                }
+                            )
+                        }
+                    }
                 }
             }
+
+            NightReadingOverlay(visible = isNightOverlayActive)
         }
     }
 
@@ -407,6 +590,25 @@ fun SurahReadingScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(text = stringResource(R.string.quran_jump_to_ayah))
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = {
+                            showOptionsSheet = false
+                            assistantInitialAyah = currentVisibleAyah
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("quran_recitation_review_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Mic,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = stringResource(R.string.quran_recitation_review_title))
+                    }
                 }
             }
         }
@@ -435,6 +637,40 @@ fun SurahReadingScreen(
             onDismiss = { viewModel.closeTafseer() }
         )
     }
+
+    if (showReadingModeSheet) {
+        ReadingModeBottomSheet(
+            prefs = readingPrefs,
+            showPageReaderControls = false,
+            onSelectMode = { viewModel.setReadingMode(it) },
+            onSelectDirection = { viewModel.setPageTurnDirection(it) },
+            onToggleAllowRotation = {},
+            onToggleAutoTurn = {},
+            onSelectAutoTurnSpeed = {},
+            onToggleKeepScreenOn = { viewModel.setKeepScreenOn(it) },
+            onToggleNightAuto = { viewModel.setNightAutoAtNight(it) },
+            onOpenWirdTargetDialog = { showWirdTargetDialog = true },
+            onDismiss = { showReadingModeSheet = false }
+        )
+    }
+
+    if (showWirdTargetDialog) {
+        DailyWirdTargetDialog(
+            currentUnit = readingPrefs.wirdUnit,
+            currentTarget = readingPrefs.wirdTarget,
+            onConfirm = { unit, target -> viewModel.setDailyWirdTarget(unit, target) },
+            onDismiss = { showWirdTargetDialog = false }
+        )
+    }
+
+    val assistantAyah = assistantInitialAyah
+    if (assistantAyah != null && loadedSurah != null) {
+        MemorizationAssistantSheet(
+            surah = loadedSurah,
+            initialAyahNumber = assistantAyah,
+            onDismiss = { assistantInitialAyah = null }
+        )
+    }
 }
 
 @Composable
@@ -445,8 +681,15 @@ private fun SurahReadingContent(
     fontFamily: FontFamily,
     wordSpacing: WordSpacing,
     bookmarkedAyahs: Set<Int>,
+    memorizedAyahs: Set<Int>,
+    hideTextForMemo: Boolean,
+    revealedAyahs: Set<Int>,
+    highlightedReviewAyah: Int?,
     jumpRequest: Pair<Int, Long>?,
     onToggleFullscreen: () -> Unit,
+    onToggleRevealAyah: (Int) -> Unit,
+    onToggleMemorized: (Int) -> Unit,
+    onRecitationReview: (QuranAyah) -> Unit,
     onCopyAyah: (QuranAyah) -> Unit,
     onViewTafseer: (QuranAyah) -> Unit,
     onShareAyah: (QuranAyah) -> Unit,
@@ -570,6 +813,7 @@ private fun SurahReadingContent(
                     key = { _, ayah -> ayah.number }
                 ) { index, ayah ->
                     val quranAccent = if (tokens.isArtMode) tokens.accentGold else tokens.accentWarm
+                    val isAyahHidden = hideTextForMemo && ayah.number !in revealedAyahs
                     AyahRow(
                         ayah = ayah,
                         badgeColor = quranAccent,
@@ -577,12 +821,20 @@ private fun SurahReadingContent(
                         fontFamily = fontFamily,
                         wordSpacing = wordSpacing,
                         isBookmarked = ayah.number in bookmarkedAyahs,
-                        onToggleFullscreen = onToggleFullscreen,
+                        isMemorized = ayah.number in memorizedAyahs,
+                        isTextHidden = isAyahHidden,
+                        isHighlightedReview = highlightedReviewAyah == ayah.number,
+                        onRowTap = {
+                            if (hideTextForMemo) onToggleRevealAyah(ayah.number)
+                            else onToggleFullscreen()
+                        },
                         onCopy = { onCopyAyah(ayah) },
                         onViewTafseer = { onViewTafseer(ayah) },
                         onShare = { onShareAyah(ayah) },
                         onShareImage = { onShareAyahImage(ayah) },
-                        onToggleBookmark = { onToggleBookmark(ayah.number) }
+                        onToggleBookmark = { onToggleBookmark(ayah.number) },
+                        onToggleMemorized = { onToggleMemorized(ayah.number) },
+                        onRecitationReview = { onRecitationReview(ayah) }
                     )
                     if (index < surah.ayahs.lastIndex) {
                         HorizontalDivider(
@@ -605,12 +857,17 @@ private fun AyahRow(
     fontFamily: FontFamily,
     wordSpacing: WordSpacing,
     isBookmarked: Boolean,
-    onToggleFullscreen: () -> Unit,
+    isMemorized: Boolean,
+    isTextHidden: Boolean,
+    isHighlightedReview: Boolean,
+    onRowTap: () -> Unit,
     onCopy: () -> Unit,
     onViewTafseer: () -> Unit,
     onShare: () -> Unit,
     onShareImage: () -> Unit,
-    onToggleBookmark: () -> Unit
+    onToggleBookmark: () -> Unit,
+    onToggleMemorized: () -> Unit,
+    onRecitationReview: () -> Unit
 ) {
     val badgeContentDesc = stringResource(R.string.quran_ayah_badge_cd, ayah.number)
     val tokens = SakinahThemeExt.tokens
@@ -625,7 +882,12 @@ private fun AyahRow(
     var lastTouchOffset by remember { mutableStateOf(Offset.Zero) }
     var rowHeightPx by remember { mutableIntStateOf(0) }
 
-    Box(
+    Surface(
+        color = if (isHighlightedReview) {
+            tokens.accentMagenta.copy(alpha = 0.14f)
+        } else {
+            androidx.compose.ui.graphics.Color.Transparent
+        },
         modifier = Modifier
             .fillMaxWidth()
             .onSizeChanged { rowHeightPx = it.height }
@@ -641,7 +903,7 @@ private fun AyahRow(
                 }
             }
             .combinedClickable(
-                onClick = onToggleFullscreen,
+                onClick = onRowTap,
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     showMenu = true
@@ -656,17 +918,27 @@ private fun AyahRow(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                Text(
-                    text = displayText,
-                    fontFamily = fontFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = fontSize.sp,
-                    lineHeight = (fontSize * 1.8f * wordSpacing.multiplier).sp,
-                    textAlign = TextAlign.Right,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.weight(1f)
-                )
-                if (showBadge || isBookmarked) {
+                if (isTextHidden) {
+                    Text(
+                        text = stringResource(R.string.quran_memo_tap_to_reveal),
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Right,
+                        color = tokens.accentCyan.copy(alpha = 0.85f),
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    Text(
+                        text = displayText,
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = fontSize.sp,
+                        lineHeight = (fontSize * 1.8f * wordSpacing.multiplier).sp,
+                        textAlign = TextAlign.Right,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (showBadge || isBookmarked || isMemorized) {
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -703,6 +975,17 @@ private fun AyahRow(
                                 modifier = Modifier
                                     .size(18.dp)
                                     .testTag("quran_ayah_bookmarked_${ayah.number}")
+                            )
+                        }
+                        if (isMemorized) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = stringResource(R.string.quran_memo_memorized_badge),
+                                tint = tokens.accentSuccess,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .testTag("quran_ayah_memorized_${ayah.number}")
                             )
                         }
                     }
@@ -742,6 +1025,35 @@ private fun AyahRow(
                     onViewTafseer()
                 },
                 modifier = Modifier.testTag("quran_context_tafseer_${ayah.number}")
+            )
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.quran_recitation_review_title)) },
+                leadingIcon = {
+                    Icon(imageVector = Icons.Outlined.Mic, contentDescription = null)
+                },
+                onClick = {
+                    showMenu = false
+                    onRecitationReview()
+                },
+                modifier = Modifier.testTag("quran_context_recitation_${ayah.number}")
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = stringResource(
+                            if (isMemorized) R.string.quran_memo_memorized_badge
+                            else R.string.quran_memo_mark_memorized
+                        )
+                    )
+                },
+                leadingIcon = {
+                    Icon(imageVector = Icons.Outlined.CheckCircle, contentDescription = null)
+                },
+                onClick = {
+                    showMenu = false
+                    onToggleMemorized()
+                },
+                modifier = Modifier.testTag("quran_context_memorized_${ayah.number}")
             )
             DropdownMenuItem(
                 text = { Text(text = stringResource(R.string.quran_share)) },

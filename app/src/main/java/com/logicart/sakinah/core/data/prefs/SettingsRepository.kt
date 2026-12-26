@@ -8,7 +8,14 @@ import com.logicart.sakinah.core.occasions.OccasionPrefs
 import com.logicart.sakinah.core.prayer.AsrMadhab
 import com.logicart.sakinah.core.prayer.PrayerMethod
 import com.logicart.sakinah.core.prayer.PrayerName
+import com.logicart.sakinah.core.quran.AutoPageTurnLogic
+import com.logicart.sakinah.core.quran.DailyWirdLogic
+import com.logicart.sakinah.core.quran.DailyWirdUnit
+import com.logicart.sakinah.core.quran.MemorizationProgressLogic
+import com.logicart.sakinah.core.quran.PageTurnDirection
 import com.logicart.sakinah.core.quran.QuranFontChoice
+import com.logicart.sakinah.core.quran.QuranReadingMode
+import com.logicart.sakinah.core.quran.QuranReadingPreferences
 import com.logicart.sakinah.core.quran.QuranViewMode
 import com.logicart.sakinah.core.quran.WordSpacing
 import com.logicart.sakinah.core.utils.IslamicDateHelper
@@ -45,6 +52,51 @@ data class FridaySettings(
     val khutbahDndEnabled: Boolean = false,
     val khutbahDndDurationMinutes: Int = SettingsRepository.DEFAULT_FRIDAY_KHUTBAH_DURATION_MINUTES,
     val khutbahDndStartOffsetMinutes: Int = SettingsRepository.DEFAULT_FRIDAY_KHUTBAH_OFFSET_MINUTES
+)
+
+enum class EidAdhaTakbeerFrequency {
+    AFTER_EACH_PRAYER,
+    EVERY_2_HOURS,
+    ONCE_DAILY
+}
+
+enum class VoluntaryFastType(val code: Int, val audioKey: String) {
+    SHAWWAL_SIX(0, "fast_shawwal"),
+    TASUA_ASHURA(1, "fast_tasua_ashura"),
+    MONDAY_THURSDAY(2, "fast_mon_thu"),
+    DAWUD(3, "fast_dawud"),
+    DHUL_HIJJAH_NINE(4, "fast_dhul_hijjah_nine"),
+    ARAFAH(5, "fast_arafah"),
+    WHITE_DAYS(6, "fast_white_days")
+}
+
+data class VoluntaryFastingSettings(
+    val enabledTypes: Set<VoluntaryFastType> = emptySet(),
+    val reminderHour: Int = SettingsRepository.DEFAULT_FAST_REMINDER_HOUR,
+    val reminderMinute: Int = SettingsRepository.DEFAULT_FAST_REMINDER_MINUTE
+)
+
+data class RadioSettings(
+    val loopEnabled: Boolean = true,
+    val shuffleEnabled: Boolean = false,
+    val volume: Float = 0.85f,
+    val ramadanFajrEnabled: Boolean = false,
+    val ramadanMaghribEnabled: Boolean = false,
+    val ramadanDurationMinutes: Int = SettingsRepository.DEFAULT_RADIO_RAMADAN_DURATION_MINUTES
+)
+
+data class RuqyahSettings(
+    val lastPositionMs: Long = 0L,
+    val loopEnabled: Boolean = false,
+    val playbackSpeed: Float = 1.0f
+)
+
+data class QuranRandomSettings(
+    val enabled: Boolean = false,
+    val intervalMinutes: Int = SettingsRepository.DEFAULT_SALAWAT_INTERVAL_MINUTES,
+    val startHour: Int = SettingsRepository.DEFAULT_SALAWAT_START_HOUR,
+    val endHour: Int = SettingsRepository.DEFAULT_SALAWAT_END_HOUR,
+    val selectedFilters: Set<String> = emptySet()
 )
 
 @Singleton
@@ -197,6 +249,90 @@ class SettingsRepository @Inject constructor(
         )
     }
 
+    // Phase 24: Ramadan Extras
+    val ramadanIftarDuaEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_IFTAR_DUA_ENABLED] ?: true }
+    val ramadanQiyamDndEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_QIYAM_DND_ENABLED] ?: false }
+    val ramadanQiyamDndOffsetMinutes: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.RAMADAN_QIYAM_DND_OFFSET_MINUTES] ?: DEFAULT_RAMADAN_QIYAM_MINUTES).coerceIn(15, 60) }
+    val ramadanQiyamDndDurationMinutes: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.RAMADAN_QIYAM_DND_DURATION_MINUTES] ?: DEFAULT_RAMADAN_QIYAM_DND_DURATION_MINUTES).coerceIn(30, 120) }
+    val ramadanTawashihFajrEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_TAWASHIH_FAJR_ENABLED] ?: false }
+    val ramadanTawashihMaghribEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_TAWASHIH_MAGHRIB_ENABLED] ?: false }
+    val ramadanTawashihAfterAdhan: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_TAWASHIH_AFTER_ADHAN] ?: true }
+
+    // Phase 24: Eid Takbeer
+    val eidFitrTakbeerEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.EID_FITR_TAKBEER_ENABLED] ?: false }
+    val eidAdhaTakbeerEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.EID_ADHA_TAKBEER_ENABLED] ?: false }
+    val eidAdhaTakbeerFrequency: Flow<EidAdhaTakbeerFrequency> = dataStore.data.map { prefs ->
+        prefs[PreferenceKeys.EID_ADHA_TAKBEER_FREQUENCY]?.let {
+            runCatching { EidAdhaTakbeerFrequency.valueOf(it) }.getOrDefault(EidAdhaTakbeerFrequency.AFTER_EACH_PRAYER)
+        } ?: EidAdhaTakbeerFrequency.AFTER_EACH_PRAYER
+    }
+
+    // Phase 24: Voluntary Fasting
+    val voluntaryFastingSettings: Flow<VoluntaryFastingSettings> = dataStore.data.map { prefs ->
+        val set = mutableSetOf<VoluntaryFastType>()
+        if (prefs[PreferenceKeys.FAST_SHAWWAL_ENABLED] == true) set.add(VoluntaryFastType.SHAWWAL_SIX)
+        if (prefs[PreferenceKeys.FAST_TASUA_ASHURA_ENABLED] == true) set.add(VoluntaryFastType.TASUA_ASHURA)
+        if (prefs[PreferenceKeys.FAST_MON_THU_ENABLED] == true) set.add(VoluntaryFastType.MONDAY_THURSDAY)
+        if (prefs[PreferenceKeys.FAST_DAWUD_ENABLED] == true) set.add(VoluntaryFastType.DAWUD)
+        if (prefs[PreferenceKeys.FAST_DHUL_HIJJAH_NINE_ENABLED] == true) set.add(VoluntaryFastType.DHUL_HIJJAH_NINE)
+        if (prefs[PreferenceKeys.FAST_ARAFAH_ENABLED] == true) set.add(VoluntaryFastType.ARAFAH)
+        if (prefs[PreferenceKeys.FAST_WHITE_DAYS_ENABLED] == true) set.add(VoluntaryFastType.WHITE_DAYS)
+        VoluntaryFastingSettings(
+            enabledTypes = set,
+            reminderHour = (prefs[PreferenceKeys.FAST_REMINDER_HOUR] ?: DEFAULT_FAST_REMINDER_HOUR).coerceIn(0, 23),
+            reminderMinute = (prefs[PreferenceKeys.FAST_REMINDER_MINUTE] ?: DEFAULT_FAST_REMINDER_MINUTE).coerceIn(0, 59)
+        )
+    }
+
+    // Phase 24: Offline Quran Radio
+    val radioSettings: Flow<RadioSettings> = dataStore.data.map { prefs ->
+        RadioSettings(
+            loopEnabled = prefs[PreferenceKeys.RADIO_LOOP_ENABLED] ?: true,
+            shuffleEnabled = prefs[PreferenceKeys.RADIO_SHUFFLE_ENABLED] ?: false,
+            volume = (prefs[PreferenceKeys.RADIO_VOLUME] ?: 0.85f).coerceIn(0f, 1f),
+            ramadanFajrEnabled = prefs[PreferenceKeys.RADIO_RAMADAN_FAJR_ENABLED] ?: false,
+            ramadanMaghribEnabled = prefs[PreferenceKeys.RADIO_RAMADAN_MAGHRIB_ENABLED] ?: false,
+            ramadanDurationMinutes = (prefs[PreferenceKeys.RADIO_RAMADAN_DURATION_MINUTES] ?: DEFAULT_RADIO_RAMADAN_DURATION_MINUTES).coerceIn(10, 60)
+        )
+    }
+
+    // Phase 24: Ruqyah Maher
+    val ruqyahSettings: Flow<RuqyahSettings> = dataStore.data.map { prefs ->
+        RuqyahSettings(
+            lastPositionMs = (prefs[PreferenceKeys.RUQYAH_LAST_POSITION_MS] ?: 0L).coerceAtLeast(0L),
+            loopEnabled = prefs[PreferenceKeys.RUQYAH_LOOP_ENABLED] ?: false,
+            playbackSpeed = (prefs[PreferenceKeys.RUQYAH_PLAYBACK_SPEED] ?: 1.0f).coerceIn(0.75f, 1.5f)
+        )
+    }
+
+    // Phase 24: Random Quran Audio Notifications
+    val quranRandomSettings: Flow<QuranRandomSettings> = dataStore.data.map { prefs ->
+        val start = (prefs[PreferenceKeys.QURAN_RANDOM_START_HOUR] ?: DEFAULT_SALAWAT_START_HOUR).coerceIn(0, 22)
+        val end = (prefs[PreferenceKeys.QURAN_RANDOM_END_HOUR] ?: DEFAULT_SALAWAT_END_HOUR).coerceIn(start + 1, 23)
+        val rawFilters = prefs[PreferenceKeys.QURAN_RANDOM_FILTER_CATEGORIES].orEmpty()
+        val parsedFilters = if (rawFilters.isBlank()) {
+            emptySet()
+        } else {
+            rawFilters.split('|').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        }
+        QuranRandomSettings(
+            enabled = prefs[PreferenceKeys.QURAN_RANDOM_ENABLED] ?: false,
+            intervalMinutes = (prefs[PreferenceKeys.QURAN_RANDOM_INTERVAL_MINUTES] ?: DEFAULT_SALAWAT_INTERVAL_MINUTES).coerceIn(3, 60),
+            startHour = start,
+            endHour = end,
+            selectedFilters = parsedFilters
+        )
+    }
+
     // Pre-Prayer Preparation Reminders
     val prepRemindersEnabled: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.PREP_REMINDERS_ENABLED] ?: false }
@@ -250,6 +386,67 @@ class SettingsRepository @Inject constructor(
     }
     val quranLastPage: Flow<Int> =
         dataStore.data.map { (it[PreferenceKeys.QURAN_LAST_PAGE] ?: 1).coerceIn(1, 604) }
+
+    val quranReadingPreferences: Flow<QuranReadingPreferences> = dataStore.data.map { prefs ->
+        val mode = prefs[PreferenceKeys.QURAN_READING_MODE]?.let {
+            runCatching { QuranReadingMode.valueOf(it) }.getOrDefault(QuranReadingMode.NORMAL)
+        } ?: QuranReadingMode.NORMAL
+        val direction = prefs[PreferenceKeys.QURAN_PAGE_TURN_DIRECTION]?.let {
+            runCatching { PageTurnDirection.valueOf(it) }.getOrDefault(PageTurnDirection.HORIZONTAL)
+        } ?: PageTurnDirection.HORIZONTAL
+        val unit = prefs[PreferenceKeys.QURAN_WIRD_UNIT]?.let {
+            runCatching { DailyWirdUnit.valueOf(it) }.getOrDefault(DailyWirdUnit.PAGES)
+        } ?: DailyWirdUnit.PAGES
+        val defaultTarget = if (unit == DailyWirdUnit.PAGES) 2 else 20
+        val target = DailyWirdLogic.sanitizeTarget(
+            unit = unit,
+            rawTarget = prefs[PreferenceKeys.QURAN_WIRD_TARGET] ?: defaultTarget
+        )
+        val storedDate = prefs[PreferenceKeys.QURAN_WIRD_DATE_ISO] ?: ""
+        val todayIso = LocalDate.now().toString()
+        val storedPages = prefs[PreferenceKeys.QURAN_WIRD_PAGES_READ]
+            ?.split(",")
+            ?.mapNotNull { it.trim().toIntOrNull() }
+            ?.toSet()
+            ?: emptySet()
+        val storedAyahs = prefs[PreferenceKeys.QURAN_WIRD_AYAHS_READ]
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            ?.toSet()
+            ?: emptySet()
+        val (pagesToday, ayahsToday) = DailyWirdLogic.resolveForDate(
+            storedDateIso = storedDate,
+            todayIso = todayIso,
+            storedPages = storedPages,
+            storedAyahs = storedAyahs
+        )
+        val memoKeys = prefs[PreferenceKeys.QURAN_MEMO_PROGRESS_KEYS]
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            ?.toSet()
+            ?: emptySet()
+
+        QuranReadingPreferences(
+            readingMode = mode,
+            pageTurnDirection = direction,
+            allowRotation = prefs[PreferenceKeys.QURAN_ALLOW_ROTATION] ?: false,
+            autoPageTurnEnabled = prefs[PreferenceKeys.QURAN_AUTO_PAGE_TURN_ENABLED] ?: false,
+            autoPageTurnSeconds = AutoPageTurnLogic.sanitizeSpeedSeconds(
+                prefs[PreferenceKeys.QURAN_AUTO_PAGE_TURN_SECONDS] ?: AutoPageTurnLogic.DEFAULT_SPEED_SECONDS
+            ),
+            keepScreenOn = prefs[PreferenceKeys.QURAN_KEEP_SCREEN_ON] ?: true,
+            nightAutoAtNight = prefs[PreferenceKeys.QURAN_NIGHT_AUTO_AT_NIGHT] ?: false,
+            memoRepeatTarget = (prefs[PreferenceKeys.QURAN_MEMO_REPEAT_TARGET] ?: 3).coerceIn(3, 10),
+            memorizedAyahKeys = memoKeys,
+            wirdUnit = unit,
+            wirdTarget = target,
+            wirdDateIso = todayIso,
+            wirdPagesRead = pagesToday,
+            wirdAyahsRead = ayahsToday
+        )
+    }
 
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[PreferenceKeys.THEME_MODE] = mode.name }
@@ -603,6 +800,150 @@ class SettingsRepository @Inject constructor(
     suspend fun getHijriDayOffset(): Int = hijriDayOffset.first()
     suspend fun isShowCalendarOnHome(): Boolean = showCalendarOnHome.first()
 
+    // Phase 24 getters & setters
+    suspend fun isRamadanIftarDuaEnabled(): Boolean = ramadanIftarDuaEnabled.first()
+    suspend fun setRamadanIftarDuaEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_IFTAR_DUA_ENABLED] = enabled }
+    }
+
+    suspend fun getRamadanIftarDuaPlayedDate(): String =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_IFTAR_DUA_PLAYED_DATE].orEmpty() }.first()
+
+    suspend fun setRamadanIftarDuaPlayedDate(dateIso: String) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_IFTAR_DUA_PLAYED_DATE] = dateIso }
+    }
+
+    suspend fun isRamadanQiyamDndEnabled(): Boolean = ramadanQiyamDndEnabled.first()
+    suspend fun setRamadanQiyamDndEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_QIYAM_DND_ENABLED] = enabled }
+    }
+
+    suspend fun getRamadanQiyamDndOffsetMinutes(): Int = ramadanQiyamDndOffsetMinutes.first()
+    suspend fun setRamadanQiyamDndOffsetMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_QIYAM_DND_OFFSET_MINUTES] = minutes.coerceIn(15, 60) }
+    }
+
+    suspend fun getRamadanQiyamDndDurationMinutes(): Int = ramadanQiyamDndDurationMinutes.first()
+    suspend fun setRamadanQiyamDndDurationMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_QIYAM_DND_DURATION_MINUTES] = minutes.coerceIn(30, 120) }
+    }
+
+    suspend fun isRamadanQiyamDndActive(): Boolean =
+        dataStore.data.map { it[PreferenceKeys.RAMADAN_QIYAM_DND_ACTIVE] ?: false }.first()
+
+    suspend fun setRamadanQiyamDndActive(active: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_QIYAM_DND_ACTIVE] = active }
+    }
+
+    suspend fun getDndManagedEndEpochMs(): Long =
+        dataStore.data.map { it[PreferenceKeys.DND_MANAGED_END_EPOCH_MS] ?: 0L }.first()
+
+    suspend fun setDndManagedEndEpochMs(epochMs: Long) {
+        dataStore.edit { it[PreferenceKeys.DND_MANAGED_END_EPOCH_MS] = epochMs.coerceAtLeast(0L) }
+    }
+
+    suspend fun isRamadanTawashihFajrEnabled(): Boolean = ramadanTawashihFajrEnabled.first()
+    suspend fun setRamadanTawashihFajrEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_TAWASHIH_FAJR_ENABLED] = enabled }
+    }
+
+    suspend fun isRamadanTawashihMaghribEnabled(): Boolean = ramadanTawashihMaghribEnabled.first()
+    suspend fun setRamadanTawashihMaghribEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_TAWASHIH_MAGHRIB_ENABLED] = enabled }
+    }
+
+    suspend fun isRamadanTawashihAfterAdhan(): Boolean = ramadanTawashihAfterAdhan.first()
+    suspend fun setRamadanTawashihAfterAdhan(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RAMADAN_TAWASHIH_AFTER_ADHAN] = enabled }
+    }
+
+    suspend fun isEidFitrTakbeerEnabled(): Boolean = eidFitrTakbeerEnabled.first()
+    suspend fun setEidFitrTakbeerEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.EID_FITR_TAKBEER_ENABLED] = enabled }
+    }
+
+    suspend fun isEidAdhaTakbeerEnabled(): Boolean = eidAdhaTakbeerEnabled.first()
+    suspend fun setEidAdhaTakbeerEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.EID_ADHA_TAKBEER_ENABLED] = enabled }
+    }
+
+    suspend fun getEidAdhaTakbeerFrequency(): EidAdhaTakbeerFrequency = eidAdhaTakbeerFrequency.first()
+    suspend fun setEidAdhaTakbeerFrequency(frequency: EidAdhaTakbeerFrequency) {
+        dataStore.edit { it[PreferenceKeys.EID_ADHA_TAKBEER_FREQUENCY] = frequency.name }
+    }
+
+    suspend fun getVoluntaryFastingSettings(): VoluntaryFastingSettings = voluntaryFastingSettings.first()
+    suspend fun setVoluntaryFastEnabled(type: VoluntaryFastType, enabled: Boolean) {
+        val key = when (type) {
+            VoluntaryFastType.SHAWWAL_SIX -> PreferenceKeys.FAST_SHAWWAL_ENABLED
+            VoluntaryFastType.TASUA_ASHURA -> PreferenceKeys.FAST_TASUA_ASHURA_ENABLED
+            VoluntaryFastType.MONDAY_THURSDAY -> PreferenceKeys.FAST_MON_THU_ENABLED
+            VoluntaryFastType.DAWUD -> PreferenceKeys.FAST_DAWUD_ENABLED
+            VoluntaryFastType.DHUL_HIJJAH_NINE -> PreferenceKeys.FAST_DHUL_HIJJAH_NINE_ENABLED
+            VoluntaryFastType.ARAFAH -> PreferenceKeys.FAST_ARAFAH_ENABLED
+            VoluntaryFastType.WHITE_DAYS -> PreferenceKeys.FAST_WHITE_DAYS_ENABLED
+        }
+        dataStore.edit { it[key] = enabled }
+    }
+
+    suspend fun setVoluntaryFastReminderTime(hour: Int, minute: Int) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.FAST_REMINDER_HOUR] = hour.coerceIn(0, 23)
+            prefs[PreferenceKeys.FAST_REMINDER_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun getRadioSettings(): RadioSettings = radioSettings.first()
+    suspend fun setRadioLoopEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RADIO_LOOP_ENABLED] = enabled }
+    }
+    suspend fun setRadioShuffleEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RADIO_SHUFFLE_ENABLED] = enabled }
+    }
+    suspend fun setRadioVolume(volume: Float) {
+        dataStore.edit { it[PreferenceKeys.RADIO_VOLUME] = volume.coerceIn(0f, 1f) }
+    }
+    suspend fun setRadioRamadanFajrEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RADIO_RAMADAN_FAJR_ENABLED] = enabled }
+    }
+    suspend fun setRadioRamadanMaghribEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RADIO_RAMADAN_MAGHRIB_ENABLED] = enabled }
+    }
+    suspend fun setRadioRamadanDurationMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.RADIO_RAMADAN_DURATION_MINUTES] = minutes.coerceIn(10, 60) }
+    }
+
+    suspend fun getRuqyahSettings(): RuqyahSettings = ruqyahSettings.first()
+    suspend fun setRuqyahLastPositionMs(posMs: Long) {
+        dataStore.edit { it[PreferenceKeys.RUQYAH_LAST_POSITION_MS] = posMs.coerceAtLeast(0L) }
+    }
+    suspend fun setRuqyahLoopEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.RUQYAH_LOOP_ENABLED] = enabled }
+    }
+    suspend fun setRuqyahPlaybackSpeed(speed: Float) {
+        dataStore.edit { it[PreferenceKeys.RUQYAH_PLAYBACK_SPEED] = speed.coerceIn(0.75f, 1.5f) }
+    }
+
+    suspend fun getQuranRandomSettings(): QuranRandomSettings = quranRandomSettings.first()
+    suspend fun setQuranRandomEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.QURAN_RANDOM_ENABLED] = enabled }
+    }
+    suspend fun setQuranRandomIntervalMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.QURAN_RANDOM_INTERVAL_MINUTES] = minutes.coerceIn(3, 60) }
+    }
+    suspend fun setQuranRandomHours(startHour: Int, endHour: Int) {
+        val safeStart = startHour.coerceIn(0, 22)
+        val safeEnd = endHour.coerceIn(safeStart + 1, 23)
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.QURAN_RANDOM_START_HOUR] = safeStart
+            prefs[PreferenceKeys.QURAN_RANDOM_END_HOUR] = safeEnd
+        }
+    }
+    suspend fun setQuranRandomFilters(filters: Set<String>) {
+        val encoded = filters.map { it.trim() }.filter { it.isNotEmpty() }.sorted().joinToString("|")
+        dataStore.edit { it[PreferenceKeys.QURAN_RANDOM_FILTER_CATEGORIES] = encoded }
+    }
+
     suspend fun isRamadanModeActiveNow(date: LocalDate = LocalDate.now()): Boolean {
         val manual = isRamadanManualForce()
         val auto = isRamadanModeAuto()
@@ -651,6 +992,105 @@ class SettingsRepository @Inject constructor(
     }
     suspend fun setQuranLastPage(page: Int) {
         dataStore.edit { it[PreferenceKeys.QURAN_LAST_PAGE] = page.coerceIn(1, 604) }
+    }
+
+    suspend fun getQuranReadingPreferences(): QuranReadingPreferences = quranReadingPreferences.first()
+
+    suspend fun setQuranReadingMode(mode: QuranReadingMode) {
+        dataStore.edit { it[PreferenceKeys.QURAN_READING_MODE] = mode.name }
+    }
+
+    suspend fun setQuranPageTurnDirection(direction: PageTurnDirection) {
+        dataStore.edit { it[PreferenceKeys.QURAN_PAGE_TURN_DIRECTION] = direction.name }
+    }
+
+    suspend fun setQuranAllowRotation(allow: Boolean) {
+        dataStore.edit { it[PreferenceKeys.QURAN_ALLOW_ROTATION] = allow }
+    }
+
+    suspend fun setQuranAutoPageTurnEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.QURAN_AUTO_PAGE_TURN_ENABLED] = enabled }
+    }
+
+    suspend fun setQuranAutoPageTurnSeconds(seconds: Int) {
+        dataStore.edit {
+            it[PreferenceKeys.QURAN_AUTO_PAGE_TURN_SECONDS] = AutoPageTurnLogic.sanitizeSpeedSeconds(seconds)
+        }
+    }
+
+    suspend fun setQuranKeepScreenOn(keepOn: Boolean) {
+        dataStore.edit { it[PreferenceKeys.QURAN_KEEP_SCREEN_ON] = keepOn }
+    }
+
+    suspend fun setQuranNightAutoAtNight(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.QURAN_NIGHT_AUTO_AT_NIGHT] = enabled }
+    }
+
+    suspend fun setQuranMemoRepeatTarget(count: Int) {
+        dataStore.edit { it[PreferenceKeys.QURAN_MEMO_REPEAT_TARGET] = count.coerceIn(3, 10) }
+    }
+
+    suspend fun toggleAyahMemorized(surahNumber: Int, ayahNumber: Int) {
+        if (surahNumber !in 1..114 || ayahNumber < 1) return
+        val key = MemorizationProgressLogic.keyFor(surahNumber, ayahNumber)
+        dataStore.edit { prefs ->
+            val current = prefs[PreferenceKeys.QURAN_MEMO_PROGRESS_KEYS]
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                ?.toMutableSet()
+                ?: mutableSetOf()
+            if (key in current) current.remove(key) else current.add(key)
+            prefs[PreferenceKeys.QURAN_MEMO_PROGRESS_KEYS] = current.sorted().joinToString(",")
+        }
+    }
+
+    suspend fun setDailyWirdTarget(unit: DailyWirdUnit, target: Int) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.QURAN_WIRD_UNIT] = unit.name
+            prefs[PreferenceKeys.QURAN_WIRD_TARGET] = DailyWirdLogic.sanitizeTarget(unit, target)
+        }
+    }
+
+    suspend fun recordDailyWirdRead(
+        pageNumber: Int? = null,
+        surahNumber: Int? = null,
+        ayahNumber: Int? = null,
+        dateIso: String = LocalDate.now().toString()
+    ) {
+        dataStore.edit { prefs ->
+            val existingDate = prefs[PreferenceKeys.QURAN_WIRD_DATE_ISO] ?: ""
+            val pagesSet = if (existingDate == dateIso) {
+                prefs[PreferenceKeys.QURAN_WIRD_PAGES_READ]
+                    ?.split(",")
+                    ?.mapNotNull { it.trim().toIntOrNull() }
+                    ?.toMutableSet()
+                    ?: mutableSetOf()
+            } else {
+                mutableSetOf()
+            }
+            val ayahsSet = if (existingDate == dateIso) {
+                prefs[PreferenceKeys.QURAN_WIRD_AYAHS_READ]
+                    ?.split(",")
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotBlank() }
+                    ?.toMutableSet()
+                    ?: mutableSetOf()
+            } else {
+                mutableSetOf()
+            }
+
+            if (pageNumber != null && pageNumber in 1..604) {
+                pagesSet.add(pageNumber)
+            }
+            if (surahNumber != null && ayahNumber != null && surahNumber in 1..114 && ayahNumber >= 1) {
+                ayahsSet.add(MemorizationProgressLogic.keyFor(surahNumber, ayahNumber))
+            }
+
+            prefs[PreferenceKeys.QURAN_WIRD_DATE_ISO] = dateIso
+            prefs[PreferenceKeys.QURAN_WIRD_PAGES_READ] = pagesSet.sorted().joinToString(",")
+            prefs[PreferenceKeys.QURAN_WIRD_AYAHS_READ] = ayahsSet.sorted().joinToString(",")
+        }
     }
 
     // Per-Prayer Settings
@@ -787,5 +1227,14 @@ class SettingsRepository @Inject constructor(
         val FRIDAY_KHUTBAH_DURATION_OPTIONS = listOf(30, 35, 40, 45)
         const val DEFAULT_FRIDAY_KHUTBAH_OFFSET_MINUTES = 0
         val FRIDAY_KHUTBAH_OFFSET_OPTIONS = listOf(0, 5, 10)
+
+        const val DEFAULT_RAMADAN_QIYAM_DND_DURATION_MINUTES = 60
+        val RAMADAN_QIYAM_DND_DURATION_OPTIONS = listOf(30, 60, 90, 120)
+        const val DEFAULT_FAST_REMINDER_HOUR = 20
+        const val DEFAULT_FAST_REMINDER_MINUTE = 0
+        const val DEFAULT_RADIO_RAMADAN_DURATION_MINUTES = 30
+        val RADIO_SLEEP_TIMER_OPTIONS = listOf(10, 20, 30, 60)
+        val RUQYAH_SLEEP_TIMER_OPTIONS = listOf(15, 30, 60)
+        val RUQYAH_SPEED_OPTIONS = listOf(0.75f, 1.0f, 1.25f, 1.5f)
     }
 }

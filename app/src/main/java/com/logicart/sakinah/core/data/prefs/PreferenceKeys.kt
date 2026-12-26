@@ -112,4 +112,68 @@ object PreferenceKeys {
     val FRIDAY_KHUTBAH_DND_DURATION_MINUTES = intPreferencesKey("friday_khutbah_dnd_duration_minutes")
     val FRIDAY_KHUTBAH_DND_START_OFFSET_MINUTES = intPreferencesKey("friday_khutbah_dnd_start_offset_minutes")
     val FRIDAY_KHUTBAH_DND_ACTIVE = booleanPreferencesKey("friday_khutbah_dnd_active")
+
+    // Phase 24: Ramadan Extras & DND Merge Tracking
+    val RAMADAN_IFTAR_DUA_ENABLED = booleanPreferencesKey("ramadan_iftar_dua_enabled")
+    val RAMADAN_QIYAM_DND_ENABLED = booleanPreferencesKey("ramadan_qiyam_dnd_enabled")
+    val RAMADAN_QIYAM_DND_OFFSET_MINUTES = intPreferencesKey("ramadan_qiyam_dnd_offset_minutes")
+    val RAMADAN_QIYAM_DND_DURATION_MINUTES = intPreferencesKey("ramadan_qiyam_dnd_duration_minutes")
+    val RAMADAN_QIYAM_DND_ACTIVE = booleanPreferencesKey("ramadan_qiyam_dnd_active")
+    val DND_MANAGED_END_EPOCH_MS = longPreferencesKey("dnd_managed_end_epoch_ms")
+    val RAMADAN_TAWASHIH_FAJR_ENABLED = booleanPreferencesKey("ramadan_tawashih_fajr_enabled")
+    val RAMADAN_TAWASHIH_MAGHRIB_ENABLED = booleanPreferencesKey("ramadan_tawashih_maghrib_enabled")
+    val RAMADAN_TAWASHIH_AFTER_ADHAN = booleanPreferencesKey("ramadan_tawashih_after_adhan")
+    val RAMADAN_IFTAR_DUA_PLAYED_DATE = stringPreferencesKey("ramadan_iftar_dua_played_date")
+
+    // Phase 24: Eid Takbeer
+    val EID_FITR_TAKBEER_ENABLED = booleanPreferencesKey("eid_fitr_takbeer_enabled")
+    val EID_ADHA_TAKBEER_ENABLED = booleanPreferencesKey("eid_adha_takbeer_enabled")
+    val EID_ADHA_TAKBEER_FREQUENCY = stringPreferencesKey("eid_adha_takbeer_frequency")
+
+    // Phase 24: Voluntary Fasting
+    val FAST_SHAWWAL_ENABLED = booleanPreferencesKey("fast_shawwal_enabled")
+    val FAST_TASUA_ASHURA_ENABLED = booleanPreferencesKey("fast_tasua_ashura_enabled")
+    val FAST_MON_THU_ENABLED = booleanPreferencesKey("fast_mon_thu_enabled")
+    val FAST_DAWUD_ENABLED = booleanPreferencesKey("fast_dawud_enabled")
+    val FAST_DHUL_HIJJAH_NINE_ENABLED = booleanPreferencesKey("fast_dhul_hijjah_nine_enabled")
+    val FAST_ARAFAH_ENABLED = booleanPreferencesKey("fast_arafah_enabled")
+    val FAST_WHITE_DAYS_ENABLED = booleanPreferencesKey("fast_white_days_enabled")
+    val FAST_REMINDER_HOUR = intPreferencesKey("fast_reminder_hour")
+    val FAST_REMINDER_MINUTE = intPreferencesKey("fast_reminder_minute")
+
+    // Phase 24: Offline Quran Radio
+    val RADIO_LOOP_ENABLED = booleanPreferencesKey("radio_loop_enabled")
+    val RADIO_SHUFFLE_ENABLED = booleanPreferencesKey("radio_shuffle_enabled")
+    val RADIO_VOLUME = floatPreferencesKey("radio_volume")
+    val RADIO_RAMADAN_FAJR_ENABLED = booleanPreferencesKey("radio_ramadan_fajr_enabled")
+    val RADIO_RAMADAN_MAGHRIB_ENABLED = booleanPreferencesKey("radio_ramadan_maghrib_enabled")
+    val RADIO_RAMADAN_DURATION_MINUTES = intPreferencesKey("radio_ramadan_duration_minutes")
+
+    // Phase 24: Ruqyah Maher Player
+    val RUQYAH_LAST_POSITION_MS = longPreferencesKey("ruqyah_last_position_ms")
+    val RUQYAH_LOOP_ENABLED = booleanPreferencesKey("ruqyah_loop_enabled")
+    val RUQYAH_PLAYBACK_SPEED = floatPreferencesKey("ruqyah_playback_speed")
+
+    // Phase 24: Random Quran Audio Notifications
+    val QURAN_RANDOM_ENABLED = booleanPreferencesKey("quran_random_enabled")
+    val QURAN_RANDOM_INTERVAL_MINUTES = intPreferencesKey("quran_random_interval_minutes")
+    val QURAN_RANDOM_START_HOUR = intPreferencesKey("quran_random_start_hour")
+    val QURAN_RANDOM_END_HOUR = intPreferencesKey("quran_random_end_hour")
+    val QURAN_RANDOM_FILTER_CATEGORIES = stringPreferencesKey("quran_random_filter_categories")
+
+    // Phase 25: Quran Reading Modes & Reader Controls
+    val QURAN_READING_MODE = stringPreferencesKey("quran_reading_mode")
+    val QURAN_PAGE_TURN_DIRECTION = stringPreferencesKey("quran_page_turn_direction")
+    val QURAN_ALLOW_ROTATION = booleanPreferencesKey("quran_allow_rotation")
+    val QURAN_AUTO_PAGE_TURN_ENABLED = booleanPreferencesKey("quran_auto_page_turn_enabled")
+    val QURAN_AUTO_PAGE_TURN_SECONDS = intPreferencesKey("quran_auto_page_turn_seconds")
+    val QURAN_KEEP_SCREEN_ON = booleanPreferencesKey("quran_keep_screen_on")
+    val QURAN_NIGHT_AUTO_AT_NIGHT = booleanPreferencesKey("quran_night_auto_at_night")
+    val QURAN_MEMO_REPEAT_TARGET = intPreferencesKey("quran_memo_repeat_target")
+    val QURAN_MEMO_PROGRESS_KEYS = stringPreferencesKey("quran_memo_progress_keys")
+    val QURAN_WIRD_UNIT = stringPreferencesKey("quran_wird_unit")
+    val QURAN_WIRD_TARGET = intPreferencesKey("quran_wird_target")
+    val QURAN_WIRD_DATE_ISO = stringPreferencesKey("quran_wird_date_iso")
+    val QURAN_WIRD_PAGES_READ = stringPreferencesKey("quran_wird_pages_read")
+    val QURAN_WIRD_AYAHS_READ = stringPreferencesKey("quran_wird_ayahs_read")
 }

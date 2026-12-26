@@ -12,6 +12,7 @@ import com.logicart.sakinah.feature.athkar.AthkarDetailScreen
 import com.logicart.sakinah.feature.duas.DuaDetailScreen
 import com.logicart.sakinah.feature.duas.DuasCategoriesScreen
 import com.logicart.sakinah.feature.duas.DuasListScreen
+import com.logicart.sakinah.feature.fasting.VoluntaryFastingScreen
 import com.logicart.sakinah.feature.hadith.HadithDetailScreen
 import com.logicart.sakinah.feature.hadith.HadithListScreen
 import com.logicart.sakinah.feature.hadith.NawawiListScreen
@@ -27,6 +28,8 @@ import com.logicart.sakinah.feature.islamicinfo.IslamicInfoArticlesScreen
 import com.logicart.sakinah.feature.islamicinfo.IslamicInfoCategoriesScreen
 import com.logicart.sakinah.feature.islamicinfo.IslamicInfoDetailScreen
 import com.logicart.sakinah.feature.qibla.QiblaScreen
+import com.logicart.sakinah.feature.radio.RadioScreen
+import com.logicart.sakinah.feature.ruqyah.RuqyahPlayerScreen
 import com.logicart.sakinah.feature.quran.AyahOfDayDetailScreen
 import com.logicart.sakinah.feature.quran.QuranBookmarksScreen
 import com.logicart.sakinah.feature.quran.QuranJuzListScreen
@@ -75,6 +78,9 @@ const val ROUTE_HADITH_BUKHARI = "hadith_bukhari"
 const val ROUTE_HADITH_MUSLIM = "hadith_muslim"
 const val ROUTE_TASBIH = "tasbih"
 const val ROUTE_FRIDAY_SETTINGS = "friday_settings"
+const val ROUTE_VOLUNTARY_FASTING = "voluntary_fasting"
+const val ROUTE_RADIO = "radio"
+const val ROUTE_RUQYAH = "ruqyah"
 
 @Composable
 fun SakinahNavHost(navController: NavHostController) {
@@ -134,6 +140,12 @@ fun SakinahNavHost(navController: NavHostController) {
                 },
                 onSwitchToPageView = { pageNumber ->
                     navController.navigate("quran_page/$pageNumber") {
+                        popUpTo(ROUTE_QURAN_SURAH) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onOpenSurahAyah = { surahNum, ayahNum ->
+                    navController.navigate("quran_surah/$surahNum?ayah=$ayahNum") {
                         popUpTo(ROUTE_QURAN_SURAH) { inclusive = true }
                         launchSingleTop = true
                     }
@@ -198,6 +210,12 @@ fun SakinahNavHost(navController: NavHostController) {
                 },
                 onOpenFridaySettings = {
                     navController.navigate(ROUTE_FRIDAY_SETTINGS)
+                },
+                onOpenVoluntaryFasting = {
+                    navController.navigate(ROUTE_VOLUNTARY_FASTING)
+                },
+                onOpenRadio = {
+                    navController.navigate(ROUTE_RADIO)
                 }
             )
         }
@@ -477,6 +495,21 @@ fun SakinahNavHost(navController: NavHostController) {
         }
         composable(ROUTE_TASBIH) {
             TasbihScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(ROUTE_VOLUNTARY_FASTING) {
+            VoluntaryFastingScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(ROUTE_RADIO) {
+            RadioScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(ROUTE_RUQYAH) {
+            RuqyahPlayerScreen(
                 onBack = { navController.popBackStack() }
             )
         }

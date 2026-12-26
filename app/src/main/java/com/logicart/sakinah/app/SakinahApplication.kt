@@ -5,14 +5,17 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.logicart.sakinah.BuildConfig
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.notifications.DailyDhikrScheduler
+import com.logicart.sakinah.core.notifications.EidTakbeerScheduler
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.FridayScheduler
 import com.logicart.sakinah.core.notifications.NotificationChannels
 import com.logicart.sakinah.core.notifications.OngoingPrayersNotifier
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
+import com.logicart.sakinah.core.notifications.QuranRandomScheduler
 import com.logicart.sakinah.core.notifications.RamadanScheduler
 import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
+import com.logicart.sakinah.core.notifications.VoluntaryFastingScheduler
 import com.logicart.sakinah.core.quran.PageMetadataLoader
 import com.logicart.sakinah.core.quran.TafseerLoader
 import com.logicart.sakinah.core.security.SakinahAppLifecycleObserver
@@ -48,6 +51,15 @@ class SakinahApplication : Application() {
 
     @Inject
     lateinit var fridayScheduler: FridayScheduler
+
+    @Inject
+    lateinit var eidTakbeerScheduler: EidTakbeerScheduler
+
+    @Inject
+    lateinit var voluntaryFastingScheduler: VoluntaryFastingScheduler
+
+    @Inject
+    lateinit var quranRandomScheduler: QuranRandomScheduler
 
     @Inject
     lateinit var ongoingPrayersNotifier: OngoingPrayersNotifier
@@ -107,6 +119,21 @@ class SakinahApplication : Application() {
                 fridayScheduler.rescheduleAll()
             }.onFailure { err ->
                 Timber.w(err, "Failed to reschedule Friday alarms on app launch")
+            }
+            runCatching {
+                eidTakbeerScheduler.rescheduleAll()
+            }.onFailure { err ->
+                Timber.w(err, "Failed to reschedule Eid Takbeer alarms on app launch")
+            }
+            runCatching {
+                voluntaryFastingScheduler.rescheduleAll()
+            }.onFailure { err ->
+                Timber.w(err, "Failed to reschedule Voluntary Fasting alarms on app launch")
+            }
+            runCatching {
+                quranRandomScheduler.rescheduleAll()
+            }.onFailure { err ->
+                Timber.w(err, "Failed to reschedule Random Quran alarms on app launch")
             }
             runCatching {
                 ongoingPrayersNotifier.refreshOrCancel()

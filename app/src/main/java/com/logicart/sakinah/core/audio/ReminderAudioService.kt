@@ -107,14 +107,15 @@ class ReminderAudioService : Service() {
             return
         }
 
-        acquireWakeLock()
+        acquireWakeLock(if (type == TYPE_TAWASHIH) TAWASHIH_TIMEOUT_MS else WAKE_LOCK_TIMEOUT_MS)
         if (!suppressAlert) {
             postAlertNotification(title, bodyText, type, prayer)
         }
 
+        val timeoutMs = if (type == TYPE_TAWASHIH) TAWASHIH_TIMEOUT_MS else SAFETY_TIMEOUT_MS
         timeoutJob?.cancel()
         timeoutJob = serviceScope.launch {
-            delay(SAFETY_TIMEOUT_MS)
+            delay(timeoutMs)
             Timber.d("ReminderAudioService safety timeout reached; stopping")
             stopAndSelf()
         }
@@ -304,8 +305,9 @@ class ReminderAudioService : Service() {
         )
         val parsedPrayer = prayer?.let { runCatching { PrayerName.valueOf(it) }.getOrNull() }
         val accentColor = when {
-            type == TYPE_CANNON -> PrayerColors.argbForRamadan()
-            type == TYPE_IMSAK -> PrayerColors.argbForRamadan()
+            type == TYPE_CANNON || type == TYPE_IMSAK || type == TYPE_IFTAR_DUA ||
+                type == TYPE_TAWASHIH || type == TYPE_TAKBEER -> PrayerColors.argbForRamadan()
+            type == TYPE_FAST -> PrayerColors.argbForDailyDhikr()
             type == TYPE_SALAWAT -> PrayerColors.argbForSalawat()
             prayer == "QIYAM" -> PrayerColors.argbForQiyam()
             parsedPrayer != null -> PrayerColors.argbFor(parsedPrayer)
@@ -314,6 +316,10 @@ class ReminderAudioService : Service() {
         val largeIcon = when {
             type == TYPE_CANNON -> PrayerColors.renderBrandedLargeIcon(this, "ramadan_iftar", accentColor)
             type == TYPE_IMSAK -> PrayerColors.renderBrandedLargeIcon(this, "ramadan_imsak", accentColor)
+            type == TYPE_IFTAR_DUA -> PrayerColors.renderBrandedLargeIcon(this, "ramadan_iftar_dua", accentColor)
+            type == TYPE_TAWASHIH -> PrayerColors.renderBrandedLargeIcon(this, "ramadan_tawashih", accentColor)
+            type == TYPE_TAKBEER -> PrayerColors.renderBrandedLargeIcon(this, "eid_takbeer", accentColor)
+            type == TYPE_FAST -> PrayerColors.renderBrandedLargeIcon(this, "voluntary_fast", accentColor)
             parsedPrayer != null -> PrayerColors.renderPrayerLargeIcon(this, parsedPrayer)
             prayer == "QIYAM" -> PrayerColors.renderBrandedLargeIcon(this, "reminder_qiyam", accentColor)
             else -> PrayerColors.renderBrandedLargeIcon(this, "reminder_salawat", accentColor)
@@ -335,14 +341,14 @@ class ReminderAudioService : Service() {
             .build()
     }
 
-    private fun acquireWakeLock() {
+    private fun acquireWakeLock(timeoutMs: Long = WAKE_LOCK_TIMEOUT_MS) {
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
         val lock = wakeLock ?: pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).apply {
             setReferenceCounted(false)
             wakeLock = this
         }
         runCatching {
-            if (!lock.isHeld) lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+            if (!lock.isHeld) lock.acquire(timeoutMs)
         }.onFailure { Timber.w(it, "Unable to acquire reminder wake lock") }
     }
 
@@ -393,17 +399,24 @@ class ReminderAudioService : Service() {
         const val TYPE_PREP = "PREP"
         const val TYPE_CANNON = "CANNON"
         const val TYPE_IMSAK = "IMSAK"
+        const val TYPE_IFTAR_DUA = "IFTAR_DUA"
+        const val TYPE_TAWASHIH = "TAWASHIH"
+        const val TYPE_TAKBEER = "TAKBEER"
+        const val TYPE_FAST = "FAST"
 
         const val NOTIFICATION_ID = 9201
         const val NOTIFICATION_ID_ALERT = 9202
 
         private const val REMINDERS_ASSET_DIR = "audio/reminders"
+        private const val TAWASHIH_ASSET_DIR = "audio/ramadan_tawashih"
+        private const val TAKBEER_ASSET_DIR = "audio/takbeer"
         private const val CANNON_ASSET_PATH = "audio/iftar_cannon.mp3"
         private const val CACHE_SUBDIR = "reminder_audio"
         private const val CONTENT_REQUEST_CODE = 9203
         private const val WAKE_LOCK_TAG = "sakinah:audio_reminder"
         private const val WAKE_LOCK_TIMEOUT_MS = 45_000L
         private const val SAFETY_TIMEOUT_MS = 45_000L
+        private const val TAWASHIH_TIMEOUT_MS = 180_000L
         private const val REMINDER_VOLUME = 0.9f
 
         fun startIntent(
@@ -436,6 +449,26 @@ class ReminderAudioService : Service() {
             if (type == TYPE_IMSAK) {
                 return "$REMINDERS_ASSET_DIR/prep_fajr.mp3"
             }
+            if (type == TYPE_IFTAR_DUA) {
+                return "$REMINDERS_ASSET_DIR/dua_iftar.mp3"
+            }
+            if (type == TYPE_TAWASHIH) {
+                return when (prayer) {
+                    "FAJR" -> "$TAWASHIH_ASSET_DIR/fajr.mp3"
+                    "MAGHRIB" -> "$TAWASHIH_ASSET_DIR/maghrib.mp3"
+                    else -> null
+                }
+            }
+            if (type == TYPE_TAKBEER) {
+                return when (prayer) {
+                    "FITR" -> "$TAKBEER_ASSET_DIR/eid_fitr_takbeer.mp3"
+                    "ADHA" -> "$TAKBEER_ASSET_DIR/eid_adha_takbeer.mp3"
+                    else -> null
+                }
+            }
+            if (type == TYPE_FAST) {
+                return prayer?.takeIf { it.isNotBlank() }?.let { "$REMINDERS_ASSET_DIR/$it.mp3" }
+            }
             if (type != TYPE_PREP) {
                 return null
             }
@@ -464,6 +497,13 @@ class ReminderAudioService : Service() {
                 type == TYPE_SALAWAT -> context.getString(R.string.reminder_salawat_title)
                 type == TYPE_CANNON -> context.getString(R.string.notif_ramadan_iftar_title)
                 type == TYPE_IMSAK -> context.getString(R.string.notif_ramadan_imsak_title)
+                type == TYPE_IFTAR_DUA -> context.getString(R.string.notif_ramadan_iftar_dua_title)
+                type == TYPE_TAWASHIH -> context.getString(R.string.ramadan_tawashih_title)
+                type == TYPE_TAKBEER -> context.getString(
+                    if (prayer == "ADHA") R.string.notif_eid_adha_takbeer_title
+                    else R.string.notif_eid_fitr_takbeer_title
+                )
+                type == TYPE_FAST -> context.getString(R.string.voluntary_fasting_title)
                 prayer == "DHUHR" && isFriday -> context.getString(R.string.reminder_prep_jumuah_title)
                 else -> context.getString(R.string.reminder_prep_title)
             }
@@ -483,6 +523,21 @@ class ReminderAudioService : Service() {
             }
             if (type == TYPE_IMSAK) {
                 return context.getString(R.string.notif_ramadan_imsak_short)
+            }
+            if (type == TYPE_IFTAR_DUA) {
+                return context.getString(R.string.notif_ramadan_iftar_dua_body)
+            }
+            if (type == TYPE_TAWASHIH) {
+                return context.getString(
+                    if (prayer == "FAJR") R.string.ramadan_tawashih_fajr
+                    else R.string.ramadan_tawashih_maghrib
+                )
+            }
+            if (type == TYPE_TAKBEER) {
+                return context.getString(R.string.notif_eid_takbeer_body)
+            }
+            if (type == TYPE_FAST) {
+                return context.getString(R.string.notif_voluntary_fast_title)
             }
             return when (prayer) {
                 "FAJR" -> context.getString(R.string.reminder_prep_fajr)

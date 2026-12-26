@@ -71,6 +71,8 @@ object ShortAudioPlayer {
         context: Context,
         assetPath: String,
         volume: Float = 0.95f,
+        usage: Int = AudioAttributes.USAGE_ALARM,
+        contentType: Int = AudioAttributes.CONTENT_TYPE_SPEECH,
         onComplete: () -> Unit
     ): Boolean {
         val appContext = context.applicationContext
@@ -108,11 +110,11 @@ object ShortAudioPlayer {
 
         return try {
             val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .setUsage(usage)
+                .setContentType(contentType)
                 .build()
 
-            focusRequest = requestTransientFocus(appContext, attrs)
+            focusRequest = requestTransientFocus(appContext, attrs, usage)
             val safeVolume = volume.coerceIn(0f, 1f)
 
             newPlayer = MediaPlayer().apply {
@@ -187,7 +189,11 @@ object ShortAudioPlayer {
         }
     }
 
-    private fun requestTransientFocus(context: Context, attrs: AudioAttributes): AudioFocusRequest? {
+    private fun requestTransientFocus(
+        context: Context,
+        attrs: AudioAttributes,
+        usage: Int = AudioAttributes.USAGE_ALARM
+    ): AudioFocusRequest? {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -198,11 +204,16 @@ object ShortAudioPlayer {
             runCatching { audioManager.requestAudioFocus(req) }
             req
         } else {
+            val legacyStream = if (usage == AudioAttributes.USAGE_MEDIA) {
+                AudioManager.STREAM_MUSIC
+            } else {
+                AudioManager.STREAM_ALARM
+            }
             @Suppress("DEPRECATION")
             runCatching {
                 audioManager.requestAudioFocus(
                     null,
-                    AudioManager.STREAM_ALARM,
+                    legacyStream,
                     AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
                 )
             }

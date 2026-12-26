@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.content.ContextCompat
+import com.logicart.sakinah.core.audio.AdhanPlayerService
+import com.logicart.sakinah.core.audio.AdhanPostActionHandler
 import com.logicart.sakinah.core.audio.ReminderAudioService
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
@@ -15,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
@@ -30,15 +33,48 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
     @Inject
     lateinit var ramadanScheduler: RamadanScheduler
 
+    @Inject
+    lateinit var adhanPostActionHandler: AdhanPostActionHandler
+
     override fun onReceive(context: Context, intent: Intent) {
         val eventRaw = intent.getStringExtra(EXTRA_EVENT) ?: return
-        val event = runCatching { RamadanScheduler.RamadanEventType.valueOf(eventRaw) }.getOrNull() ?: return
         val pendingResult = goAsync()
         val finished = AtomicBoolean(false)
         fun finishOnce() {
             if (finished.compareAndSet(false, true)) {
                 runCatching { pendingResult.finish() }
             }
+        }
+
+        if (eventRaw == RamadanScheduler.EXTRA_QIYAM_DND_END) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try {
+                    if (settingsRepository.isRamadanQiyamDndActive()) {
+                        settingsRepository.setRamadanQiyamDndActive(false)
+                        val managedEnd = settingsRepository.getDndManagedEndEpochMs()
+                        val nowMs = System.currentTimeMillis()
+                        val otherAppDndActive = settingsRepository.isFocusModeActive() ||
+                            settingsRepository.isFridayKhutbahDndActive()
+                        if (nowMs >= managedEnd - 5_000L && !otherAppDndActive) {
+                            FocusModeHelper.deactivateDnd(context)
+                            settingsRepository.setDndManagedEndEpochMs(0L)
+                            Timber.d("Ramadan Qiyam DND deactivated")
+                        } else {
+                            Timber.i("Qiyam DND ended, keeping DND active for merged window until %d", managedEnd)
+                        }
+                    }
+                } catch (err: Exception) {
+                    Timber.w(err, "Failed ending Ramadan Qiyam DND")
+                } finally {
+                    finishOnce()
+                }
+            }
+            return
+        }
+
+        val event = runCatching { RamadanScheduler.RamadanEventType.valueOf(eventRaw) }.getOrNull() ?: run {
+            finishOnce()
+            return
         }
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -51,8 +87,7 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                     when (event) {
                         RamadanScheduler.RamadanEventType.IMSAK -> {
                             if (settingsRepository.isRamadanImsakEnabled()) {
-                                val mins = settingsRepository.getRamadanImsakMinutesBefore()
-                                prayerNotifier.notifyRamadanImsak(mins)
+                                prayerNotifier.notifyRamadanImsak(settingsRepository.getRamadanImsakMinutesBefore())
                                 val asset = ReminderAudioService.resolveAssetPath(
                                     type = ReminderAudioService.TYPE_IMSAK,
                                     prayer = "IMSAK"
@@ -73,7 +108,6 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                 prayerNotifier.notifyRamadanIftar()
                             }
                             if (settingsRepository.isRamadanIftarCannonEnabled()) {
-                                // Cannon audio is > 15s (23s); use ReminderAudioService with ShortAudioPlayer fallback
                                 val startedService = startLongAudioServiceSafe(
                                     context = context,
                                     type = ReminderAudioService.TYPE_CANNON,
@@ -96,6 +130,32 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                             }
                         }
 
+                        RamadanScheduler.RamadanEventType.IFTAR_DUA -> {
+                            val todayIso = LocalDate.now().toString()
+                            val adhanPlaying = AdhanPlayerService.playbackState.value.isPlaying
+                            if (!adhanPlaying &&
+                                settingsRepository.isRamadanIftarDuaEnabled() &&
+                                settingsRepository.getRamadanIftarDuaPlayedDate() != todayIso
+                            ) {
+                                settingsRepository.setRamadanIftarDuaPlayedDate(todayIso)
+                                if (settingsRepository.areNotificationsEnabled()) {
+                                    prayerNotifier.notifyRamadanIftarDua()
+                                }
+                                val asset = ReminderAudioService.resolveAssetPath(
+                                    type = ReminderAudioService.TYPE_IFTAR_DUA,
+                                    prayer = "MAGHRIB"
+                                )
+                                if (asset != null && ShortAudioPlayer.hasAsset(context, asset)) {
+                                    asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
+                                        context = context,
+                                        assetPath = asset,
+                                        volume = volume,
+                                        onComplete = { finishOnce() }
+                                    )
+                                }
+                            }
+                        }
+
                         RamadanScheduler.RamadanEventType.QIYAM -> {
                             if (settingsRepository.isRamadanQiyamEnabled()) {
                                 prayerNotifier.notifyRamadanQiyam()
@@ -111,6 +171,69 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                         onComplete = { finishOnce() }
                                     )
                                 }
+                            }
+                        }
+
+                        RamadanScheduler.RamadanEventType.QIYAM_DND_START -> {
+                            if (settingsRepository.isRamadanQiyamDndEnabled() &&
+                                FocusModeHelper.hasPermission(context)
+                            ) {
+                                val duration = settingsRepository.getRamadanQiyamDndDurationMinutes()
+                                val nowMs = System.currentTimeMillis()
+                                val currentManagedEnd = settingsRepository.getDndManagedEndEpochMs()
+                                val appDndActive = settingsRepository.isFocusModeActive() ||
+                                    settingsRepository.isFridayKhutbahDndActive() ||
+                                    settingsRepository.isRamadanQiyamDndActive()
+                                val merge = FocusModeHelper.resolveDndMerge(
+                                    nowEpochMs = nowMs,
+                                    currentManagedEndEpochMs = currentManagedEnd,
+                                    requestedDurationMinutes = duration,
+                                    isAppDndActive = appDndActive,
+                                    isSystemDndActive = FocusModeHelper.isAnyDndActive(context)
+                                )
+                                val activatedOrKept = if (merge.shouldActivateSystemDnd) {
+                                    FocusModeHelper.activateDnd(context)
+                                } else true
+                                if (activatedOrKept) {
+                                    settingsRepository.setDndManagedEndEpochMs(merge.mergedEndEpochMs)
+                                    settingsRepository.setRamadanQiyamDndActive(true)
+                                    ramadanScheduler.scheduleQiyamDndEnd(duration)
+                                    if (merge.wasExtended) {
+                                        Timber.i("Qiyam DND merged/extended existing DND until %d", merge.mergedEndEpochMs)
+                                    } else {
+                                        Timber.d("Ramadan Qiyam DND activated for %d minutes", duration)
+                                    }
+                                }
+                            }
+                        }
+
+                        RamadanScheduler.RamadanEventType.TAWASHIH_FAJR -> {
+                            if (settingsRepository.isRamadanTawashihFajrEnabled() &&
+                                !AdhanPlayerService.playbackState.value.isPlaying
+                            ) {
+                                adhanPostActionHandler.startTawashihService("FAJR")
+                            }
+                        }
+
+                        RamadanScheduler.RamadanEventType.TAWASHIH_MAGHRIB -> {
+                            if (settingsRepository.isRamadanTawashihMaghribEnabled() &&
+                                !AdhanPlayerService.playbackState.value.isPlaying
+                            ) {
+                                adhanPostActionHandler.startTawashihService("MAGHRIB")
+                            }
+                        }
+
+                        RamadanScheduler.RamadanEventType.RADIO_FAJR -> {
+                            val radio = settingsRepository.getRadioSettings()
+                            if (radio.ramadanFajrEnabled && !AdhanPlayerService.playbackState.value.isPlaying) {
+                                adhanPostActionHandler.startRamadanRadio(radio.ramadanDurationMinutes)
+                            }
+                        }
+
+                        RamadanScheduler.RamadanEventType.RADIO_MAGHRIB -> {
+                            val radio = settingsRepository.getRadioSettings()
+                            if (radio.ramadanMaghribEnabled && !AdhanPlayerService.playbackState.value.isPlaying) {
+                                adhanPostActionHandler.startRamadanRadio(radio.ramadanDurationMinutes)
                             }
                         }
                     }

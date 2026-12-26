@@ -27,17 +27,35 @@ class FocusModeStartReceiver : BroadcastReceiver() {
             try {
                 if (!settingsRepository.isFocusModeEnabled()) return@launch
                 if (!FocusModeHelper.hasPermission(context)) return@launch
-                if (settingsRepository.isFocusModeActive()) return@launch // already in a focus window
 
-                val activated = FocusModeHelper.activateDnd(context)
-                if (!activated) return@launch
-
-                settingsRepository.setFocusModeActive(true)
                 val duration = settingsRepository.getFocusModeDurationMinutes()
+                val nowMs = System.currentTimeMillis()
+                val currentManagedEnd = settingsRepository.getDndManagedEndEpochMs()
+                val appDndActive = settingsRepository.isFocusModeActive() ||
+                    settingsRepository.isFridayKhutbahDndActive() ||
+                    settingsRepository.isRamadanQiyamDndActive()
+                val merge = FocusModeHelper.resolveDndMerge(
+                    nowEpochMs = nowMs,
+                    currentManagedEndEpochMs = currentManagedEnd,
+                    requestedDurationMinutes = duration,
+                    isAppDndActive = appDndActive,
+                    isSystemDndActive = FocusModeHelper.isAnyDndActive(context)
+                )
+
+                if (merge.shouldActivateSystemDnd && !FocusModeHelper.activateDnd(context)) {
+                    return@launch
+                }
+
+                settingsRepository.setDndManagedEndEpochMs(merge.mergedEndEpochMs)
+                settingsRepository.setFocusModeActive(true)
                 focusModeScheduler.scheduleEnd(duration)
                 // Roll forward the 2-day start-alarm window without cancelling the newly scheduled end alarm.
                 focusModeScheduler.rescheduleAll(cancelEndAlarm = false)
-                Timber.d("Focus Mode activated for $duration minutes")
+                if (merge.wasExtended) {
+                    Timber.i("Focus Mode merged/extended existing DND window until %d", merge.mergedEndEpochMs)
+                } else {
+                    Timber.d("Focus Mode activated for $duration minutes")
+                }
             } catch (e: Exception) {
                 Timber.e(e, "FocusModeStartReceiver failed")
             } finally {

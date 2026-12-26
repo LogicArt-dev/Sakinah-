@@ -57,6 +57,9 @@ class AdhanPlayerService : Service() {
     @Inject
     lateinit var settingsRepository: SettingsRepository
 
+    @Inject
+    lateinit var postActionHandler: AdhanPostActionHandler
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -262,6 +265,9 @@ class AdhanPlayerService : Service() {
                     setOnCompletionListener {
                         Timber.d("Adhan playback completed naturally")
                         stopAndSelf()
+                        if (!previewMode) {
+                            postActionHandler.onAdhanCompleted(prayer)
+                        }
                     }
                     setOnErrorListener { _, what, extra ->
                         Timber.e("MediaPlayer error during Adhan playback (what=%d, extra=%d)", what, extra)

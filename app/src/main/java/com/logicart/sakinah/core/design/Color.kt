@@ -29,3 +29,9 @@ val OutlineDark   = Color(0xFF2D3748)
 // ═══ Semantic ═══
 val ErrorLight = Color(0xFFDC2626)
 val ErrorDark  = Color(0xFFEF4444)
+
+// ═══ Quran Night Reading Overlay ═══
+val MushafNightSurface   = Color(0xFF1A140B)
+val MushafNightAmberTint = Color(0xFFFFB74D)
+val MushafNightText      = Color(0xFFF3E2C7)
+
