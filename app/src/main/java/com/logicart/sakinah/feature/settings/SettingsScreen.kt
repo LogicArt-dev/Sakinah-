@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NightsStay
@@ -62,6 +63,7 @@ import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -71,6 +73,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -146,6 +149,13 @@ fun SettingsScreen(
     val madhab by viewModel.asrMadhab.collectAsStateWithLifecycle()
     val language by viewModel.language.collectAsStateWithLifecycle()
     val userLocation by viewModel.userLocation.collectAsStateWithLifecycle()
+    val isDetectingLocation by viewModel.isDetectingLocation.collectAsStateWithLifecycle()
+    val locationErrorRes by viewModel.locationErrorRes.collectAsStateWithLifecycle()
+    val isApproximateLocation by viewModel.isApproximateLocation.collectAsStateWithLifecycle()
+    val lastPrepTriggerMs by viewModel.lastPrepTriggerMs.collectAsStateWithLifecycle()
+    val lastPrepPrayer by viewModel.lastPrepPrayer.collectAsStateWithLifecycle()
+    val lastSalawatTriggerMs by viewModel.lastSalawatTriggerMs.collectAsStateWithLifecycle()
+    val lastAlarmError by viewModel.lastAlarmError.collectAsStateWithLifecycle()
     val biometricEnabled by viewModel.biometricEnabled.collectAsStateWithLifecycle()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
     val adhanVolume by viewModel.adhanVolume.collectAsStateWithLifecycle()
@@ -204,6 +214,12 @@ fun SettingsScreen(
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var biometricDialogMessageRes by remember { mutableStateOf<Int?>(null) }
 
+    val locationSuccessMsg = stringResource(R.string.settings_detect_location_success)
+    val locationFailedMsg = stringResource(R.string.settings_detect_location_failed)
+
+    var isNotifPermissionGranted by remember {
+        mutableStateOf(PowerReliabilityHelper.hasNotificationPermission(context))
+    }
     var canScheduleExact by remember {
         mutableStateOf(ExactAlarmHelper.canScheduleExact(context))
     }
@@ -220,14 +236,35 @@ fun SettingsScreen(
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                isNotifPermissionGranted = PowerReliabilityHelper.hasNotificationPermission(context)
                 canScheduleExact = ExactAlarmHelper.canScheduleExact(context)
                 isBatteryUnrestricted = PowerReliabilityHelper.isIgnoringBatteryOptimizations(context)
                 canUseFullScreenIntent = PowerReliabilityHelper.canUseFullScreenIntent(context)
                 canDrawOverlays = PowerReliabilityHelper.canDrawOverlays(context)
+                viewModel.refreshLocationPrecisionState()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        viewModel.refreshLocationPrecisionState()
+        if (granted) {
+            viewModel.detectCurrentLocation(isArabic = isArabic) { ok ->
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(if (ok) locationSuccessMsg else locationFailedMsg)
+                }
+            }
+        } else {
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(locationFailedMsg)
+            }
+        }
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -339,6 +376,93 @@ fun SettingsScreen(
                     testTag = "settings_location_item",
                     onClick = { showCityPicker = true }
                 )
+            }
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val fineGranted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.ACCESS_FINE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+                            val coarseGranted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (fineGranted || coarseGranted) {
+                                viewModel.detectCurrentLocation(isArabic = isArabic) { ok ->
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            if (ok) locationSuccessMsg else locationFailedMsg
+                                        )
+                                    }
+                                }
+                            } else {
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            }
+                        },
+                        enabled = !isDetectingLocation,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = tokens.accentCyan.copy(alpha = 0.16f),
+                            contentColor = tokens.accentCyan
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_detect_location_button")
+                    ) {
+                        if (isDetectingLocation) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = tokens.accentCyan
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.settings_detect_location_loading))
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.MyLocation,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.settings_detect_location))
+                        }
+                    }
+                    locationErrorRes?.let { errRes ->
+                        Text(
+                            text = stringResource(errRes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
+                    if (isApproximateLocation) {
+                        TextButton(
+                            onClick = { PowerReliabilityHelper.openAppDetailsSettings(context) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_location_approximate_hint")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.location_approximate_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = tokens.accentWarm
+                            )
+                        }
+                    }
+                }
             }
             item {
                 SettingsItemRow(
@@ -522,7 +646,10 @@ fun SettingsScreen(
                 )
             }
             item {
-                val reliabilityOk = isBatteryUnrestricted && canScheduleExact && canUseFullScreenIntent
+                val reliabilityOk = isNotifPermissionGranted &&
+                    isBatteryUnrestricted &&
+                    canScheduleExact &&
+                    canUseFullScreenIntent
                 SettingsItemRow(
                     icon = Icons.Outlined.BatteryChargingFull,
                     accent = tokens.accentWarm,
@@ -1365,8 +1492,13 @@ fun SettingsScreen(
         BackgroundReliabilityDialog(
             isBatteryUnrestricted = isBatteryUnrestricted,
             isExactAlarmAllowed = canScheduleExact,
+            isNotificationPermissionGranted = isNotifPermissionGranted,
             isFullScreenIntentAllowed = canUseFullScreenIntent,
             isOverlayAllowed = canDrawOverlays,
+            lastPrepTriggerMs = lastPrepTriggerMs,
+            lastPrepPrayer = lastPrepPrayer,
+            lastSalawatTriggerMs = lastSalawatTriggerMs,
+            lastAlarmError = lastAlarmError,
             onDismiss = { showReliabilityDialog = false }
         )
     }

@@ -32,6 +32,7 @@ class StaticChecksTest {
             assertTrue("Missing permission: $perm", manifest.contains(perm))
         }
         assertTrue("VideoAlarmActivity missing in manifest", manifest.contains("VideoAlarmActivity"))
+        assertTrue("PrePrayerReminderActivity missing in manifest", manifest.contains("PrePrayerReminderActivity"))
     }
 
     @Test
@@ -123,7 +124,8 @@ class StaticChecksTest {
             "assets/audio/minshawi_adhan.mp3",
             "assets/audio/reminders/dua_iftar.mp3",
             "assets/audio/ruqyah/ruqyah_maher.mp3",
-            "assets/ruqyah/ruqyah_text.json"
+            "assets/ruqyah/ruqyah_text.json",
+            "assets/pre_prayer/content.json"
         )
         assets.forEach { rel ->
             val f = filePath(rel)
@@ -240,6 +242,42 @@ class StaticChecksTest {
         )
         val athkarDetail = filePath("java/com/logicart/sakinah/feature/athkar/AthkarDetailScreen.kt").readText()
         assertTrue("Athkar +1 button should be 52.dp", athkarDetail.contains(".size(52.dp)"))
+    }
+
+    @Test
+    fun `reminder receivers delegate audio to ReminderAudioService without ShortAudioPlayer`() {
+        listOf(
+            "java/com/logicart/sakinah/core/notifications/PreparationReminderReceiver.kt",
+            "java/com/logicart/sakinah/core/notifications/SalawatReminderReceiver.kt",
+            "java/com/logicart/sakinah/core/notifications/PrayerAlarmReceiver.kt",
+            "java/com/logicart/sakinah/core/notifications/QuranRandomScheduler.kt"
+        ).forEach { rel ->
+            val src = filePath(rel).readText()
+            assertFalse("Direct ShortAudioPlayer found in $rel", src.contains("ShortAudioPlayer"))
+        }
+        val quranRandomSrc = filePath("java/com/logicart/sakinah/core/notifications/QuranRandomScheduler.kt").readText()
+        assertTrue("QuranRandomReceiver must use ReminderAudioService", quranRandomSrc.contains("ReminderAudioService"))
+        assertTrue("QuranRandomReceiver must use USAGE_MEDIA", quranRandomSrc.contains("USAGE_MEDIA"))
+    }
+
+    @Test
+    fun `mushaf vertical mode uses contiguous LazyColumn and page view has no inner verticalScroll`() {
+        val pageScreen = filePath("java/com/logicart/sakinah/feature/quran/QuranPageScreen.kt").readText()
+        assertFalse("VerticalPager should be replaced by LazyColumn", pageScreen.contains("VerticalPager"))
+        assertTrue("LazyColumn missing in QuranPageScreen", pageScreen.contains("LazyColumn"))
+        assertTrue("Zero vertical gap missing in LazyColumn", pageScreen.contains("Arrangement.spacedBy(0.dp)"))
+
+        val pageView = filePath("java/com/logicart/sakinah/feature/quran/MushafPageView.kt").readText()
+        assertFalse("Inner verticalScroll must be removed from MushafPageView", pageView.contains("verticalScroll("))
+    }
+
+    @Test
+    fun `quran random index parses cleanly if present`() {
+        val indexFile = filePath("assets/audio/quran_random/index.json")
+        if (indexFile.exists()) {
+            val clips = com.logicart.sakinah.core.audio.QuranRandomRepository.parseIndexJson(indexFile.readText())
+            assertTrue("index.json exists but parsed empty", clips.isNotEmpty())
+        }
     }
 
     private fun parseStrings(file: File): Map<String, String> {

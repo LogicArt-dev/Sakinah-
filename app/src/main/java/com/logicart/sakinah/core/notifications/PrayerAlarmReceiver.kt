@@ -7,11 +7,8 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.core.audio.AdhanPlayerService
-import com.logicart.sakinah.core.audio.ReminderAudioService
-import com.logicart.sakinah.core.audio.ShortAudioPlayer
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerName
-import com.logicart.sakinah.core.utils.IslamicDateHelper
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -61,28 +58,21 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         }
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            var asyncPlaybackStarted = false
             try {
                 val notificationsEnabled = settingsRepository.areNotificationsEnabled()
                 val config = settingsRepository.getPerPrayerSettings(prayer)
                 if (isPreAdhan) {
                     if (notificationsEnabled && config.preReminderEnabled) {
                         val effectiveMinutes = if (minutes > 0) minutes else config.preReminderMinutes
-                        prayerNotifier.notifyPreAdhan(prayer, effectiveMinutes)
-                        val assetPath = ReminderAudioService.resolveAssetPath(
-                            type = ReminderAudioService.TYPE_PREP,
+                        val targetPrayerTimeMs = System.currentTimeMillis() + effectiveMinutes.coerceAtLeast(1) * 60_000L
+                        PreparationReminderReceiver.dispatchPrePrayerReminder(
+                            context = context,
                             prayer = prayer.name,
-                            isFriday = IslamicDateHelper.isFriday()
+                            minutesBefore = effectiveMinutes,
+                            targetPrayerTimeMs = targetPrayerTimeMs,
+                            settingsRepository = settingsRepository,
+                            prayerNotifier = prayerNotifier
                         )
-                        val volume = settingsRepository.getAdhanVolume()
-                        if (assetPath != null) {
-                            asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
-                                context = context,
-                                assetPath = assetPath,
-                                volume = volume,
-                                onComplete = { finishOnce() }
-                            )
-                        }
                     }
                 } else {
                     val muezzinId = config.muezzinId.ifBlank { intentMuezzinId.orEmpty() }
@@ -116,10 +106,9 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 }
             } catch (err: Exception) {
                 Timber.w(err, "Failed handling prayer alarm for %s", prayer)
+                runCatching { settingsRepository.recordAlarmError("PrayerAlarm $prayer: ${err.message}") }
             } finally {
-                if (!asyncPlaybackStarted) {
-                    finishOnce()
-                }
+                finishOnce()
             }
         }
     }

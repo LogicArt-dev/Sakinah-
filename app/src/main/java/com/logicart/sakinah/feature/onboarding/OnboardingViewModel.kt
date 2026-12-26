@@ -39,6 +39,7 @@ class OnboardingViewModel @Inject constructor(
         val latitude: Double? = null,
         val longitude: Double? = null,
         val isFetchingLocation: Boolean = false,
+        val isApproximateOnly: Boolean = false,
         val permissionState: LocationPermissionState = LocationPermissionState.NOT_REQUESTED,
         @StringRes val errorMessageRes: Int? = null
     )
@@ -48,7 +49,13 @@ class OnboardingViewModel @Inject constructor(
 
     init {
         if (locationProvider.hasPermission()) {
-            _state.update { it.copy(permissionState = LocationPermissionState.GRANTED) }
+            _state.update {
+                it.copy(
+                    permissionState = LocationPermissionState.GRANTED,
+                    isApproximateOnly = locationProvider.isApproximateOnly()
+                )
+            }
+            fetchDeviceLocation()
         }
     }
 
@@ -57,6 +64,7 @@ class OnboardingViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     permissionState = LocationPermissionState.GRANTED,
+                    isApproximateOnly = locationProvider.isApproximateOnly(),
                     errorMessageRes = null
                 )
             }
@@ -81,18 +89,13 @@ class OnboardingViewModel @Inject constructor(
             if (loc != null) {
                 val isArabic = context.resources.configuration.locales[0]
                     ?.language?.startsWith("ar", ignoreCase = true) == true
-                val nearestCity = locationProvider.resolveNearestCity(loc, tolerance = 0.15)
-                val formattedCoords = String.format(Locale.US, "%.4f, %.4f", loc.latitude, loc.longitude)
-                val displayName = if (nearestCity != null) {
-                    CitiesLoader.formatCityWithCountry(nearestCity, isArabic)
-                } else {
-                    "${context.getString(R.string.location_custom_default)} ($formattedCoords)"
-                }
+                val resolved = locationProvider.buildUserLocation(loc, isArabic)
                 _state.update {
                     it.copy(
-                        latitude = loc.latitude,
-                        longitude = loc.longitude,
-                        locationName = displayName,
+                        latitude = resolved.latitude,
+                        longitude = resolved.longitude,
+                        locationName = resolved.name,
+                        isApproximateOnly = locationProvider.isApproximateOnly(),
                         isFetchingLocation = false,
                         errorMessageRes = null
                     )

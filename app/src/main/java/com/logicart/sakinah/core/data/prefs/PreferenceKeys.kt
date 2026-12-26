@@ -176,4 +176,13 @@ object PreferenceKeys {
     val QURAN_WIRD_DATE_ISO = stringPreferencesKey("quran_wird_date_iso")
     val QURAN_WIRD_PAGES_READ = stringPreferencesKey("quran_wird_pages_read")
     val QURAN_WIRD_AYAHS_READ = stringPreferencesKey("quran_wird_ayahs_read")
+
+    // Phase 26A: Auto GPS timestamp, Pre-Prayer Istighfar counter & Diagnostics
+    val LAST_LOCATION_TIMESTAMP = longPreferencesKey("last_location_timestamp")
+    val ISTIGHFAR_DAILY_DATE = stringPreferencesKey("istighfar_daily_date")
+    val ISTIGHFAR_DAILY_COUNT = intPreferencesKey("istighfar_daily_count")
+    val DIAG_LAST_PREP_TRIGGER_MS = longPreferencesKey("diag_last_prep_trigger_ms")
+    val DIAG_LAST_PREP_PRAYER = stringPreferencesKey("diag_last_prep_prayer")
+    val DIAG_LAST_SALAWAT_TRIGGER_MS = longPreferencesKey("diag_last_salawat_trigger_ms")
+    val DIAG_LAST_ALARM_ERROR = stringPreferencesKey("diag_last_alarm_error")
 }

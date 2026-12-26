@@ -61,7 +61,7 @@
     <string name="settings_method">Calculation Method</string>
     <string name="settings_madhab">Asr Madhab</string>
     <string name="settings_location">Location</string>
-    <string name="settings_location_not_set">Not set</string>
+    <string name="settings_location_not_set">Not set — tap to detect location</string>
     <string name="settings_theme_mode">Theme Mode</string>
     <string name="settings_theme_logic">Logic</string>
     <string name="settings_theme_art">Art</string>
@@ -645,6 +645,7 @@
     <string name="quran_random_filters_label">Reciter / Category Filters</string>
     <string name="quran_random_empty_note">Add Quran clips and index.json in assets/audio/quran_random</string>
     <string name="notif_quran_random_title">%1$s — Ayah %2$d</string>
+    <string name="notif_quran_random_fallback_title">Verse from the Quran</string>
     <string name="quran_reading_mode_title">Reading Mode</string>
     <string name="quran_mode_normal">Normal</string>
     <string name="quran_mode_normal_desc">Standard clean Mushaf and Surah view</string>
@@ -685,9 +686,9 @@
     <string name="quran_wird_pages_value">%1$d pages</string>
     <string name="quran_wird_ayahs_value">%1$d ayahs</string>
     <string name="settings_section_quran_reading">Quran Reading</string>
-    <string name="quran_page_turn_direction_title">Page Turn Direction</string>
+    <string name="quran_page_turn_direction_title">Page Turn Style</string>
     <string name="quran_direction_horizontal">Horizontal (Left / Right)</string>
-    <string name="quran_direction_vertical">Vertical (Up / Down)</string>
+    <string name="quran_direction_vertical">Vertical Continuous (Shamarly)</string>
     <string name="quran_allow_rotation_title">Allow Rotation in Mushaf</string>
     <string name="quran_allow_rotation_subtitle">Enable landscape and portrait rotation while reading Mushaf pages</string>
     <string name="quran_auto_turn_title">Auto Page Turn</string>
@@ -714,4 +715,25 @@
     <string name="quran_memo_assistant_perm_grant">Grant Permission</string>
     <string name="quran_memo_assistant_privacy_note">Audio is processed live for comparison and never recorded or saved</string>
     <string name="quran_bookmark_label">Surah %1$d : Ayah %2$d</string>
+    <string name="location_approximate_hint">Approximate location active — tap to allow precise location in Settings</string>
+    <string name="settings_detect_location">Detect my location</string>
+    <string name="settings_detect_location_loading">Detecting location…</string>
+    <string name="settings_detect_location_failed">Could not detect GPS location. Check location services and try again.</string>
+    <string name="settings_detect_location_success">Location updated and prayer times rescheduled</string>
+    <string name="pre_prayer_title">Prayer %1$s is approaching</string>
+    <string name="pre_prayer_title_jumuah">Jumuah prayer is approaching</string>
+    <string name="pre_prayer_time_now">It is time for prayer</string>
+    <string name="pre_prayer_did_you_pray">Did you pray %1$s?</string>
+    <string name="pre_prayer_istighfar_header">Continue in Istighfar</string>
+    <string name="pre_prayer_open_app">Open App</string>
+    <string name="pre_prayer_stop_audio">Stop Audio</string>
+    <string name="pre_prayer_countdown_h">H</string>
+    <string name="pre_prayer_countdown_m">M</string>
+    <string name="settings_reliability_notif_title">Notifications Permission</string>
+    <string name="settings_reliability_open_notif">Open Notification Settings</string>
+    <string name="settings_reliability_diagnostics_title">Alarm Diagnostics (Debug)</string>
+    <string name="settings_reliability_last_prep">Last Pre-Prayer: %1$s</string>
+    <string name="settings_reliability_last_salawat">Last Salawat: %1$s</string>
+    <string name="settings_reliability_last_error">Last Error: %1$s</string>
+    <string name="settings_reliability_never">Never</string>
 </resources>

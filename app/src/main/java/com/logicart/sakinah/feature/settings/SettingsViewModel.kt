@@ -10,7 +10,9 @@ import com.logicart.sakinah.core.data.prefs.QuranRandomSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.design.ThemeMode
+import com.logicart.sakinah.R
 import com.logicart.sakinah.core.location.City
+import com.logicart.sakinah.core.location.LocationProvider
 import com.logicart.sakinah.core.notifications.DailyDhikrNotifier
 import com.logicart.sakinah.core.notifications.DailyDhikrScheduler
 import com.logicart.sakinah.core.notifications.DuhaReminderScheduler
@@ -40,8 +42,10 @@ import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -65,7 +69,8 @@ class SettingsViewModel @Inject constructor(
     private val ongoingPrayersNotifier: OngoingPrayersNotifier,
     private val dailyDhikrNotifier: DailyDhikrNotifier,
     private val biometricAuthManager: BiometricAuthManager,
-    private val appLockState: AppLockState
+    private val appLockState: AppLockState,
+    private val locationProvider: LocationProvider
 ) : ViewModel() {
 
     val themeMode: StateFlow<ThemeMode> = settingsRepository.themeMode
@@ -82,6 +87,25 @@ class SettingsViewModel @Inject constructor(
 
     val userLocation: StateFlow<UserLocation?> = settingsRepository.userLocation
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _isDetectingLocation = MutableStateFlow(false)
+    val isDetectingLocation: StateFlow<Boolean> = _isDetectingLocation.asStateFlow()
+
+    private val _locationErrorRes = MutableStateFlow<Int?>(null)
+    val locationErrorRes: StateFlow<Int?> = _locationErrorRes.asStateFlow()
+
+    private val _isApproximateLocation = MutableStateFlow(locationProvider.isApproximateOnly())
+    val isApproximateLocation: StateFlow<Boolean> = _isApproximateLocation.asStateFlow()
+
+    // Phase 26A Diagnostics (rendered in BuildConfig.DEBUG only)
+    val lastPrepTriggerMs: StateFlow<Long> = settingsRepository.lastPrepTriggerMs
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+    val lastPrepPrayer: StateFlow<String> = settingsRepository.lastPrepPrayer
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
+    val lastSalawatTriggerMs: StateFlow<Long> = settingsRepository.lastSalawatTriggerMs
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+    val lastAlarmError: StateFlow<String> = settingsRepository.lastAlarmError
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     val biometricEnabled: StateFlow<Boolean> = settingsRepository.biometricEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -234,6 +258,53 @@ class SettingsViewModel @Inject constructor(
         val countryName = if (isArabic) city.country_ar else city.country_en
         val separator = if (isArabic) "، " else ", "
         setUserLocation(UserLocation(city.lat, city.lng, "$cityName$separator$countryName"))
+    }
+
+    fun refreshLocationPrecisionState() {
+        _isApproximateLocation.value = locationProvider.isApproximateOnly()
+    }
+
+    fun detectCurrentLocation(isArabic: Boolean, onComplete: (Boolean) -> Unit = {}) {
+        if (_isDetectingLocation.value) return
+        viewModelScope.launch {
+            _isDetectingLocation.value = true
+            _locationErrorRes.value = null
+            _isApproximateLocation.value = locationProvider.isApproximateOnly()
+            try {
+                if (!locationProvider.hasPermission()) {
+                    _locationErrorRes.value = R.string.settings_detect_location_failed
+                    onComplete(false)
+                    return@launch
+                }
+                val deviceLocation = locationProvider.getCurrentLocation()
+                if (deviceLocation == null) {
+                    _locationErrorRes.value = R.string.settings_detect_location_failed
+                    onComplete(false)
+                    return@launch
+                }
+                val resolved = locationProvider.buildUserLocation(deviceLocation, isArabic)
+                settingsRepository.setUserLocation(resolved, deviceLocation.timestampMs)
+                alarmScheduler.rescheduleAll()
+                focusModeScheduler.rescheduleAll()
+                preparationReminderScheduler.rescheduleAll()
+                ramadanScheduler.rescheduleAll()
+                duhaReminderScheduler.rescheduleAll()
+                fridayScheduler.rescheduleAll()
+                eidTakbeerScheduler.rescheduleAll()
+                ongoingPrayersNotifier.refreshOrCancel()
+                NextPrayerWidgetProvider.requestUpdate(appContext)
+                onComplete(true)
+            } catch (_: Exception) {
+                _locationErrorRes.value = R.string.settings_detect_location_failed
+                onComplete(false)
+            } finally {
+                _isDetectingLocation.value = false
+            }
+        }
+    }
+
+    fun clearLocationError() {
+        _locationErrorRes.value = null
     }
 
     fun checkBiometricAvailability(): BiometricAuthManager.Availability =

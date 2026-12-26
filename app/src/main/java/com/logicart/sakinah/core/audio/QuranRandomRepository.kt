@@ -1,14 +1,46 @@
 package com.logicart.sakinah.core.audio
 
 import android.content.Context
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlin.random.Random
+
+object FlexibleStringSerializer : KSerializer<String> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("FlexibleString", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: String) {
+        encoder.encodeString(value)
+    }
+
+    override fun deserialize(decoder: Decoder): String {
+        return if (decoder is JsonDecoder) {
+            when (val element = decoder.decodeJsonElement()) {
+                is JsonNull -> ""
+                is JsonPrimitive -> element.contentOrNull.orEmpty()
+                else -> element.toString()
+            }
+        } else {
+            decoder.decodeString()
+        }
+    }
+}
 
 @Serializable
 data class QuranRandomClip(
     val file: String,
+    @Serializable(with = FlexibleStringSerializer::class)
     val surah: String = "",
     val ayah: Int = 0,
     @SerialName("text_ar") val textAr: String = "",
@@ -20,7 +52,10 @@ data class QuranRandomClip(
 object QuranRandomRepository {
     const val INDEX_ASSET_PATH = "audio/quran_random/index.json"
     const val AUDIO_DIR = "audio/quran_random"
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
 
     fun parseIndexJson(raw: String): List<QuranRandomClip> {
         return runCatching { json.decodeFromString<List<QuranRandomClip>>(raw) }

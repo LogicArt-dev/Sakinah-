@@ -61,7 +61,7 @@
     <string name="settings_method">طريقة الحساب</string>
     <string name="settings_madhab">مذهب العصر</string>
     <string name="settings_location">الموقع</string>
-    <string name="settings_location_not_set">غير محدد</string>
+    <string name="settings_location_not_set">غير محدد — اضغط لتحديد الموقع</string>
     <string name="settings_theme_mode">الوضع</string>
     <string name="settings_theme_logic">Logic</string>
     <string name="settings_theme_art">Art</string>
@@ -645,6 +645,7 @@
     <string name="quran_random_filters_label">تصفية القارئ / التصنيف</string>
     <string name="quran_random_empty_note">أضف مقاطع القرآن في assets/audio/quran_random</string>
     <string name="notif_quran_random_title">%1$s — الآية %2$d</string>
+    <string name="notif_quran_random_fallback_title">آية من القرآن</string>
     <string name="quran_reading_mode_title">وضع القراءة</string>
     <string name="quran_mode_normal">عادي</string>
     <string name="quran_mode_normal_desc">عرض المصحف والسور بالشكل القياسي</string>
@@ -685,9 +686,9 @@
     <string name="quran_wird_pages_value">%1$d صفحات</string>
     <string name="quran_wird_ayahs_value">%1$d آية</string>
     <string name="settings_section_quran_reading">قراءة القرآن</string>
-    <string name="quran_page_turn_direction_title">اتجاه التقليب</string>
+    <string name="quran_page_turn_direction_title">نمط التقليب</string>
     <string name="quran_direction_horizontal">أفقي (يمين / يسار)</string>
-    <string name="quran_direction_vertical">عمودي (أعلى / أسفل)</string>
+    <string name="quran_direction_vertical">عمودي متصل (شمرلي)</string>
     <string name="quran_allow_rotation_title">السماح بالتدوير في المصحف</string>
     <string name="quran_allow_rotation_subtitle">السماح بالوضع الأفقي والعمودي أثناء قراءة صفحات المصحف</string>
     <string name="quran_auto_turn_title">تقليب تلقائي</string>
@@ -714,4 +715,25 @@
     <string name="quran_memo_assistant_perm_grant">منح الإذن</string>
     <string name="quran_memo_assistant_privacy_note">تتم المقارنة مباشرة ولا يتم تسجيل أو حفظ أي ملف صوتي</string>
     <string name="quran_bookmark_label">سورة %1$d : الآية %2$d</string>
+    <string name="location_approximate_hint">الموقع التقريبي مُفعّل — اضغط لتفعيل الموقع الدقيق من الإعدادات</string>
+    <string name="settings_detect_location">تحديد موقعي تلقائياً</string>
+    <string name="settings_detect_location_loading">جارٍ تحديد الموقع…</string>
+    <string name="settings_detect_location_failed">تعذّر تحديد الموقع عبر GPS. تأكد من تفعيل الموقع وحاول مجدداً.</string>
+    <string name="settings_detect_location_success">تم تحديث الموقع وإعادة جدولة مواقيت الصلاة</string>
+    <string name="pre_prayer_title">اقتربت صلاة %1$s</string>
+    <string name="pre_prayer_title_jumuah">اقتربت صلاة الجمعة</string>
+    <string name="pre_prayer_time_now">حان وقت الصلاة</string>
+    <string name="pre_prayer_did_you_pray">هل صليت %1$s؟</string>
+    <string name="pre_prayer_istighfar_header">داوم على الاستغفار</string>
+    <string name="pre_prayer_open_app">فتح التطبيق</string>
+    <string name="pre_prayer_stop_audio">إيقاف الصوت</string>
+    <string name="pre_prayer_countdown_h">س</string>
+    <string name="pre_prayer_countdown_m">د</string>
+    <string name="settings_reliability_notif_title">إذن الإشعارات</string>
+    <string name="settings_reliability_open_notif">فتح إعدادات الإشعارات</string>
+    <string name="settings_reliability_diagnostics_title">تشخيص التنبيهات (تجريبي)</string>
+    <string name="settings_reliability_last_prep">آخر تنبيه قبل الصلاة: %1$s</string>
+    <string name="settings_reliability_last_salawat">آخر صلاة على النبي: %1$s</string>
+    <string name="settings_reliability_last_error">آخر خطأ: %1$s</string>
+    <string name="settings_reliability_never">لم يحدث بعد</string>
 </resources>

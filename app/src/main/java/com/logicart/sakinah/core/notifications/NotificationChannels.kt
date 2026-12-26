@@ -13,6 +13,7 @@ object NotificationChannels {
     const val CHANNEL_ADHAN_PLAYBACK = "adhan_playback"
     const val CHANNEL_AUDIO_REMINDERS = "audio_reminders"
     const val CHANNEL_ADHAN_FULLSCREEN = "adhan_fullscreen"
+    const val CHANNEL_PRE_PRAYER_FULLSCREEN = "pre_prayer_fullscreen"
     const val CHANNEL_ONGOING_PRAYERS = "prayer_ongoing"
     const val CHANNEL_IQAMAH = "prayer_iqamah"
     const val CHANNEL_MEDIA_PLAYBACK = "media_playback"
@@ -120,6 +121,18 @@ object NotificationChannels {
             setShowBadge(false)
         }
 
+        val prePrayerFullscreenChannel = NotificationChannel(
+            CHANNEL_PRE_PRAYER_FULLSCREEN,
+            "تنبيه ما قبل الصلاة بملء الشاشة",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "شاشة المؤذن الإلكتروني قبل دخول وقت الصلاة"
+            setSound(null, null)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0L, 180L, 80L, 180L)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
         manager.createNotificationChannels(
             listOf(
                 prayerChannel,
@@ -128,6 +141,7 @@ object NotificationChannels {
                 adhanPlaybackChannel,
                 audioRemindersChannel,
                 adhanFullscreenChannel,
+                prePrayerFullscreenChannel,
                 ongoingPrayersChannel,
                 iqamahChannel,
                 mediaPlaybackChannel

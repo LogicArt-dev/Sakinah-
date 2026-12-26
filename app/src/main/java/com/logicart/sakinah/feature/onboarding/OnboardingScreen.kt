@@ -200,6 +200,27 @@ fun OnboardingScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.testTag("onboarding_location_value")
                             )
+                            if (state.isApproximateOnly) {
+                                TextButton(
+                                    onClick = {
+                                        permissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                                Manifest.permission.ACCESS_COARSE_LOCATION
+                                            )
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("onboarding_precise_hint_button")
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.location_approximate_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.tertiaryAccent
+                                    )
+                                }
+                            }
                             TextButton(
                                 onClick = { showCityPicker = true },
                                 modifier = Modifier

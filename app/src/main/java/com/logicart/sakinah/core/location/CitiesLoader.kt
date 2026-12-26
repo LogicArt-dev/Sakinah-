@@ -21,6 +21,7 @@ data class City(
 data class CitiesFile(val cities: List<City>)
 
 object CitiesLoader {
+    const val DEFAULT_TOLERANCE_DEGREES = 0.25
     private val json = Json { ignoreUnknownKeys = true }
     private val tashkeelRegex = Regex("[\u064B-\u0652\u0670]")
     private val rawCoordsRegex = Regex("""^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$""")
@@ -76,7 +77,7 @@ object CitiesLoader {
         context: Context,
         lat: Double,
         lng: Double,
-        tolerance: Double = 0.15
+        tolerance: Double = DEFAULT_TOLERANCE_DEGREES
     ): City? {
         return loadAll(context)
             .filter { city ->

@@ -6,9 +6,10 @@ import android.content.Context
 import android.content.Intent
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerEngine
+import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.prayer.PrayerTimesData
-import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
@@ -32,13 +33,31 @@ class PreparationReminderScheduler @Inject constructor(
         val manager = alarmManager ?: return@withLock
         cancelAllLocked(manager)
 
-        if (!settingsRepository.isPrepQiyamEnabled()) {
-            Timber.d("Qiyam preparation reminders disabled; alarms cleared")
+        val location = settingsRepository.getCurrentLocation() ?: run {
+            Timber.d("User location not set; skipping preparation reminder scheduling")
             return@withLock
         }
 
-        val location = settingsRepository.getCurrentLocation() ?: run {
-            Timber.d("User location not set; skipping preparation reminder scheduling")
+        val perPrayer = settingsRepository.allPerPrayerSettingsFlow().first()
+        val qiyamEnabled = settingsRepository.isPrepQiyamEnabled()
+        val qiyamLead = settingsRepository.getPrepQiyamLeadMinutes()
+        val defaultLead = settingsRepository.getPrepLeadMinutes()
+
+        val fajrCfg = perPrayer[PrayerName.FAJR]
+        val dhuhrCfg = perPrayer[PrayerName.DHUHR]
+        val asrCfg = perPrayer[PrayerName.ASR]
+        val maghribCfg = perPrayer[PrayerName.MAGHRIB]
+        val ishaCfg = perPrayer[PrayerName.ISHA]
+
+        val anyEnabled = qiyamEnabled ||
+            (fajrCfg?.preReminderEnabled == true) ||
+            (dhuhrCfg?.preReminderEnabled == true) ||
+            (asrCfg?.preReminderEnabled == true) ||
+            (maghribCfg?.preReminderEnabled == true) ||
+            (ishaCfg?.preReminderEnabled == true)
+
+        if (!anyEnabled) {
+            Timber.d("All preparation reminders disabled; alarms cleared")
             return@withLock
         }
 
@@ -46,14 +65,22 @@ class PreparationReminderScheduler @Inject constructor(
         val madhab = settingsRepository.getCurrentMadhab()
         val config = PrepConfig(
             enabled = true,
-            fajr = false,
-            dhuhr = false,
-            asr = false,
-            maghrib = false,
-            isha = false,
-            qiyam = true,
-            leadMinutes = settingsRepository.getPrepLeadMinutes(),
-            qiyamLeadMinutes = settingsRepository.getPrepQiyamLeadMinutes()
+            fajr = fajrCfg?.preReminderEnabled == true,
+            dhuhr = dhuhrCfg?.preReminderEnabled == true,
+            asr = asrCfg?.preReminderEnabled == true,
+            maghrib = maghribCfg?.preReminderEnabled == true,
+            isha = ishaCfg?.preReminderEnabled == true,
+            qiyam = qiyamEnabled,
+            leadMinutes = defaultLead,
+            qiyamLeadMinutes = qiyamLead,
+            leadMinutesByPrayer = mapOf(
+                PrepPrayer.FAJR to (fajrCfg?.preReminderMinutes ?: defaultLead).coerceIn(1, 120),
+                PrepPrayer.DHUHR to (dhuhrCfg?.preReminderMinutes ?: defaultLead).coerceIn(1, 120),
+                PrepPrayer.ASR to (asrCfg?.preReminderMinutes ?: defaultLead).coerceIn(1, 120),
+                PrepPrayer.MAGHRIB to (maghribCfg?.preReminderMinutes ?: defaultLead).coerceIn(1, 120),
+                PrepPrayer.ISHA to (ishaCfg?.preReminderMinutes ?: defaultLead).coerceIn(1, 120),
+                PrepPrayer.QIYAM to qiyamLead.coerceIn(5, 180)
+            )
         )
 
         val zone = ZoneId.systemDefault()
@@ -80,6 +107,8 @@ class PreparationReminderScheduler @Inject constructor(
         for (trigger in triggers) {
             val intent = Intent(context, PreparationReminderReceiver::class.java).apply {
                 putExtra(PreparationReminderReceiver.EXTRA_PRAYER, trigger.prayer.name)
+                putExtra(PreparationReminderReceiver.EXTRA_MINUTES_BEFORE, trigger.minutesBefore)
+                putExtra(PreparationReminderReceiver.EXTRA_TARGET_TIME_MS, trigger.prayerTimeMillis)
             }
             val pendingIntent = PendingIntent.getBroadcast(
                 context,
@@ -93,7 +122,7 @@ class PreparationReminderScheduler @Inject constructor(
                 triggerAtMillis = trigger.triggerMillis,
                 operation = pendingIntent,
                 showIntentRequestCode = SHOW_INTENT_REQUEST_CODE,
-                tag = "Prep_${trigger.prayer.name}"
+                tag = "Prep_${trigger.prayer.name}_d${trigger.dayOffset}"
             )
         }
 
@@ -139,14 +168,17 @@ class PreparationReminderScheduler @Inject constructor(
         val isha: Boolean,
         val qiyam: Boolean,
         val leadMinutes: Int,
-        val qiyamLeadMinutes: Int
+        val qiyamLeadMinutes: Int,
+        val leadMinutesByPrayer: Map<PrepPrayer, Int> = emptyMap()
     )
 
     data class ScheduledPrepTrigger(
         val prayer: PrepPrayer,
         val dayOffset: Int,
         val requestCode: Int,
-        val triggerMillis: Long
+        val triggerMillis: Long,
+        val minutesBefore: Int = 15,
+        val prayerTimeMillis: Long = triggerMillis
     )
 
     companion object {
@@ -170,25 +202,36 @@ class PreparationReminderScheduler @Inject constructor(
                 val date = today.plusDays(dayOffset.toLong())
                 val times = timesProvider(date)
 
+                val fajrLead = config.leadMinutesByPrayer[PrepPrayer.FAJR] ?: config.leadMinutes
+                val dhuhrLead = config.leadMinutesByPrayer[PrepPrayer.DHUHR] ?: config.leadMinutes
+                val asrLead = config.leadMinutesByPrayer[PrepPrayer.ASR] ?: config.leadMinutes
+                val maghribLead = config.leadMinutesByPrayer[PrepPrayer.MAGHRIB] ?: config.leadMinutes
+                val ishaLead = config.leadMinutesByPrayer[PrepPrayer.ISHA] ?: config.leadMinutes
+                val qiyamLead = config.leadMinutesByPrayer[PrepPrayer.QIYAM] ?: config.qiyamLeadMinutes
+
                 val candidates = listOf(
-                    Triple(PrepPrayer.FAJR, config.fajr, times.fajr.minusMinutes(config.leadMinutes.toLong())),
-                    Triple(PrepPrayer.DHUHR, config.dhuhr, times.dhuhr.minusMinutes(config.leadMinutes.toLong())),
-                    Triple(PrepPrayer.ASR, config.asr, times.asr.minusMinutes(config.leadMinutes.toLong())),
-                    Triple(PrepPrayer.MAGHRIB, config.maghrib, times.maghrib.minusMinutes(config.leadMinutes.toLong())),
-                    Triple(PrepPrayer.ISHA, config.isha, times.isha.minusMinutes(config.leadMinutes.toLong())),
-                    Triple(PrepPrayer.QIYAM, config.qiyam, times.fajr.minusMinutes(config.qiyamLeadMinutes.toLong()))
+                    Candidate(PrepPrayer.FAJR, config.fajr, times.fajr, fajrLead),
+                    Candidate(PrepPrayer.DHUHR, config.dhuhr, times.dhuhr, dhuhrLead),
+                    Candidate(PrepPrayer.ASR, config.asr, times.asr, asrLead),
+                    Candidate(PrepPrayer.MAGHRIB, config.maghrib, times.maghrib, maghribLead),
+                    Candidate(PrepPrayer.ISHA, config.isha, times.isha, ishaLead),
+                    Candidate(PrepPrayer.QIYAM, config.qiyam, times.fajr, qiyamLead)
                 )
 
-                for ((prayer, isPrayerEnabled, triggerTime) in candidates) {
-                    if (isPrayerEnabled && triggerTime.isAfter(now)) {
-                        val reqCode = REQUEST_CODE_BASE + (dayOffset * 10) + prayer.code
+                for (c in candidates) {
+                    val triggerTime = c.prayerTime.minusMinutes(c.leadMinutes.toLong())
+                    if (c.enabled && triggerTime.isAfter(now)) {
+                        val reqCode = REQUEST_CODE_BASE + (dayOffset * 10) + c.prayer.code
                         val triggerMillis = triggerTime.atZone(zone).toInstant().toEpochMilli()
+                        val prayerMillis = c.prayerTime.atZone(zone).toInstant().toEpochMilli()
                         results.add(
                             ScheduledPrepTrigger(
-                                prayer = prayer,
+                                prayer = c.prayer,
                                 dayOffset = dayOffset,
                                 requestCode = reqCode,
-                                triggerMillis = triggerMillis
+                                triggerMillis = triggerMillis,
+                                minutesBefore = c.leadMinutes,
+                                prayerTimeMillis = prayerMillis
                             )
                         )
                     }
@@ -196,5 +239,12 @@ class PreparationReminderScheduler @Inject constructor(
             }
             return results
         }
+
+        private data class Candidate(
+            val prayer: PrepPrayer,
+            val enabled: Boolean,
+            val prayerTime: LocalDateTime,
+            val leadMinutes: Int
+        )
     }
 }

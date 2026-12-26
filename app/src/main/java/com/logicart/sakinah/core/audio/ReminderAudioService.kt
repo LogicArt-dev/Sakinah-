@@ -20,10 +20,12 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.notifications.NotificationChannels
 import com.logicart.sakinah.core.notifications.PrayerColors
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.main.MainActivity
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,8 +40,13 @@ import java.io.FileOutputStream
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class ReminderAudioService : Service() {
+
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
@@ -57,30 +64,86 @@ class ReminderAudioService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action != ACTION_PLAY_REMINDER) {
-            stopSelf(startId)
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopAndSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_PLAY_ASSET -> {
+                val assetPath = intent.getStringExtra(EXTRA_ASSET_PATH)
+                val title = intent.getStringExtra(EXTRA_TITLE)
+                    ?.takeIf { it.isNotBlank() }
+                    ?: getString(R.string.reminder_prep_title)
+                val body = intent.getStringExtra(EXTRA_BODY)
+                    ?.takeIf { it.isNotBlank() }
+                    ?: getString(R.string.reminder_prep_generic)
+                val color = intent.getIntExtra(EXTRA_COLOR, PrayerColors.argbForSalawat())
+                val tag = intent.getStringExtra(EXTRA_TAG) ?: "reminder"
+                val suppressAlert = intent.getBooleanExtra(EXTRA_SUPPRESS_ALERT_NOTIFICATION, false)
+                val timeoutMs = intent.getLongExtra(EXTRA_TIMEOUT_MS, DEFAULT_TIMEOUT_MS)
+                val audioUsage = intent.getIntExtra(EXTRA_AUDIO_USAGE, AudioAttributes.USAGE_ALARM)
+
+                if (!promoteToForeground(title, body, color, tag)) {
+                    stopAndSelf()
+                    return START_NOT_STICKY
+                }
+                playAsset(
+                    assetPath = assetPath,
+                    title = title,
+                    bodyText = body,
+                    accentColor = color,
+                    tag = tag,
+                    suppressAlert = suppressAlert,
+                    timeoutMs = timeoutMs,
+                    audioUsage = audioUsage
+                )
+                return START_NOT_STICKY
+            }
+            ACTION_PLAY_REMINDER -> {
+                val type = intent.getStringExtra(EXTRA_TYPE) ?: TYPE_SALAWAT
+                val prayer = intent.getStringExtra(EXTRA_PRAYER)
+                val suppressAlert = intent.getBooleanExtra(EXTRA_SUPPRESS_ALERT_NOTIFICATION, false)
+                val isFriday = LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY
+                val title = resolveNotificationTitle(this, type, prayer, isFriday)
+                val bodyText = resolveReminderText(this, type, prayer, isFriday)
+                val accentColor = resolveColorFor(type, prayer)
+                val timeoutMs = if (type == TYPE_TAWASHIH) TAWASHIH_TIMEOUT_MS else DEFAULT_TIMEOUT_MS
+                val assetPath = resolveAssetPath(type, prayer, isFriday)
+
+                if (!promoteToForeground(title, bodyText, accentColor, type)) {
+                    stopAndSelf()
+                    return START_NOT_STICKY
+                }
+                playAsset(
+                    assetPath = assetPath,
+                    title = title,
+                    bodyText = bodyText,
+                    accentColor = accentColor,
+                    tag = type,
+                    suppressAlert = suppressAlert,
+                    timeoutMs = timeoutMs,
+                    type = type,
+                    prayer = prayer
+                )
+                return START_NOT_STICKY
+            }
+            else -> {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
         }
-
-        val type = intent.getStringExtra(EXTRA_TYPE) ?: TYPE_SALAWAT
-        val prayer = intent.getStringExtra(EXTRA_PRAYER)
-        val suppressAlert = intent.getBooleanExtra(EXTRA_SUPPRESS_ALERT_NOTIFICATION, false)
-        val isFriday = LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY
-        val title = resolveNotificationTitle(this, type, prayer, isFriday)
-        val bodyText = resolveReminderText(this, type, prayer, isFriday)
-
-        if (!promoteToForeground(title, bodyText, type, prayer)) {
-            stopAndSelf()
-            return START_NOT_STICKY
-        }
-
-        playReminder(title, bodyText, type, prayer, isFriday, suppressAlert)
-        return START_NOT_STICKY
     }
 
-    private fun promoteToForeground(title: String, body: String, type: String, prayer: String?): Boolean {
+    private fun promoteToForeground(
+        title: String,
+        body: String,
+        accentColor: Int,
+        tag: String,
+        type: String? = null,
+        prayer: String? = null
+    ): Boolean {
         return try {
-            val notification = buildNotification(title, body, type, prayer, ongoing = true)
+            val notification = buildNotification(title, body, accentColor, tag, type, prayer, ongoing = true)
             val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             } else {
@@ -94,35 +157,44 @@ class ReminderAudioService : Service() {
         }
     }
 
-    private fun playReminder(
+    private fun playAsset(
+        assetPath: String?,
         title: String,
         bodyText: String,
-        type: String,
-        prayer: String?,
-        isFriday: Boolean,
-        suppressAlert: Boolean
+        accentColor: Int,
+        tag: String,
+        suppressAlert: Boolean,
+        timeoutMs: Long,
+        type: String? = null,
+        prayer: String? = null,
+        audioUsage: Int = AudioAttributes.USAGE_ALARM
     ) {
         if (!isActive.compareAndSet(false, true)) {
-            Timber.d("ReminderAudioService already active; ignoring duplicate trigger")
+            Timber.d("ReminderAudioService already active; ignoring duplicate trigger (%s)", tag)
             return
         }
 
-        acquireWakeLock(if (type == TYPE_TAWASHIH) TAWASHIH_TIMEOUT_MS else WAKE_LOCK_TIMEOUT_MS)
+        acquireWakeLock(timeoutMs.coerceAtLeast(WAKE_LOCK_TIMEOUT_MS))
         if (!suppressAlert) {
-            postAlertNotification(title, bodyText, type, prayer)
+            postAlertNotification(title, bodyText, accentColor, tag, type, prayer)
         }
 
-        val timeoutMs = if (type == TYPE_TAWASHIH) TAWASHIH_TIMEOUT_MS else SAFETY_TIMEOUT_MS
+        // Skip audio playback if user is in an active phone/VoIP call
+        if (AdhanAudioPolicy.isCallActive(this)) {
+            Timber.d("Call active; skipping reminder audio playback (%s)", tag)
+            stopAndSelf()
+            return
+        }
+
         timeoutJob?.cancel()
         timeoutJob = serviceScope.launch {
             delay(timeoutMs)
-            Timber.d("ReminderAudioService safety timeout reached; stopping")
+            Timber.d("ReminderAudioService safety timeout reached (%s); stopping", tag)
             stopAndSelf()
         }
 
-        val assetPath = resolveAssetPath(type, prayer, isFriday)
-        if (assetPath == null) {
-            Timber.w("Reminder audio file missing for type=%s prayer=%s", type, prayer)
+        if (assetPath.isNullOrBlank()) {
+            Timber.w("Reminder audio asset path empty for tag=%s — notification only", tag)
             stopAndSelf()
             return
         }
@@ -133,24 +205,28 @@ class ReminderAudioService : Service() {
             try {
                 val cachedFile = resolvePlayableReminderFile(this@ReminderAudioService, assetPath)
                 if (cachedFile == null) {
-                    Timber.w("Reminder audio file missing: %s", assetPath)
+                    Timber.w("Reminder audio file missing: %s — notification only", assetPath)
                     withContext(Dispatchers.Main.immediate) {
                         stopAndSelf()
                     }
                     return@launch
                 }
 
+                val volume = runCatching { settingsRepository.getAdhanVolume() }
+                    .getOrDefault(DEFAULT_REMINDER_VOLUME)
+                    .coerceIn(0f, 1f)
+
                 val audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setUsage(audioUsage)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
 
-                requestAudioFocus(audioAttributes)
+                requestAudioFocus(audioAttributes, audioUsage)
 
                 player = MediaPlayer().apply {
                     setAudioAttributes(audioAttributes)
                     isLooping = false
-                    setVolume(REMINDER_VOLUME, REMINDER_VOLUME)
+                    setVolume(volume, volume)
                     setOnCompletionListener {
                         Timber.d("Reminder audio playback completed: %s", assetPath)
                         serviceScope.launch { stopAndSelf() }
@@ -178,10 +254,11 @@ class ReminderAudioService : Service() {
                 mediaPlayer = player
                 player.start()
                 Timber.d(
-                    "Reminder playback started: asset=%s cache=%s (%d bytes) duration=%d",
+                    "Reminder playback started: asset=%s cache=%s (%d bytes) vol=%.2f duration=%d",
                     assetPath,
                     cachedFile.absolutePath,
                     cachedFile.length(),
+                    volume,
                     player.duration
                 )
             } catch (err: Exception) {
@@ -196,11 +273,12 @@ class ReminderAudioService : Service() {
 
     private fun resolvePlayableReminderFile(context: Context, assetPath: String): File? {
         val fileName = assetPath.substringAfterLast('/')
+        val cacheName = assetPath.replace('/', '_')
         val cacheDir = File(context.cacheDir, CACHE_SUBDIR)
         if (!cacheDir.exists() && !cacheDir.mkdirs()) {
             Timber.w("Unable to create reminder audio cache dir: %s", cacheDir.absolutePath)
         }
-        val outFile = File(cacheDir, fileName)
+        val outFile = File(cacheDir, cacheName)
         if (outFile.exists() && outFile.length() > 0L) {
             return outFile
         }
@@ -235,7 +313,10 @@ class ReminderAudioService : Service() {
         }
     }
 
-    private fun requestAudioFocus(audioAttributes: AudioAttributes) {
+    private fun requestAudioFocus(
+        audioAttributes: AudioAttributes,
+        audioUsage: Int = AudioAttributes.USAGE_ALARM
+    ) {
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -246,11 +327,16 @@ class ReminderAudioService : Service() {
             audioFocusRequest = request
             runCatching { audioManager.requestAudioFocus(request) }
         } else {
+            val legacyStream = if (audioUsage == AudioAttributes.USAGE_MEDIA) {
+                AudioManager.STREAM_MUSIC
+            } else {
+                AudioManager.STREAM_ALARM
+            }
             @Suppress("DEPRECATION")
             runCatching {
                 audioManager.requestAudioFocus(
                     null,
-                    AudioManager.STREAM_ALARM,
+                    legacyStream,
                     AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
                 )
             }
@@ -271,7 +357,14 @@ class ReminderAudioService : Service() {
         }
     }
 
-    private fun postAlertNotification(title: String, body: String, type: String, prayer: String?) {
+    private fun postAlertNotification(
+        title: String,
+        body: String,
+        accentColor: Int,
+        tag: String,
+        type: String?,
+        prayer: String?
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 this,
@@ -279,7 +372,7 @@ class ReminderAudioService : Service() {
             ) == PackageManager.PERMISSION_GRANTED
             if (!granted) return
         }
-        val alert = buildNotification(title, body, type, prayer, ongoing = false)
+        val alert = buildNotification(title, body, accentColor, tag, type, prayer, ongoing = false)
         runCatching {
             NotificationManagerCompat.from(this).notify(NOTIFICATION_ID_ALERT, alert)
         }.onFailure { err ->
@@ -290,7 +383,9 @@ class ReminderAudioService : Service() {
     private fun buildNotification(
         title: String,
         body: String,
-        type: String,
+        accentColor: Int,
+        tag: String,
+        type: String?,
         prayer: String?,
         ongoing: Boolean
     ): Notification {
@@ -303,16 +398,13 @@ class ReminderAudioService : Service() {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            STOP_REQUEST_CODE,
+            stopIntent(this),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val parsedPrayer = prayer?.let { runCatching { PrayerName.valueOf(it) }.getOrNull() }
-        val accentColor = when {
-            type == TYPE_CANNON || type == TYPE_IMSAK || type == TYPE_IFTAR_DUA ||
-                type == TYPE_TAWASHIH || type == TYPE_TAKBEER -> PrayerColors.argbForRamadan()
-            type == TYPE_FAST -> PrayerColors.argbForDailyDhikr()
-            type == TYPE_SALAWAT -> PrayerColors.argbForSalawat()
-            prayer == "QIYAM" -> PrayerColors.argbForQiyam()
-            parsedPrayer != null -> PrayerColors.argbFor(parsedPrayer)
-            else -> PrayerColors.argbForSalawat()
-        }
         val largeIcon = when {
             type == TYPE_CANNON -> PrayerColors.renderBrandedLargeIcon(this, "ramadan_iftar", accentColor)
             type == TYPE_IMSAK -> PrayerColors.renderBrandedLargeIcon(this, "ramadan_imsak", accentColor)
@@ -321,10 +413,11 @@ class ReminderAudioService : Service() {
             type == TYPE_TAKBEER -> PrayerColors.renderBrandedLargeIcon(this, "eid_takbeer", accentColor)
             type == TYPE_FAST -> PrayerColors.renderBrandedLargeIcon(this, "voluntary_fast", accentColor)
             parsedPrayer != null -> PrayerColors.renderPrayerLargeIcon(this, parsedPrayer)
-            prayer == "QIYAM" -> PrayerColors.renderBrandedLargeIcon(this, "reminder_qiyam", accentColor)
-            else -> PrayerColors.renderBrandedLargeIcon(this, "reminder_salawat", accentColor)
+            tag.contains("QIYAM", ignoreCase = true) || prayer == "QIYAM" ->
+                PrayerColors.renderBrandedLargeIcon(this, "reminder_qiyam", accentColor)
+            else -> PrayerColors.renderBrandedLargeIcon(this, "reminder_$tag", accentColor)
         }
-        return NotificationCompat.Builder(this, NotificationChannels.CHANNEL_AUDIO_REMINDERS)
+        val builder = NotificationCompat.Builder(this, NotificationChannels.CHANNEL_AUDIO_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification_sakinah)
             .setLargeIcon(largeIcon)
             .setColor(accentColor)
@@ -338,7 +431,10 @@ class ReminderAudioService : Service() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(pendingOpen)
-            .build()
+        if (ongoing) {
+            builder.addAction(0, getString(R.string.adhan_stop_action), stopPendingIntent)
+        }
+        return builder.build()
     }
 
     private fun acquireWakeLock(timeoutMs: Long = WAKE_LOCK_TIMEOUT_MS) {
@@ -392,9 +488,20 @@ class ReminderAudioService : Service() {
 
     companion object {
         const val ACTION_PLAY_REMINDER = "com.logicart.sakinah.action.PLAY_REMINDER"
+        const val ACTION_PLAY_ASSET = "com.logicart.sakinah.action.PLAY_ASSET"
+        const val ACTION_STOP = "com.logicart.sakinah.action.STOP_REMINDER"
+
         const val EXTRA_TYPE = "extra_type"
         const val EXTRA_PRAYER = "extra_prayer"
+        const val EXTRA_ASSET_PATH = "extra_asset_path"
+        const val EXTRA_TITLE = "extra_title"
+        const val EXTRA_BODY = "extra_body"
+        const val EXTRA_COLOR = "extra_color"
+        const val EXTRA_TAG = "extra_tag"
+        const val EXTRA_TIMEOUT_MS = "extra_timeout_ms"
+        const val EXTRA_AUDIO_USAGE = "extra_audio_usage"
         const val EXTRA_SUPPRESS_ALERT_NOTIFICATION = "extra_suppress_alert_notification"
+
         const val TYPE_SALAWAT = "SALAWAT"
         const val TYPE_PREP = "PREP"
         const val TYPE_CANNON = "CANNON"
@@ -413,11 +520,12 @@ class ReminderAudioService : Service() {
         private const val CANNON_ASSET_PATH = "audio/iftar_cannon.mp3"
         private const val CACHE_SUBDIR = "reminder_audio"
         private const val CONTENT_REQUEST_CODE = 9203
+        private const val STOP_REQUEST_CODE = 9204
         private const val WAKE_LOCK_TAG = "sakinah:audio_reminder"
-        private const val WAKE_LOCK_TIMEOUT_MS = 45_000L
-        private const val SAFETY_TIMEOUT_MS = 45_000L
+        private const val WAKE_LOCK_TIMEOUT_MS = 30_000L
+        private const val DEFAULT_TIMEOUT_MS = 30_000L
         private const val TAWASHIH_TIMEOUT_MS = 180_000L
-        private const val REMINDER_VOLUME = 0.9f
+        private const val DEFAULT_REMINDER_VOLUME = 0.9f
 
         fun startIntent(
             context: Context,
@@ -432,6 +540,49 @@ class ReminderAudioService : Service() {
                 if (prayer != null) {
                     putExtra(EXTRA_PRAYER, prayer)
                 }
+            }
+        }
+
+        fun playAssetIntent(
+            context: Context,
+            assetPath: String,
+            title: String,
+            body: String,
+            color: Int,
+            tag: String,
+            suppressAlertNotification: Boolean = false,
+            timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+            audioUsage: Int = AudioAttributes.USAGE_ALARM
+        ): Intent {
+            return Intent(context, ReminderAudioService::class.java).apply {
+                action = ACTION_PLAY_ASSET
+                putExtra(EXTRA_ASSET_PATH, assetPath)
+                putExtra(EXTRA_TITLE, title)
+                putExtra(EXTRA_BODY, body)
+                putExtra(EXTRA_COLOR, color)
+                putExtra(EXTRA_TAG, tag)
+                putExtra(EXTRA_SUPPRESS_ALERT_NOTIFICATION, suppressAlertNotification)
+                putExtra(EXTRA_TIMEOUT_MS, timeoutMs)
+                putExtra(EXTRA_AUDIO_USAGE, audioUsage)
+            }
+        }
+
+        fun stopIntent(context: Context): Intent {
+            return Intent(context, ReminderAudioService::class.java).apply {
+                action = ACTION_STOP
+            }
+        }
+
+        fun resolveColorFor(type: String, prayer: String?): Int {
+            val parsedPrayer = prayer?.let { runCatching { PrayerName.valueOf(it) }.getOrNull() }
+            return when {
+                type == TYPE_CANNON || type == TYPE_IMSAK || type == TYPE_IFTAR_DUA ||
+                    type == TYPE_TAWASHIH || type == TYPE_TAKBEER -> PrayerColors.argbForRamadan()
+                type == TYPE_FAST -> PrayerColors.argbForDailyDhikr()
+                type == TYPE_SALAWAT -> PrayerColors.argbForSalawat()
+                prayer == "QIYAM" -> PrayerColors.argbForQiyam()
+                parsedPrayer != null -> PrayerColors.argbFor(parsedPrayer)
+                else -> PrayerColors.argbForSalawat()
             }
         }
 

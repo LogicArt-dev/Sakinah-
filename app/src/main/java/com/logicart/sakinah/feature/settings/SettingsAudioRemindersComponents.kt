@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -55,17 +56,26 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.logicart.sakinah.BuildConfig
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.notifications.PowerReliabilityHelper
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun BackgroundReliabilityDialog(
     isBatteryUnrestricted: Boolean,
     isExactAlarmAllowed: Boolean,
+    isNotificationPermissionGranted: Boolean = true,
     isFullScreenIntentAllowed: Boolean = true,
     isOverlayAllowed: Boolean = true,
+    lastPrepTriggerMs: Long = 0L,
+    lastPrepPrayer: String = "",
+    lastSalawatTriggerMs: Long = 0L,
+    lastAlarmError: String = "",
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -91,6 +101,25 @@ fun BackgroundReliabilityDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.muted
                 )
+
+                ReliabilityStatusRow(
+                    icon = Icons.Outlined.Notifications,
+                    title = stringResource(R.string.settings_reliability_notif_title),
+                    granted = isNotificationPermissionGranted,
+                    grantedLabel = stringResource(R.string.settings_reliability_status_ok),
+                    actionNeededLabel = stringResource(R.string.settings_reliability_status_needed)
+                )
+                if (!isNotificationPermissionGranted) {
+                    Button(
+                        onClick = { PowerReliabilityHelper.openNotificationSettings(context) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("reliability_notif_button")
+                    ) {
+                        Text(text = stringResource(R.string.settings_reliability_open_notif))
+                    }
+                }
 
                 ReliabilityStatusRow(
                     icon = Icons.Outlined.BatteryChargingFull,
@@ -214,6 +243,59 @@ fun BackgroundReliabilityDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.muted
                 )
+
+                if (BuildConfig.DEBUG) {
+                    val timeFormatter = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US) }
+                    val neverLabel = stringResource(R.string.settings_reliability_never)
+                    val prepValue = if (lastPrepTriggerMs > 0L) {
+                        "${lastPrepPrayer.ifBlank { "?" }} @ ${timeFormatter.format(Date(lastPrepTriggerMs))}"
+                    } else {
+                        neverLabel
+                    }
+                    val salawatValue = if (lastSalawatTriggerMs > 0L) {
+                        timeFormatter.format(Date(lastSalawatTriggerMs))
+                    } else {
+                        neverLabel
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = colors.card,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("reliability_diagnostics_card")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_reliability_diagnostics_title),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.primaryAccent
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_reliability_last_prep, prepValue),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_reliability_last_salawat, salawatValue),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (lastAlarmError.isNotBlank()) {
+                                Text(
+                                    text = stringResource(R.string.settings_reliability_last_error, lastAlarmError),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {

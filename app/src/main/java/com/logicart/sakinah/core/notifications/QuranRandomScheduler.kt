@@ -1,17 +1,21 @@
 package com.logicart.sakinah.core.notifications
 
 import android.app.AlarmManager
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.os.Build
+import androidx.core.content.ContextCompat
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.audio.AdhanAudioPolicy
 import com.logicart.sakinah.core.audio.AdhanPlayerService
 import com.logicart.sakinah.core.audio.QuranRandomRepository
 import com.logicart.sakinah.core.audio.RadioPlayerService
+import com.logicart.sakinah.core.audio.ReminderAudioService
 import com.logicart.sakinah.core.audio.RuqyahPlayerService
-import com.logicart.sakinah.core.audio.ShortAudioPlayer
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -99,24 +103,20 @@ class QuranRandomScheduler @Inject constructor(
     }
 
     companion object {
-        private const val REQUEST_CODE = 12000
-        private const val SHOW_INTENT_REQUEST_CODE = 12099
+        const val REQUEST_CODE = 6500
+        private const val SHOW_INTENT_REQUEST_CODE = 6599
+        private const val QURAN_CLIP_TIMEOUT_MS = 60_000L
 
         fun findNextTriggerMillis(
             nowMillis: Long,
             zone: ZoneId,
             intervalMinutes: Int,
             startHour: Int,
-            endHour: Int,
-            jitterFactor: Double = 1.0
+            endHour: Int
         ): Long {
             val safeStart = startHour.coerceIn(0, 22)
             val safeEnd = endHour.coerceIn(safeStart + 1, 23)
-            val safeInterval = intervalMinutes.coerceIn(3, 60)
-
-            val minDelayMin = (safeInterval * 0.75).toInt().coerceAtLeast(3)
-            val maxDelayMin = (safeInterval * 1.25).toInt().coerceAtLeast(minDelayMin)
-            val delayMin = (minDelayMin + ((maxDelayMin - minDelayMin) * jitterFactor.coerceIn(0.0, 1.0))).toLong()
+            val safeInterval = intervalMinutes.coerceIn(3, 60).toLong()
 
             val nowZdt = Instant.ofEpochMilli(nowMillis).atZone(zone)
             val today = nowZdt.toLocalDate()
@@ -129,13 +129,15 @@ class QuranRandomScheduler @Inject constructor(
             if (!nowZdt.isBefore(windowEnd)) {
                 return today.plusDays(1).atTime(safeStart, 0).atZone(zone).toInstant().toEpochMilli()
             }
-            val candidate = nowZdt.plusMinutes(delayMin)
+            val candidate = nowZdt.plusMinutes(safeInterval)
             return if (!candidate.isAfter(windowEnd)) {
                 candidate.toInstant().toEpochMilli()
             } else {
                 today.plusDays(1).atTime(safeStart, 0).atZone(zone).toInstant().toEpochMilli()
             }
         }
+
+        internal fun clipTimeoutMs(): Long = QURAN_CLIP_TIMEOUT_MS
     }
 }
 
@@ -161,7 +163,6 @@ class QuranRandomReceiver : BroadcastReceiver() {
         }
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            var asyncAudioStarted = false
             try {
                 val settings = settingsRepository.getQuranRandomSettings()
                 if (settings.enabled) {
@@ -169,31 +170,48 @@ class QuranRandomReceiver : BroadcastReceiver() {
                     val clip = QuranRandomRepository.pickRandomClip(clips, settings.selectedFilters, Random.Default)
                     val busyAudio = AdhanPlayerService.playbackState.value.isPlaying ||
                         RadioPlayerService.state.value.isPlaying ||
-                        RuqyahPlayerService.state.value.isPlaying
+                        RuqyahPlayerService.state.value.isPlaying ||
+                        AdhanAudioPolicy.isCallActive(context)
                     if (clip != null) {
+                        val isArabic = context.resources.configuration.locales[0]?.language == "ar"
+                        val title = if (clip.surah.isNotBlank() && clip.ayah > 0) {
+                            context.getString(R.string.notif_quran_random_title, clip.surah, clip.ayah)
+                        } else {
+                            context.getString(R.string.notif_quran_random_fallback_title)
+                        }
+                        val body = if (!isArabic && !clip.textEn.isNullOrBlank()) {
+                            "${clip.textAr}\n${clip.textEn}".trim()
+                        } else {
+                            clip.textAr
+                        }.ifBlank { title }
+
                         if (settingsRepository.areNotificationsEnabled()) {
-                            val isArabic = context.resources.configuration.locales[0]?.language == "ar"
-                            val title = if (clip.surah.isNotBlank()) {
-                                context.getString(R.string.notif_quran_random_title, clip.surah, clip.ayah)
-                            } else {
-                                context.getString(R.string.quran_random_title)
-                            }
-                            val body = if (!isArabic && !clip.textEn.isNullOrBlank()) {
-                                "${clip.textAr}\n${clip.textEn}"
-                            } else clip.textAr
-                            prayerNotifier.notifyQuranRandom(title, body.ifBlank { title })
+                            prayerNotifier.notifyQuranRandom(title, body)
                         }
                         if (!busyAudio) {
                             val assetPath = "${QuranRandomRepository.AUDIO_DIR}/${clip.file.substringAfterLast('/')}"
-                            val volume = settingsRepository.getAdhanVolume()
-                            asyncAudioStarted = ShortAudioPlayer.playShortAudio(
+                            val serviceIntent = ReminderAudioService.playAssetIntent(
                                 context = context,
                                 assetPath = assetPath,
-                                volume = volume,
-                                usage = AudioAttributes.USAGE_MEDIA,
-                                contentType = AudioAttributes.CONTENT_TYPE_SPEECH,
-                                onComplete = { finishOnce() }
+                                title = title,
+                                body = body,
+                                color = PrayerColors.argbForDailyDhikr(),
+                                tag = "quran_random",
+                                suppressAlertNotification = true,
+                                timeoutMs = QuranRandomScheduler.clipTimeoutMs(),
+                                audioUsage = AudioAttributes.USAGE_MEDIA
                             )
+                            try {
+                                ContextCompat.startForegroundService(context, serviceIntent)
+                            } catch (err: Exception) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                    err is ForegroundServiceStartNotAllowedException
+                                ) {
+                                    Timber.w(err, "Foreground service start blocked for random Quran clip")
+                                } else {
+                                    Timber.w(err, "Failed starting ReminderAudioService for random Quran clip")
+                                }
+                            }
                         }
                     }
                 }
@@ -201,9 +219,7 @@ class QuranRandomReceiver : BroadcastReceiver() {
             } catch (err: Exception) {
                 Timber.w(err, "QuranRandomReceiver failed")
             } finally {
-                if (!asyncAudioStarted) {
-                    finishOnce()
-                }
+                finishOnce()
             }
         }
     }

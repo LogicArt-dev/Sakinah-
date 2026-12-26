@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.location.CitiesLoader
+import com.logicart.sakinah.core.location.LocationProvider
+import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
+import kotlinx.coroutines.launch
 import com.logicart.sakinah.core.occasions.Occasion
 import com.logicart.sakinah.core.occasions.OccasionEngine
 import com.logicart.sakinah.core.occasions.OccasionPrefs
@@ -32,8 +35,9 @@ import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val prayerEngine: PrayerEngine,
+    private val locationProvider: LocationProvider,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -199,7 +203,15 @@ class HomeViewModel @Inject constructor(
     }
 
     fun refreshLocation() {
-        // Placeholder for future manual refresh; currently reads reactively from DataStore.
+        viewModelScope.launch {
+            if (!locationProvider.hasPermission()) return@launch
+            val deviceLoc = locationProvider.getCurrentLocation() ?: return@launch
+            val isArabic = context.resources.configuration.locales[0]
+                ?.language?.startsWith("ar", ignoreCase = true) == true
+            val resolved = locationProvider.buildUserLocation(deviceLoc, isArabic)
+            settingsRepository.setUserLocation(resolved)
+            NextPrayerWidgetProvider.requestUpdate(context)
+        }
     }
 
     private companion object {

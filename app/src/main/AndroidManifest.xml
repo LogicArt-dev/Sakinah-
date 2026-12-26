@@ -81,6 +81,15 @@
             android:theme="@style/Theme.Sakinah"
             android:turnScreenOn="true" />
 
+        <activity
+            android:name=".feature.reminder.PrePrayerReminderActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.Sakinah"
+            android:turnScreenOn="true" />
+
         <receiver
             android:name=".core.notifications.PrayerAlarmReceiver"
             android:exported="false" />

@@ -16,6 +16,7 @@ import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.notifications.PostPrayerDuaReceiver
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
+import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,7 +38,8 @@ class PerPrayerSettingsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     @ApplicationContext private val appContext: Context,
     private val settingsRepository: SettingsRepository,
-    private val alarmScheduler: PrayerAlarmScheduler
+    private val alarmScheduler: PrayerAlarmScheduler,
+    private val preparationReminderScheduler: PreparationReminderScheduler
 ) : ViewModel() {
 
     val prayer: PrayerName = savedStateHandle.get<String>("prayerName")
@@ -233,6 +235,7 @@ class PerPrayerSettingsViewModel @Inject constructor(
             val updated = transform(current)
             settingsRepository.setPerPrayerSettings(prayer, updated)
             alarmScheduler.rescheduleAll()
+            preparationReminderScheduler.rescheduleAll()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
     }

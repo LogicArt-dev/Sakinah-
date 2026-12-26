@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,18 +32,25 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,8 +58,8 @@ import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.CairoFamily
 import com.logicart.sakinah.core.design.QuranFontFamily
 import com.logicart.sakinah.core.design.SakinahThemeExt
-import com.logicart.sakinah.core.quran.JuzData
 import com.logicart.sakinah.core.quran.MushafPage
+import com.logicart.sakinah.core.quran.MushafPageFitLogic
 import com.logicart.sakinah.core.quran.PageAyahRef
 import com.logicart.sakinah.core.quran.PageJuzInfo
 import com.logicart.sakinah.core.quran.QuranDataLoader
@@ -64,6 +69,7 @@ import com.logicart.sakinah.core.ui.SakinahSectionDivider
 import com.logicart.sakinah.core.ui.isArabicLocale
 import com.logicart.sakinah.core.utils.ArabicNumerals
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
@@ -76,11 +82,14 @@ fun MushafPageView(
     hideTextForMemo: Boolean = false,
     highlightedAyahKey: String? = null,
     isCompactChrome: Boolean = false,
+    isContinuousVertical: Boolean = false,
     onRevealPageText: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val tokens = SakinahThemeExt.tokens
     val isArabic = isArabicLocale()
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer(cacheSize = 24)
 
     val primaryBorderColor = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan
     val secondaryBorderColor = if (tokens.isArtMode) tokens.accentMagenta else tokens.accentWarm
@@ -114,22 +123,29 @@ fun MushafPageView(
         }
     }
 
+    val outerShape = if (isContinuousVertical) RectangleShape else RoundedCornerShape(16.dp)
+    val outerHorizontalPad = if (isContinuousVertical) 4.dp else 8.dp
+    val outerVerticalPad = if (isContinuousVertical) 0.dp else 4.dp
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .padding(
-                start = 8.dp,
-                end = 8.dp,
-                top = 6.dp,
-                bottom = if (isFullscreen) 10.dp else 74.dp
+                horizontal = outerHorizontalPad,
+                vertical = outerVerticalPad
             )
-            .clip(RoundedCornerShape(16.dp))
+            .clip(outerShape)
             .background(tokens.background)
     ) {
         val isLandscape = maxWidth > maxHeight
-        val effectiveFontSize = if (isLandscape) (fontSize + 2f).coerceAtMost(42f) else fontSize
-        val frameHorizontalPad = if (isLandscape) 28.dp else 20.dp
-        val frameVerticalPad = if (isCompactChrome || isLandscape) 12.dp else 18.dp
+        val frameHorizontalPad = if (isLandscape) 24.dp else 18.dp
+        val frameVerticalPad = when {
+            isContinuousVertical -> 12.dp
+            isCompactChrome || isLandscape || isFullscreen -> 12.dp
+            else -> 14.dp
+        }
+        val bodyHorizontalPad = if (isLandscape) 10.dp else 4.dp
+
         SakinahPatternBackground(
             modifier = Modifier.fillMaxSize(),
             tileSize = 72.dp,
@@ -139,17 +155,17 @@ fun MushafPageView(
             Box(modifier = Modifier.fillMaxSize()) {
                 // Ornamental Sakinah Double Frame + Corner Arabesque Ornaments
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val outerInset = 5.dp.toPx()
-                    val innerInset = 11.dp.toPx()
-                    val outerRadius = 14.dp.toPx()
-                    val innerRadius = 10.dp.toPx()
+                    val outerInset = if (isContinuousVertical) 2.dp.toPx() else 5.dp.toPx()
+                    val innerInset = if (isContinuousVertical) 7.dp.toPx() else 11.dp.toPx()
+                    val outerRadius = if (isContinuousVertical) 2.dp.toPx() else 14.dp.toPx()
+                    val innerRadius = if (isContinuousVertical) 2.dp.toPx() else 10.dp.toPx()
 
                     drawRoundRect(
                         color = primaryBorderColor.copy(alpha = if (tokens.isArtMode) 0.72f else 0.65f),
                         topLeft = Offset(outerInset, outerInset),
                         size = Size(size.width - outerInset * 2f, size.height - outerInset * 2f),
                         cornerRadius = CornerRadius(outerRadius, outerRadius),
-                        style = Stroke(width = 2.dp.toPx())
+                        style = Stroke(width = if (isContinuousVertical) 1.5.dp.toPx() else 2.dp.toPx())
                     )
                     drawRoundRect(
                         color = secondaryBorderColor.copy(alpha = if (tokens.isArtMode) 0.48f else 0.42f),
@@ -159,8 +175,8 @@ fun MushafPageView(
                         style = Stroke(width = 1.dp.toPx())
                     )
 
-                    val ornamentSize = 24.dp.toPx()
-                    val cornerOffset = innerInset + 10.dp.toPx()
+                    val ornamentSize = if (isContinuousVertical) 18.dp.toPx() else 22.dp.toPx()
+                    val cornerOffset = innerInset + 8.dp.toPx()
                     drawCornerOrnament(
                         center = Offset(cornerOffset, cornerOffset),
                         radius = ornamentSize * 0.34f,
@@ -185,6 +201,16 @@ fun MushafPageView(
                         outerColor = primaryBorderColor.copy(alpha = 0.75f),
                         innerColor = cornerStarColor.copy(alpha = 0.75f)
                     )
+
+                    if (isContinuousVertical) {
+                        // Subtle seam line between contiguous vertical pages (Shamarly style)
+                        drawLine(
+                            color = primaryBorderColor.copy(alpha = 0.45f),
+                            start = Offset(0f, size.height - 0.5.dp.toPx()),
+                            end = Offset(size.width, size.height - 0.5.dp.toPx()),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    }
                 }
 
                 Column(
@@ -199,12 +225,11 @@ fun MushafPageView(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 2.dp)
+                                .padding(horizontal = 10.dp, vertical = 1.dp)
                                 .testTag("mushaf_page_header_strip"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // Start (RTL right): Surah name + number
                             Text(
                                 text = surahHeaderLabel,
                                 fontFamily = CairoFamily,
@@ -217,7 +242,6 @@ fun MushafPageView(
                                 modifier = Modifier.weight(1f)
                             )
 
-                            // Center: Ornate Page Number Badge / Cartouche
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = primaryBorderColor.copy(alpha = 0.14f),
@@ -234,11 +258,10 @@ fun MushafPageView(
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = primaryBorderColor,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp)
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
                                 )
                             }
 
-                            // End (RTL left): Juz / Hizb / Rub'
                             Text(
                                 text = juzHizbLabel,
                                 fontFamily = if (isArabic) CairoFamily else MaterialTheme.typography.labelSmall.fontFamily,
@@ -253,124 +276,138 @@ fun MushafPageView(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     SakinahSectionDivider(
                         color = primaryBorderColor,
-                        height = 8.dp,
+                        height = 6.dp,
                         alpha = 0.55f,
-                        modifier = Modifier.padding(horizontal = 18.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                    // ═══ SCROLLABLE PAGE CONTENT AREA ═══
-                    Column(
+                    // ═══ AUTO-FITTED PAGE CONTENT AREA (NO INNER SCROLL, NO EMPTY BOTTOM) ═══
+                    val annotatedSections = remember(
+                        pageSections,
+                        ayahMarkerColor,
+                        highlightedAyahKey,
+                        tokens.accentMagenta,
+                        tokens.textPrimary
+                    ) {
+                        pageSections.map { (surah, refs, startsSurah) ->
+                            val flow = buildAnnotatedString {
+                                refs.forEachIndexed { index, ref ->
+                                    val ayah = surah.ayahs.firstOrNull { it.number == ref.ayahNumber }
+                                    val text = ayah?.text ?: return@forEachIndexed
+                                    if (index > 0) append(' ')
+                                    val isHighlighted = highlightedAyahKey == "${surah.number}:${ref.ayahNumber}"
+                                    if (isHighlighted) {
+                                        withStyle(
+                                            SpanStyle(
+                                                background = tokens.accentMagenta.copy(alpha = 0.22f),
+                                                color = tokens.textPrimary
+                                            )
+                                        ) {
+                                            append(text)
+                                        }
+                                    } else {
+                                        append(text)
+                                    }
+                                    append(' ')
+                                    withStyle(
+                                        SpanStyle(
+                                            color = ayahMarkerColor,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    ) {
+                                        append("﴿")
+                                        append(ArabicNumerals.toArabicIndic(ref.ayahNumber))
+                                        append("﴾")
+                                    }
+                                }
+                            }
+                            Triple(surah, startsSurah, flow)
+                        }
+                    }
+
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = if (isLandscape) 780.dp else 640.dp)
                             .weight(1f)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = if (isLandscape) 12.dp else 4.dp, vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .padding(horizontal = bodyHorizontalPad)
                     ) {
-                        pageSections.forEachIndexed { sectionIndex, (surah, refs, startsSurah) ->
-                            if (sectionIndex > 0) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                            }
+                        val availableWidthPx = constraints.maxWidth.coerceAtLeast(1)
+                        val availableHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
 
-                            if (startsSurah) {
-                                val surahAccent = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan
-                                SakinahCard(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 6.dp)
-                                        .testTag("mushaf_surah_header_${surah.number}"),
-                                    showPattern = true,
-                                    accentBorderColor = surahAccent.copy(alpha = 0.55f),
-                                    patternColor = surahAccent,
-                                    patternAlpha = if (tokens.isArtMode) 0.08f else 0.04f
-                                ) {
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                        Text(
-                                            text = surah.name,
-                                            fontFamily = CairoFamily,
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = surahAccent,
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp, vertical = 9.dp)
-                                        )
+                        val sectionChromeHeightDp = remember(annotatedSections) {
+                            var total = 0f
+                            annotatedSections.forEachIndexed { idx, (surah, startsSurah, _) ->
+                                if (idx > 0) total += 8f
+                                if (startsSurah) {
+                                    total += 44f // Surah header card
+                                    if (surah.number != 1 && surah.number != 9) {
+                                        total += 44f // Bismillah + divider + spacing
                                     }
                                 }
+                            }
+                            total
+                        }
+                        val chromeHeightPx = with(density) { sectionChromeHeightDp.dp.toPx() }
+                        val textBudgetHeightPx = (availableHeightPx - chromeHeightPx).coerceAtLeast(availableHeightPx * 0.45f)
+                        val scaledDensity = (density.density * density.fontScale).coerceAtLeast(0.5f)
+                        val effectiveUserFont = if (isLandscape) (fontSize + 1.5f).coerceAtMost(26f) else fontSize
 
-                                // Surah 1 already includes Bismillah as ayah 1; Surah 9 (At-Tawbah) has none
-                                if (surah.number != 1 && surah.number != 9) {
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                        Text(
-                                            text = stringResource(R.string.quran_bismillah),
-                                            fontFamily = QuranFontFamily,
-                                            fontSize = (fontSize * 1.05f).coerceAtMost(36f).sp,
-                                            lineHeight = (fontSize * 1.85f).sp,
-                                            color = primaryBorderColor,
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 6.dp)
-                                                .testTag("mushaf_bismillah_${surah.number}")
-                                        )
-                                    }
-                                    SakinahSectionDivider(
-                                        color = primaryBorderColor,
-                                        height = 8.dp,
-                                        alpha = 0.45f,
-                                        modifier = Modifier.padding(horizontal = 36.dp, vertical = 2.dp)
+                        val measurementTexts: List<AnnotatedString> = remember(annotatedSections) {
+                            annotatedSections.map { it.third }
+                        }
+
+                        val fitResult = remember(
+                            page.pageNumber,
+                            availableWidthPx,
+                            textBudgetHeightPx.roundToInt(),
+                            effectiveUserFont,
+                            scaledDensity,
+                            measurementTexts
+                        ) {
+                            MushafPageFitLogic.solvePageFit(
+                                availableHeightPx = textBudgetHeightPx,
+                                userFontSizeSp = effectiveUserFont,
+                                scaledDensity = scaledDensity
+                            ) { candidateSp, candidateLineHeightSp ->
+                                val style = TextStyle(
+                                    fontFamily = QuranFontFamily,
+                                    fontSize = candidateSp.sp,
+                                    lineHeight = candidateLineHeightSp.sp,
+                                    textAlign = TextAlign.Justify,
+                                    textDirection = TextDirection.Rtl
+                                )
+                                var totalLines = 0
+                                var totalHeight = 0f
+                                for (annotated in measurementTexts) {
+                                    val result = textMeasurer.measure(
+                                        text = annotated,
+                                        style = style,
+                                        constraints = Constraints(maxWidth = availableWidthPx)
                                     )
+                                    totalLines += result.lineCount.coerceAtLeast(1)
+                                    totalHeight += result.size.height.toFloat()
                                 }
-
-                                Spacer(modifier = Modifier.height(6.dp))
+                                totalLines to totalHeight
                             }
+                        }
 
-                            val annotatedFlow = remember(
-                                surah.number,
-                                refs,
-                                ayahMarkerColor,
-                                highlightedAyahKey,
-                                tokens.accentMagenta
-                            ) {
-                                buildAnnotatedString {
-                                    refs.forEachIndexed { index, ref ->
-                                        val ayah = surah.ayahs.firstOrNull { it.number == ref.ayahNumber }
-                                        val text = ayah?.text ?: return@forEachIndexed
-                                        if (index > 0) append(' ')
-                                        val isHighlighted = highlightedAyahKey == "${surah.number}:${ref.ayahNumber}"
-                                        if (isHighlighted) {
-                                            withStyle(
-                                                SpanStyle(
-                                                    background = tokens.accentMagenta.copy(alpha = 0.22f),
-                                                    color = tokens.textPrimary
-                                                )
-                                            ) {
-                                                append(text)
-                                            }
-                                        } else {
-                                            append(text)
-                                        }
-                                        append(' ')
-                                        withStyle(
-                                            SpanStyle(
-                                                color = ayahMarkerColor,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        ) {
-                                            append("﴿")
-                                            append(ArabicNumerals.toArabicIndic(ref.ayahNumber))
-                                            append("﴾")
-                                        }
-                                    }
-                                }
-                            }
+                        val verticalArrangement = when {
+                            hideTextForMemo -> Arrangement.Center
+                            fitResult.shouldCenterVertically -> Arrangement.Center
+                            annotatedSections.size > 1 -> Arrangement.SpaceBetween
+                            else -> Arrangement.Top
+                        }
 
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = verticalArrangement
+                        ) {
                             if (hideTextForMemo) {
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
@@ -399,20 +436,83 @@ fun MushafPageView(
                                     }
                                 }
                             } else {
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                    Text(
-                                        text = annotatedFlow,
-                                        fontFamily = QuranFontFamily,
-                                        fontSize = effectiveFontSize.sp,
-                                        lineHeight = (effectiveFontSize * 1.85f).sp,
-                                        color = tokens.textPrimary,
-                                        textAlign = TextAlign.Justify,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
+                                val bismillahFontSp = (fitResult.fontSizeSp * 1.02f).coerceIn(16f, 28f)
+                                val bismillahLineHeightSp = (bismillahFontSp * 1.45f)
+
+                                annotatedSections.forEachIndexed { sectionIndex, (surah, startsSurah, annotatedFlow) ->
+                                    if (sectionIndex > 0) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                    }
+
+                                    if (startsSurah) {
+                                        val surahAccent = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan
+                                        SakinahCard(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 2.dp)
+                                                .testTag("mushaf_surah_header_${surah.number}"),
+                                            showPattern = true,
+                                            accentBorderColor = surahAccent.copy(alpha = 0.55f),
+                                            patternColor = surahAccent,
+                                            patternAlpha = if (tokens.isArtMode) 0.08f else 0.04f
+                                        ) {
+                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                                Text(
+                                                    text = surah.name,
+                                                    fontFamily = CairoFamily,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = surahAccent,
+                                                    textAlign = TextAlign.Center,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                        }
+
+                                        // Surah 1 already includes Bismillah as ayah 1; Surah 9 (At-Tawbah) has none
+                                        if (surah.number != 1 && surah.number != 9) {
+                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                                Text(
+                                                    text = stringResource(R.string.quran_bismillah),
+                                                    fontFamily = QuranFontFamily,
+                                                    fontSize = bismillahFontSp.sp,
+                                                    lineHeight = bismillahLineHeightSp.sp,
+                                                    color = primaryBorderColor,
+                                                    textAlign = TextAlign.Center,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(vertical = 1.dp)
+                                                        .testTag("mushaf_bismillah_${surah.number}")
+                                                )
+                                            }
+                                            SakinahSectionDivider(
+                                                color = primaryBorderColor,
+                                                height = 5.dp,
+                                                alpha = 0.45f,
+                                                modifier = Modifier.padding(horizontal = 36.dp)
+                                            )
+                                        }
+                                    }
+
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                        Text(
+                                            text = annotatedFlow,
+                                            style = TextStyle(
+                                                fontFamily = QuranFontFamily,
+                                                fontSize = fitResult.fontSizeSp.sp,
+                                                lineHeight = fitResult.lineHeightSp.sp,
+                                                color = tokens.textPrimary,
+                                                textAlign = TextAlign.Justify,
+                                                textDirection = TextDirection.Rtl
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(14.dp))
                     }
                 }
             }

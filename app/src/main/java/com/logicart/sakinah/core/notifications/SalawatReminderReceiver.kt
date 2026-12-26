@@ -1,10 +1,12 @@
 package com.logicart.sakinah.core.notifications
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import androidx.core.content.ContextCompat
 import com.logicart.sakinah.core.audio.ReminderAudioService
-import com.logicart.sakinah.core.audio.ShortAudioPlayer
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -12,7 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -29,39 +30,63 @@ class SalawatReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val pendingResult = goAsync()
-        val finished = AtomicBoolean(false)
-        fun finishOnce() {
-            if (finished.compareAndSet(false, true)) {
-                runCatching { pendingResult.finish() }
-            }
-        }
-
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            var asyncPlaybackStarted = false
             try {
                 if (settingsRepository.isSalawatRemindersEnabled()) {
+                    // Schedule the next interval immediately so cadence never breaks
                     salawatRandomScheduler.rescheduleAll()
-                    prayerNotifier.notifySalawat()
+                    settingsRepository.recordSalawatTrigger(System.currentTimeMillis())
+
                     val assetPath = ReminderAudioService.resolveAssetPath(
                         type = ReminderAudioService.TYPE_SALAWAT,
                         prayer = null
                     )
-                    val volume = settingsRepository.getAdhanVolume()
+                    val title = ReminderAudioService.resolveNotificationTitle(
+                        context = context,
+                        type = ReminderAudioService.TYPE_SALAWAT,
+                        prayer = null
+                    )
+                    val body = ReminderAudioService.resolveReminderText(
+                        context = context,
+                        type = ReminderAudioService.TYPE_SALAWAT,
+                        prayer = null
+                    )
+                    val color = PrayerColors.argbForSalawat()
+
                     if (assetPath != null) {
-                        asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
-                            context = context,
-                            assetPath = assetPath,
-                            volume = volume,
-                            onComplete = { finishOnce() }
-                        )
+                        try {
+                            ContextCompat.startForegroundService(
+                                context,
+                                ReminderAudioService.playAssetIntent(
+                                    context = context,
+                                    assetPath = assetPath,
+                                    title = title,
+                                    body = body,
+                                    color = color,
+                                    tag = "salawat",
+                                    suppressAlertNotification = false
+                                )
+                            )
+                        } catch (err: Exception) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                err is ForegroundServiceStartNotAllowedException
+                            ) {
+                                Timber.e(err, "Foreground service blocked for Salawat reminder")
+                            } else {
+                                Timber.e(err, "Failed starting ReminderAudioService for Salawat")
+                            }
+                            runCatching { settingsRepository.recordAlarmError("SalawatFGS: ${err.message}") }
+                            prayerNotifier.notifySalawat()
+                        }
+                    } else {
+                        prayerNotifier.notifySalawat()
                     }
                 }
             } catch (err: Exception) {
                 Timber.w(err, "Error handling SalawatReminderReceiver")
+                runCatching { settingsRepository.recordAlarmError("Salawat: ${err.message}") }
             } finally {
-                if (!asyncPlaybackStarted) {
-                    finishOnce()
-                }
+                runCatching { pendingResult.finish() }
             }
         }
     }

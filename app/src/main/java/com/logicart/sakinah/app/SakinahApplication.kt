@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.logicart.sakinah.BuildConfig
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.location.LocationProvider
 import com.logicart.sakinah.core.notifications.DailyDhikrScheduler
 import com.logicart.sakinah.core.notifications.EidTakbeerScheduler
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
@@ -24,6 +25,7 @@ import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -70,6 +72,9 @@ class SakinahApplication : Application() {
     @Inject
     lateinit var settingsRepository: SettingsRepository
 
+    @Inject
+    lateinit var locationProvider: LocationProvider
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
@@ -85,6 +90,14 @@ class SakinahApplication : Application() {
             }.onFailure { err ->
                 Timber.w(err, "Failed to migrate per-prayer settings on app launch")
             }
+
+            // Auto GPS refresh on app start if permission granted and missing or older than 24h
+            runCatching {
+                refreshLocationIfNeeded()
+            }.onFailure { err ->
+                Timber.w(err, "Failed auto GPS refresh on app launch")
+            }
+
             runCatching {
                 alarmScheduler.rescheduleAll()
             }.onFailure { err ->
@@ -156,5 +169,21 @@ class SakinahApplication : Application() {
                 Timber.w(err, "Failed to preload Mushaf page metadata on app launch")
             }
         }
+    }
+
+    private suspend fun refreshLocationIfNeeded() {
+        if (!settingsRepository.onboardingCompleted.first()) return
+        if (!locationProvider.hasPermission()) return
+        val existing = settingsRepository.getCurrentLocation()
+        val lastTimestamp = settingsRepository.getLastLocationTimestamp()
+        val shouldRefresh = existing == null || LocationProvider.isLocationStale(lastTimestamp)
+        if (!shouldRefresh) return
+
+        val deviceLoc = locationProvider.getCurrentLocation() ?: return
+        val isArabic = resources.configuration.locales[0]
+            ?.language?.startsWith("ar", ignoreCase = true) == true
+        val resolved = locationProvider.buildUserLocation(deviceLoc, isArabic)
+        settingsRepository.setUserLocation(resolved, timestampMs = System.currentTimeMillis())
+        Timber.d("Auto-refreshed GPS location on app start: %s", resolved.name)
     }
 }

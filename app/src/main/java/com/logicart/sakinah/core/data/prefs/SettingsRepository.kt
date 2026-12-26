@@ -468,13 +468,20 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[PreferenceKeys.ASR_MADHAB] = madhab.name }
     }
 
-    suspend fun setUserLocation(location: UserLocation) {
+    suspend fun setUserLocation(
+        location: UserLocation,
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.LAST_LAT] = location.latitude
             prefs[PreferenceKeys.LAST_LNG] = location.longitude
             prefs[PreferenceKeys.LAST_LOCATION_NAME] = location.name
+            prefs[PreferenceKeys.LAST_LOCATION_TIMESTAMP] = timestampMs
         }
     }
+
+    suspend fun getLastLocationTimestamp(): Long =
+        dataStore.data.map { it[PreferenceKeys.LAST_LOCATION_TIMESTAMP] ?: 0L }.first()
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
         dataStore.edit { it[PreferenceKeys.ONBOARDING_COMPLETED] = completed }
@@ -1236,5 +1243,70 @@ class SettingsRepository @Inject constructor(
         val RADIO_SLEEP_TIMER_OPTIONS = listOf(10, 20, 30, 60)
         val RUQYAH_SLEEP_TIMER_OPTIONS = listOf(15, 30, 60)
         val RUQYAH_SPEED_OPTIONS = listOf(0.75f, 1.0f, 1.25f, 1.5f)
+    }
+
+    // Phase 26A: Daily Pre-Prayer Istighfar Counter
+    val istighfarDailyCount: Flow<Int> = dataStore.data.map { prefs ->
+        val todayIso = LocalDate.now().toString()
+        val storedDate = prefs[PreferenceKeys.ISTIGHFAR_DAILY_DATE].orEmpty()
+        if (storedDate == todayIso) {
+            (prefs[PreferenceKeys.ISTIGHFAR_DAILY_COUNT] ?: 0).coerceAtLeast(0)
+        } else {
+            0
+        }
+    }
+
+    suspend fun getIstighfarDailyCount(): Int = istighfarDailyCount.first()
+
+    suspend fun incrementIstighfarDailyCount(): Int {
+        val todayIso = LocalDate.now().toString()
+        var next = 0
+        dataStore.edit { prefs ->
+            val storedDate = prefs[PreferenceKeys.ISTIGHFAR_DAILY_DATE].orEmpty()
+            val base = if (storedDate == todayIso) {
+                (prefs[PreferenceKeys.ISTIGHFAR_DAILY_COUNT] ?: 0).coerceAtLeast(0)
+            } else {
+                0
+            }
+            next = base + 1
+            prefs[PreferenceKeys.ISTIGHFAR_DAILY_DATE] = todayIso
+            prefs[PreferenceKeys.ISTIGHFAR_DAILY_COUNT] = next
+        }
+        return next
+    }
+
+    // Phase 26A: Diagnostics timestamps
+    val lastPrepTriggerMs: Flow<Long> =
+        dataStore.data.map { it[PreferenceKeys.DIAG_LAST_PREP_TRIGGER_MS] ?: 0L }
+    val lastPrepPrayer: Flow<String> =
+        dataStore.data.map { it[PreferenceKeys.DIAG_LAST_PREP_PRAYER].orEmpty() }
+    val lastSalawatTriggerMs: Flow<Long> =
+        dataStore.data.map { it[PreferenceKeys.DIAG_LAST_SALAWAT_TRIGGER_MS] ?: 0L }
+    val lastAlarmError: Flow<String> =
+        dataStore.data.map { it[PreferenceKeys.DIAG_LAST_ALARM_ERROR].orEmpty() }
+
+    suspend fun getLastPrepTriggerInfo(): Pair<String, Long> =
+        dataStore.data.map {
+            it[PreferenceKeys.DIAG_LAST_PREP_PRAYER].orEmpty() to
+                (it[PreferenceKeys.DIAG_LAST_PREP_TRIGGER_MS] ?: 0L)
+        }.first()
+
+    suspend fun recordPrepTrigger(prayer: String, timestampMs: Long = System.currentTimeMillis()) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.DIAG_LAST_PREP_PRAYER] = prayer
+            prefs[PreferenceKeys.DIAG_LAST_PREP_TRIGGER_MS] = timestampMs
+        }
+    }
+
+    suspend fun recordSalawatTrigger(timestampMs: Long = System.currentTimeMillis()) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.DIAG_LAST_SALAWAT_TRIGGER_MS] = timestampMs
+        }
+    }
+
+    suspend fun recordAlarmError(message: String) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.DIAG_LAST_ALARM_ERROR] = message.take(240)
+        }
     }
 }

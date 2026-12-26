@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,8 +23,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -58,6 +59,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -86,6 +88,7 @@ import com.logicart.sakinah.core.quran.AutoPageTurnLogic
 import com.logicart.sakinah.core.quran.JuzData
 import com.logicart.sakinah.core.quran.MemorizationProgressLogic
 import com.logicart.sakinah.core.quran.MushafPage
+import com.logicart.sakinah.core.quran.MushafPageFitLogic
 import com.logicart.sakinah.core.quran.NightModeHelper
 import com.logicart.sakinah.core.quran.PageMetadataLoader
 import com.logicart.sakinah.core.quran.PageTurnDirection
@@ -231,15 +234,44 @@ fun QuranPageScreen(
         return
     }
 
+    val initialIndex = (clampedInitial - 1).coerceIn(0, pages.lastIndex)
     val pagerState = rememberPagerState(
-        initialPage = (clampedInitial - 1).coerceIn(0, pages.lastIndex),
+        initialPage = initialIndex,
         pageCount = { pages.size }
     )
+    val lazyListState = rememberLazyListState(
+        initialFirstVisibleItemIndex = initialIndex
+    )
+    val isVerticalMode = readingPrefs.pageTurnDirection == PageTurnDirection.VERTICAL
 
-    val currentPageObj = pages.getOrNull(pagerState.currentPage) ?: pages.first()
+    val currentPageIndex by remember(isVerticalMode) {
+        derivedStateOf {
+            if (isVerticalMode) {
+                lazyListState.firstVisibleItemIndex.coerceIn(0, pages.lastIndex)
+            } else {
+                pagerState.currentPage.coerceIn(0, pages.lastIndex)
+            }
+        }
+    }
+
+    LaunchedEffect(isVerticalMode) {
+        if (isVerticalMode) {
+            val target = pagerState.currentPage.coerceIn(0, pages.lastIndex)
+            if (lazyListState.firstVisibleItemIndex != target) {
+                lazyListState.scrollToItem(target)
+            }
+        } else {
+            val target = lazyListState.firstVisibleItemIndex.coerceIn(0, pages.lastIndex)
+            if (pagerState.currentPage != target) {
+                pagerState.scrollToPage(target)
+            }
+        }
+    }
+
+    val currentPageObj = pages.getOrNull(currentPageIndex) ?: pages.first()
     val isCurrentBookmarked = "${currentPageObj.startSurah}:${currentPageObj.startAyah}" in bookmarkedKeys
     val effectiveFontSize = if (readingPrefs.readingMode == QuranReadingMode.ROAD) {
-        maxOf(fontSize, 28f)
+        maxOf(fontSize, 26f)
     } else {
         fontSize
     }
@@ -270,7 +302,7 @@ fun QuranPageScreen(
     }
     val highlightedReviewKey = activeReviewBookmark?.let { "${it.surahNumber}:${it.ayahNumber}" }
 
-    LaunchedEffect(pagerState.currentPage) {
+    LaunchedEffect(currentPageIndex) {
         viewModel.saveCurrentPage(currentPageObj.pageNumber)
         memoCurrentRepeat = 0
     }
@@ -280,7 +312,8 @@ fun QuranPageScreen(
         autoTurnSpeedSec,
         isAutoTurnUserPaused,
         memoRepeatPageLock,
-        pagerState.currentPage,
+        currentPageIndex,
+        isVerticalMode,
         lastInteractionMs
     ) {
         val cooldown = AutoPageTurnLogic.interactionCooldownRemainingMs(
@@ -292,19 +325,28 @@ fun QuranPageScreen(
                 autoTurnActive = isAutoTurnEffective,
                 repeatPageLock = readingPrefs.readingMode == QuranReadingMode.MEMORIZATION && memoRepeatPageLock,
                 isUserPaused = isAutoTurnUserPaused,
-                currentPageIndex = pagerState.currentPage,
+                currentPageIndex = currentPageIndex,
                 lastPageIndex = pages.lastIndex
             )
         ) {
             delay(autoTurnSpeedSec * 1000L)
-            if (!pagerState.isScrollInProgress) {
+            val isScrolling = if (isVerticalMode) {
+                lazyListState.isScrollInProgress
+            } else {
+                pagerState.isScrollInProgress
+            }
+            if (!isScrolling) {
                 val targetIndex = AutoPageTurnLogic.nextPageIndex(
-                    currentIndex = pagerState.currentPage,
+                    currentIndex = currentPageIndex,
                     lastPageIndex = pages.lastIndex,
                     repeatCurrentPage = false
                 )
-                if (targetIndex != null && targetIndex != pagerState.currentPage) {
-                    pagerState.animateScrollToPage(targetIndex)
+                if (targetIndex != null && targetIndex != currentPageIndex) {
+                    if (isVerticalMode) {
+                        lazyListState.animateScrollToItem(targetIndex)
+                    } else {
+                        pagerState.animateScrollToPage(targetIndex)
+                    }
                 }
             }
         }
@@ -455,8 +497,13 @@ fun QuranPageScreen(
                                             target.surahNumber,
                                             target.ayahNumber
                                         ) ?: 1
+                                        val targetIdx = (page - 1).coerceIn(0, pages.lastIndex)
                                         coroutineScope.launch {
-                                            pagerState.animateScrollToPage((page - 1).coerceIn(0, pages.lastIndex))
+                                            if (isVerticalMode) {
+                                                lazyListState.animateScrollToItem(targetIdx)
+                                            } else {
+                                                pagerState.animateScrollToPage(targetIdx)
+                                            }
                                         }
                                     }
                                 },
@@ -470,8 +517,13 @@ fun QuranPageScreen(
                                             target.surahNumber,
                                             target.ayahNumber
                                         ) ?: 1
+                                        val targetIdx = (page - 1).coerceIn(0, pages.lastIndex)
                                         coroutineScope.launch {
-                                            pagerState.animateScrollToPage((page - 1).coerceIn(0, pages.lastIndex))
+                                            if (isVerticalMode) {
+                                                lazyListState.animateScrollToItem(targetIdx)
+                                            } else {
+                                                pagerState.animateScrollToPage(targetIdx)
+                                            }
                                         }
                                     }
                                 }
@@ -502,31 +554,45 @@ fun QuranPageScreen(
                             }
                         }
                 ) {
-                    if (readingPrefs.pageTurnDirection == PageTurnDirection.VERTICAL) {
-                        VerticalPager(
-                            state = pagerState,
-                            beyondViewportPageCount = 1,
-                            contentPadding = PaddingValues(vertical = 2.dp),
-                            pageSpacing = 8.dp,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .testTag("mushaf_vertical_pager")
-                        ) { pageIndex ->
-                            val page = pages[pageIndex]
-                            val juzInfo = remember(page.pageNumber, pages) {
-                                JuzData.computeJuzHizbRub(page, pages)
+                    if (isVerticalMode) {
+                        BoxWithConstraints(
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            val pageHeightDp = MushafPageFitLogic
+                                .computeVerticalPageHeightDp(maxWidth.value)
+                                .dp
+                            LazyColumn(
+                                state = lazyListState,
+                                verticalArrangement = Arrangement.spacedBy(0.dp),
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("mushaf_vertical_pager")
+                            ) {
+                                items(
+                                    count = pages.size,
+                                    key = { idx -> pages[idx].pageNumber }
+                                ) { pageIndex ->
+                                    val page = pages[pageIndex]
+                                    val juzInfo = remember(page.pageNumber, pages) {
+                                        JuzData.computeJuzHizbRub(page, pages)
+                                    }
+                                    MushafPageView(
+                                        page = page,
+                                        juzInfo = juzInfo,
+                                        fontSize = effectiveFontSize,
+                                        isFullscreen = isFullscreen,
+                                        hideTextForMemo = readingPrefs.readingMode == QuranReadingMode.MEMORIZATION && memoHideText,
+                                        highlightedAyahKey = highlightedReviewKey,
+                                        isCompactChrome = isCompactChrome,
+                                        isContinuousVertical = true,
+                                        onRevealPageText = { memoHideText = false },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(pageHeightDp)
+                                    )
+                                }
                             }
-                            MushafPageView(
-                                page = page,
-                                juzInfo = juzInfo,
-                                fontSize = effectiveFontSize,
-                                isFullscreen = isFullscreen,
-                                hideTextForMemo = readingPrefs.readingMode == QuranReadingMode.MEMORIZATION && memoHideText,
-                                highlightedAyahKey = highlightedReviewKey,
-                                isCompactChrome = isCompactChrome,
-                                onRevealPageText = { memoHideText = false },
-                                modifier = Modifier.fillMaxSize()
-                            )
                         }
                     } else {
                         // RTL-aware pager: in RTL, swiping LEFT advances to the next page (index + 1)
@@ -552,6 +618,7 @@ fun QuranPageScreen(
                                     hideTextForMemo = readingPrefs.readingMode == QuranReadingMode.MEMORIZATION && memoHideText,
                                     highlightedAyahKey = highlightedReviewKey,
                                     isCompactChrome = isCompactChrome,
+                                    isContinuousVertical = false,
                                     onRevealPageText = { memoHideText = false },
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -571,6 +638,152 @@ fun QuranPageScreen(
                                 isRoadMode = readingPrefs.readingMode == QuranReadingMode.ROAD,
                                 onTogglePause = { isAutoTurnUserPaused = !isAutoTurnUserPaused }
                             )
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = !isFullscreen,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    val barAccent = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(26.dp),
+                            color = tokens.surfaceVariant.copy(alpha = 0.96f),
+                            border = BorderStroke(1.dp, barAccent.copy(alpha = 0.42f)),
+                            tonalElevation = 4.dp,
+                            modifier = Modifier.testTag("mushaf_bottom_toolbar")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                // 1. Bookmark page
+                                IconButton(
+                                    onClick = {
+                                        viewModel.toggleBookmark(
+                                            surahNumber = currentPageObj.startSurah,
+                                            ayahNumber = currentPageObj.startAyah
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("mushaf_bookmark_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (isCurrentBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                        contentDescription = stringResource(R.string.mushaf_bookmark_page),
+                                        tint = if (isCurrentBookmarked) barAccent else tokens.textPrimary,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+
+                                // 2. Tafseer
+                                IconButton(
+                                    onClick = {
+                                        viewModel.openTafseerForPage(
+                                            surahNumber = currentPageObj.startSurah,
+                                            ayahNumber = currentPageObj.startAyah
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("mushaf_tafseer_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Article,
+                                        contentDescription = stringResource(R.string.tafseer_title),
+                                        tint = tokens.textPrimary,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+
+                                // 3. Fullscreen / Focus Reading
+                                IconButton(
+                                    onClick = { isFullscreen = true },
+                                    modifier = Modifier.testTag("mushaf_fullscreen_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Fullscreen,
+                                        contentDescription = stringResource(R.string.mushaf_fullscreen),
+                                        tint = tokens.textPrimary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+
+                                // 4. Font Size A- / A+
+                                IconButton(
+                                    onClick = { viewModel.decreaseFontSize() },
+                                    modifier = Modifier.testTag("mushaf_font_decrease_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.TextDecrease,
+                                        contentDescription = stringResource(R.string.quran_font_size_decrease),
+                                        tint = tokens.textPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { viewModel.increaseFontSize() },
+                                    modifier = Modifier.testTag("mushaf_font_increase_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.TextIncrease,
+                                        contentDescription = stringResource(R.string.quran_font_size_increase),
+                                        tint = tokens.textPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                // 5. Share as Image
+                                IconButton(
+                                    onClick = {
+                                        onShareAyah(
+                                            currentPageObj.startSurah,
+                                            currentPageObj.startAyah
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("mushaf_share_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Share,
+                                        contentDescription = stringResource(R.string.mushaf_share_page),
+                                        tint = tokens.textPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                // 6. Page / Juz Jump
+                                IconButton(
+                                    onClick = { showJumpDialog = true },
+                                    modifier = Modifier.testTag("mushaf_jump_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Tag,
+                                        contentDescription = stringResource(R.string.mushaf_jump_title),
+                                        tint = barAccent,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                                // 7. Reader Mode & Settings
+                                IconButton(
+                                    onClick = { showReadingModeSheet = true },
+                                    modifier = Modifier.testTag("mushaf_mode_toolbar_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Tune,
+                                        contentDescription = stringResource(R.string.quran_reading_mode_title),
+                                        tint = tokens.textPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -598,147 +811,6 @@ fun QuranPageScreen(
                 }
             }
 
-            AnimatedVisibility(
-                visible = !isFullscreen,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                val barAccent = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan
-                Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    color = tokens.surfaceVariant.copy(alpha = 0.96f),
-                    border = BorderStroke(1.dp, barAccent.copy(alpha = 0.42f)),
-                    tonalElevation = 4.dp,
-                    modifier = Modifier.testTag("mushaf_bottom_toolbar")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        // 1. Bookmark page
-                        IconButton(
-                            onClick = {
-                                viewModel.toggleBookmark(
-                                    surahNumber = currentPageObj.startSurah,
-                                    ayahNumber = currentPageObj.startAyah
-                                )
-                            },
-                            modifier = Modifier.testTag("mushaf_bookmark_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isCurrentBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                contentDescription = stringResource(R.string.mushaf_bookmark_page),
-                                tint = if (isCurrentBookmarked) barAccent else tokens.textPrimary,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-
-                        // 2. Tafseer
-                        IconButton(
-                            onClick = {
-                                viewModel.openTafseerForPage(
-                                    surahNumber = currentPageObj.startSurah,
-                                    ayahNumber = currentPageObj.startAyah
-                                )
-                            },
-                            modifier = Modifier.testTag("mushaf_tafseer_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Article,
-                                contentDescription = stringResource(R.string.tafseer_title),
-                                tint = tokens.textPrimary,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-
-                        // 3. Fullscreen / Focus Reading
-                        IconButton(
-                            onClick = { isFullscreen = true },
-                            modifier = Modifier.testTag("mushaf_fullscreen_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Fullscreen,
-                                contentDescription = stringResource(R.string.mushaf_fullscreen),
-                                tint = tokens.textPrimary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-
-                        // 4. Font Size A- / A+
-                        IconButton(
-                            onClick = { viewModel.decreaseFontSize() },
-                            modifier = Modifier.testTag("mushaf_font_decrease_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.TextDecrease,
-                                contentDescription = stringResource(R.string.quran_font_size_decrease),
-                                tint = tokens.textPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = { viewModel.increaseFontSize() },
-                            modifier = Modifier.testTag("mushaf_font_increase_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.TextIncrease,
-                                contentDescription = stringResource(R.string.quran_font_size_increase),
-                                tint = tokens.textPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // 5. Share as Image
-                        IconButton(
-                            onClick = {
-                                onShareAyah(
-                                    currentPageObj.startSurah,
-                                    currentPageObj.startAyah
-                                )
-                            },
-                            modifier = Modifier.testTag("mushaf_share_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Share,
-                                contentDescription = stringResource(R.string.mushaf_share_page),
-                                tint = tokens.textPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // 6. Page / Juz Jump
-                        IconButton(
-                            onClick = { showJumpDialog = true },
-                            modifier = Modifier.testTag("mushaf_jump_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Tag,
-                                contentDescription = stringResource(R.string.mushaf_jump_title),
-                                tint = barAccent,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-                        // 7. Reader Mode & Settings
-                        IconButton(
-                            onClick = { showReadingModeSheet = true },
-                            modifier = Modifier.testTag("mushaf_mode_toolbar_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Tune,
-                                contentDescription = stringResource(R.string.quran_reading_mode_title),
-                                tint = tokens.textPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
             NightReadingOverlay(visible = isNightOverlayActive)
         }
     }
@@ -759,7 +831,11 @@ fun QuranPageScreen(
                 val targetIndex = (targetPage - 1).coerceIn(0, pages.lastIndex)
                 showJumpDialog = false
                 coroutineScope.launch {
-                    pagerState.scrollToPage(targetIndex)
+                    if (isVerticalMode) {
+                        lazyListState.scrollToItem(targetIndex)
+                    } else {
+                        pagerState.scrollToPage(targetIndex)
+                    }
                 }
             },
             onJumpToJuz = { juz ->
@@ -768,7 +844,11 @@ fun QuranPageScreen(
                 val targetIndex = (pageNum - 1).coerceIn(0, pages.lastIndex)
                 showJumpDialog = false
                 coroutineScope.launch {
-                    pagerState.scrollToPage(targetIndex)
+                    if (isVerticalMode) {
+                        lazyListState.scrollToItem(targetIndex)
+                    } else {
+                        pagerState.scrollToPage(targetIndex)
+                    }
                 }
             },
             onDismiss = { showJumpDialog = false }
