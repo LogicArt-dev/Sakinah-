@@ -6,6 +6,7 @@ import android.hardware.SensorManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.location.CitiesLoader
 import com.logicart.sakinah.core.qibla.CompassReading
 import com.logicart.sakinah.core.qibla.CompassSensorManager
 import com.logicart.sakinah.core.qibla.DevicePosture
@@ -68,7 +69,15 @@ class QiblaViewModel @Inject constructor(
     ) { loc, manual, mLat, mLng, reading ->
         val lat = if (manual && mLat != null) mLat else loc?.latitude
         val lng = if (manual && mLng != null) mLng else loc?.longitude
-        val locName = if (manual && mLat != null && mLng != null) "" else loc?.name.orEmpty()
+        val isArabic = context.resources.configuration.locales[0]
+            ?.language?.startsWith("ar", ignoreCase = true) == true
+        val locName = if (manual && mLat != null && mLng != null) {
+            ""
+        } else if (loc != null) {
+            CitiesLoader.formatDisplayLocation(context, loc, isArabic)
+        } else {
+            ""
+        }
 
         val qibla = if (lat != null && lng != null) {
             QiblaCalculator.qiblaBearing(lat, lng)

@@ -45,4 +45,15 @@ class LocationProvider @Inject constructor(
         }
         null
     }
+
+    fun resolveNearestCity(
+        location: DeviceLocation,
+        tolerance: Double = 0.15
+    ): City? = CitiesLoader.resolveNearestCity(context, location.latitude, location.longitude, tolerance)
+
+    fun resolveNearestCity(
+        lat: Double,
+        lng: Double,
+        tolerance: Double = 0.15
+    ): City? = CitiesLoader.resolveNearestCity(context, lat, lng, tolerance)
 }

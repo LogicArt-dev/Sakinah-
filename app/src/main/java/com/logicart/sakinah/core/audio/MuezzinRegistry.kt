@@ -54,7 +54,59 @@ object MuezzinRegistry {
         phraseJsonPath = "video/adhan_phrases_jazi.json"
     )
 
-    val ALL: List<Muezzin> = listOf(TOBAR, WARDA, JAZI)
+    val ABDULBASIT = Muezzin(
+        id = "abdulbasit",
+        nameRes = R.string.muezzin_abdulbasit,
+        assetPath = "audio/abdulbasit_adhan.mp3",
+        cacheFileName = "abdulbasit_adhan.mp3"
+    )
+
+    val BANNA = Muezzin(
+        id = "banna",
+        nameRes = R.string.muezzin_banna,
+        assetPath = "audio/banna_adhan.mp3",
+        cacheFileName = "banna_adhan.mp3"
+    )
+
+    val YASSER = Muezzin(
+        id = "yasser",
+        nameRes = R.string.muezzin_yasser,
+        assetPath = "audio/yasser_adhan.mp3",
+        cacheFileName = "yasser_adhan.mp3"
+    )
+
+    val MANSOUR = Muezzin(
+        id = "mansour",
+        nameRes = R.string.muezzin_mansour,
+        assetPath = "audio/mansour_adhan.mp3",
+        cacheFileName = "mansour_adhan.mp3"
+    )
+
+    val RIFAAT = Muezzin(
+        id = "rifaat",
+        nameRes = R.string.muezzin_rifaat,
+        assetPath = "audio/rifaat_adhan.mp3",
+        cacheFileName = "rifaat_adhan.mp3"
+    )
+
+    val MINSHAWI = Muezzin(
+        id = "minshawi",
+        nameRes = R.string.muezzin_minshawi,
+        assetPath = "audio/minshawi_adhan.mp3",
+        cacheFileName = "minshawi_adhan.mp3"
+    )
+
+    val ALL: List<Muezzin> = listOf(
+        TOBAR,
+        WARDA,
+        JAZI,
+        ABDULBASIT,
+        BANNA,
+        YASSER,
+        MANSOUR,
+        RIFAAT,
+        MINSHAWI
+    )
 
     fun byId(id: String?): Muezzin =
         ALL.firstOrNull { it.id == id } ?: TOBAR

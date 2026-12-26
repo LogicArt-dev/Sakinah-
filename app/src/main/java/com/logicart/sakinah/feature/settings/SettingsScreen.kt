@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -51,6 +52,9 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -92,6 +96,7 @@ import com.logicart.sakinah.core.design.LogicBlack
 import com.logicart.sakinah.core.design.LogicColors
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.design.ThemeMode
+import com.logicart.sakinah.core.location.CitiesLoader
 import com.logicart.sakinah.core.notifications.ExactAlarmHelper
 import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.PowerReliabilityHelper
@@ -101,6 +106,7 @@ import com.logicart.sakinah.core.security.BiometricAuthManager
 import com.logicart.sakinah.core.ui.CityPickerSheet
 import com.logicart.sakinah.core.ui.ManualLocationDialog
 import com.logicart.sakinah.core.ui.MethodPickerBottomSheet
+import com.logicart.sakinah.core.ui.SakinahCard
 import com.logicart.sakinah.core.ui.SakinahIconBadge
 import com.logicart.sakinah.core.ui.SakinahSectionDivider
 import com.logicart.sakinah.core.ui.isArabicLocale
@@ -113,6 +119,7 @@ fun SettingsScreen(
     onOpenPrayerSettings: (PrayerName) -> Unit = {},
     onOpenRamadanSettings: () -> Unit = {},
     onOpenImsakiyya: () -> Unit = {},
+    onOpenFridaySettings: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -135,6 +142,8 @@ fun SettingsScreen(
     val salawatEndHour by viewModel.salawatEndHour.collectAsStateWithLifecycle()
     val prepQiyamEnabled by viewModel.prepQiyamEnabled.collectAsStateWithLifecycle()
     val prepQiyamLeadMinutes by viewModel.prepQiyamLeadMinutes.collectAsStateWithLifecycle()
+    val duhaReminderEnabled by viewModel.duhaReminderEnabled.collectAsStateWithLifecycle()
+    val ongoingPrayersEnabled by viewModel.ongoingPrayersEnabled.collectAsStateWithLifecycle()
     val isRamadanActiveNow by viewModel.isRamadanActiveNow.collectAsStateWithLifecycle()
     val occasionPrefs by viewModel.occasionPrefs.collectAsStateWithLifecycle()
 
@@ -154,6 +163,7 @@ fun SettingsScreen(
     var showMadhabSheet by remember { mutableStateOf(false) }
     var showCityPicker by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
+    var customLocationPrefill by remember { mutableStateOf<String?>(null) }
     val isArabic = isArabicLocale()
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showVolumeSheet by remember { mutableStateOf(false) }
@@ -177,6 +187,9 @@ fun SettingsScreen(
     var canUseFullScreenIntent by remember {
         mutableStateOf(PowerReliabilityHelper.canUseFullScreenIntent(context))
     }
+    var canDrawOverlays by remember {
+        mutableStateOf(PowerReliabilityHelper.canDrawOverlays(context))
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -184,6 +197,7 @@ fun SettingsScreen(
                 canScheduleExact = ExactAlarmHelper.canScheduleExact(context)
                 isBatteryUnrestricted = PowerReliabilityHelper.isIgnoringBatteryOptimizations(context)
                 canUseFullScreenIntent = PowerReliabilityHelper.canUseFullScreenIntent(context)
+                canDrawOverlays = PowerReliabilityHelper.canDrawOverlays(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -211,6 +225,32 @@ fun SettingsScreen(
             viewModel.setDailyDhikrEnabled(true)
         } else {
             viewModel.setDailyDhikrEnabled(false)
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(permissionDeniedMsg)
+            }
+        }
+    }
+
+    val duhaPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setDuhaReminderEnabled(true)
+        } else {
+            viewModel.setDuhaReminderEnabled(false)
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(permissionDeniedMsg)
+            }
+        }
+    }
+
+    val ongoingPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setOngoingPrayersEnabled(true)
+        } else {
+            viewModel.setOngoingPrayersEnabled(false)
             coroutineScope.launch {
                 snackbarHostState.showSnackbar(permissionDeniedMsg)
             }
@@ -266,11 +306,23 @@ fun SettingsScreen(
                     icon = Icons.Outlined.LocationOn,
                     accent = tokens.accentCyan,
                     title = stringResource(R.string.settings_location),
-                    trailingText = userLocation?.name
-                        ?: stringResource(R.string.settings_location_not_set),
+                    trailingText = userLocation?.let {
+                        CitiesLoader.formatDisplayLocation(context, it, isArabic)
+                    } ?: stringResource(R.string.settings_location_not_set),
                     showChevron = true,
                     testTag = "settings_location_item",
                     onClick = { showCityPicker = true }
+                )
+            }
+            item {
+                SettingsItemRow(
+                    icon = Icons.Outlined.CalendarMonth,
+                    accent = tokens.accentCyan,
+                    title = stringResource(R.string.settings_friday_row_title),
+                    subtitle = stringResource(R.string.settings_friday_row_subtitle),
+                    showChevron = true,
+                    testTag = "settings_friday_item",
+                    onClick = onOpenFridaySettings
                 )
             }
 
@@ -351,9 +403,17 @@ fun SettingsScreen(
                 val prayerSettings = allPerPrayerSettings[prayer] ?: PerPrayerSettings()
                 val prayerColor = PrayerColors.colorFor(prayer)
                 val muezzinName = stringResource(MuezzinRegistry.byId(prayerSettings.muezzinId).nameRes)
+                val adhanSourceLabel = if (
+                    prayerSettings.source == PerPrayerSettings.SOURCE_CUSTOM &&
+                    !prayerSettings.customDisplayName.isNullOrBlank()
+                ) {
+                    prayerSettings.customDisplayName
+                } else {
+                    muezzinName
+                }
                 val subtitleText = buildString {
                     append(
-                        if (prayerSettings.adhanEnabled) muezzinName
+                        if (prayerSettings.adhanEnabled) adhanSourceLabel
                         else stringResource(R.string.settings_per_prayer_adhan_off)
                     )
                     if (prayerSettings.preReminderEnabled) {
@@ -362,6 +422,15 @@ fun SettingsScreen(
                             stringResource(
                                 R.string.settings_pre_adhan_minutes_value,
                                 prayerSettings.preReminderMinutes
+                            )
+                        )
+                    }
+                    if (prayerSettings.iqamahEnabled) {
+                        append(" · ")
+                        append(
+                            stringResource(
+                                R.string.settings_pre_adhan_minutes_value,
+                                prayerSettings.iqamahMinutes
                             )
                         )
                     }
@@ -631,6 +700,38 @@ fun SettingsScreen(
                 }
             }
 
+            // Item 0: Permanent Prayer Times Notification
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.NotificationsActive,
+                    accent = tokens.accentSuccess,
+                    title = stringResource(R.string.settings_ongoing_prayers_title),
+                    subtitle = stringResource(R.string.settings_ongoing_prayers_subtitle),
+                    checked = ongoingPrayersEnabled,
+                    enabled = true,
+                    showComingSoonBadge = false,
+                    testTag = "settings_ongoing_prayers_item",
+                    switchTestTag = "settings_ongoing_prayers_switch",
+                    onCheckedChange = { wantEnabled ->
+                        if (!wantEnabled) {
+                            viewModel.setOngoingPrayersEnabled(false)
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                viewModel.setOngoingPrayersEnabled(true)
+                            } else {
+                                ongoingPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        } else {
+                            viewModel.setOngoingPrayersEnabled(true)
+                        }
+                    }
+                )
+            }
+
             // Item A: Focus Mode
             item {
                 SettingsSwitchRow(
@@ -760,24 +861,115 @@ fun SettingsScreen(
                 }
             }
 
+            // Item G: Duha Prayer Reminder
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.WbSunny,
+                    accent = tokens.accentSuccess,
+                    title = stringResource(R.string.settings_duha_reminder),
+                    subtitle = stringResource(R.string.settings_duha_reminder_subtitle),
+                    checked = duhaReminderEnabled,
+                    enabled = true,
+                    showComingSoonBadge = false,
+                    testTag = "settings_duha_reminder_item",
+                    switchTestTag = "settings_duha_reminder_switch",
+                    onCheckedChange = { wantEnabled ->
+                        if (!wantEnabled) {
+                            viewModel.setDuhaReminderEnabled(false)
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                viewModel.setDuhaReminderEnabled(true)
+                            } else {
+                                duhaPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        } else {
+                            viewModel.setDuhaReminderEnabled(true)
+                        }
+                    }
+                )
+            }
+
             // ═══ SECTION 6: GENERAL (SakinahGold) ═══
             item { SettingsSectionHeader(stringResource(R.string.settings_section_general), tokens.accentGold) }
             item {
-                SettingsItemRow(
-                    icon = Icons.Outlined.Share,
-                    accent = tokens.accentGold,
-                    title = stringResource(R.string.settings_share_app),
-                    showChevron = true,
-                    testTag = "settings_share_item",
-                    onClick = {
-                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, shareSubject)
-                            putExtra(Intent.EXTRA_TEXT, shareText)
-                        }
-                        context.startActivity(Intent.createChooser(sendIntent, shareSubject))
+                val launchShare: () -> Unit = {
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, shareSubject)
+                        putExtra(Intent.EXTRA_TEXT, shareText)
                     }
-                )
+                    context.startActivity(Intent.createChooser(sendIntent, shareSubject))
+                }
+                SakinahCard(
+                    showPattern = true,
+                    patternColor = tokens.accentGold,
+                    patternAlpha = if (tokens.isArtMode) 0.08f else 0.04f,
+                    accentBorderColor = tokens.accentGold.copy(alpha = 0.6f),
+                    onClick = launchShare,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                        .testTag("settings_share_item")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            SakinahIconBadge(
+                                icon = Icons.Outlined.Share,
+                                tint = tokens.accentGold,
+                                size = 42.dp,
+                                iconSize = 22.dp
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.share_card_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tokens.accentGold
+                                )
+                                Text(
+                                    text = stringResource(R.string.share_card_body),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = tokens.textSecondary
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = launchShare,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = tokens.accentGold,
+                                contentColor = LogicBlack
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_share_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.settings_share_app),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
             item {
                 SettingsItemRow(
@@ -833,6 +1025,12 @@ fun SettingsScreen(
                 showCityPicker = false
             },
             onAdvancedManualEntry = {
+                customLocationPrefill = null
+                showCityPicker = false
+                showLocationDialog = true
+            },
+            onAddCustomLocation = { prefill ->
+                customLocationPrefill = prefill.ifBlank { null }
                 showCityPicker = false
                 showLocationDialog = true
             }
@@ -841,13 +1039,17 @@ fun SettingsScreen(
 
     if (showLocationDialog) {
         ManualLocationDialog(
-            initialName = userLocation?.name.orEmpty(),
+            initialName = customLocationPrefill ?: userLocation?.name.orEmpty(),
             initialLat = userLocation?.latitude,
             initialLng = userLocation?.longitude,
-            onDismiss = { showLocationDialog = false },
+            onDismiss = {
+                showLocationDialog = false
+                customLocationPrefill = null
+            },
             onConfirm = { lat, lng, name ->
                 viewModel.setUserLocation(UserLocation(lat, lng, name))
                 showLocationDialog = false
+                customLocationPrefill = null
             }
         )
     }
@@ -904,6 +1106,7 @@ fun SettingsScreen(
             isBatteryUnrestricted = isBatteryUnrestricted,
             isExactAlarmAllowed = canScheduleExact,
             isFullScreenIntentAllowed = canUseFullScreenIntent,
+            isOverlayAllowed = canDrawOverlays,
             onDismiss = { showReliabilityDialog = false }
         )
     }

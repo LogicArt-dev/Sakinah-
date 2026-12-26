@@ -23,6 +23,29 @@ import javax.inject.Singleton
 
 data class UserLocation(val latitude: Double, val longitude: Double, val name: String)
 data class QuranLastPosition(val surah: Int, val ayah: Int, val updatedAt: Long)
+data class TasbihState(
+    val countMain: Int = 0,
+    val targetMain: Int = 33,
+    val textMain: String = "سبحان الله",
+    val countSalawat: Int = 0,
+    val targetSalawat: Int = 100,
+    val totalLifetime: Long = 0L
+)
+
+data class FridaySettings(
+    val kahfEnabled: Boolean = false,
+    val kahfHour: Int = SettingsRepository.DEFAULT_FRIDAY_KAHF_HOUR,
+    val kahfMinute: Int = SettingsRepository.DEFAULT_FRIDAY_KAHF_MINUTE,
+    val firstAdhanEnabled: Boolean = false,
+    val firstAdhanMinutesBeforeDhuhr: Int = SettingsRepository.DEFAULT_FRIDAY_FIRST_ADHAN_MINUTES,
+    val firstAdhanMuezzinId: String = PerPrayerSettings.DEFAULT_MUEZZIN_ID,
+    val secondAdhanEnabled: Boolean = false,
+    val secondAdhanMinutesBeforeDhuhr: Int = SettingsRepository.DEFAULT_FRIDAY_SECOND_ADHAN_MINUTES,
+    val secondAdhanMuezzinId: String = PerPrayerSettings.DEFAULT_MUEZZIN_ID,
+    val khutbahDndEnabled: Boolean = false,
+    val khutbahDndDurationMinutes: Int = SettingsRepository.DEFAULT_FRIDAY_KHUTBAH_DURATION_MINUTES,
+    val khutbahDndStartOffsetMinutes: Int = SettingsRepository.DEFAULT_FRIDAY_KHUTBAH_OFFSET_MINUTES
+)
 
 @Singleton
 class SettingsRepository @Inject constructor(
@@ -133,6 +156,44 @@ class SettingsRepository @Inject constructor(
             eidFitrEnabled = prefs[PreferenceKeys.SEASONAL_EID_FITR_ENABLED] ?: true,
             eidAdhaEnabled = prefs[PreferenceKeys.SEASONAL_EID_ADHA_ENABLED] ?: true,
             otherEnabled = prefs[PreferenceKeys.SEASONAL_OTHER_ENABLED] ?: true
+        )
+    }
+
+    // Duha Reminder
+    val duhaReminderEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.DUHA_REMINDER_ENABLED] ?: false }
+
+    // Tasbih State
+    val tasbihState: Flow<TasbihState> = dataStore.data.map { prefs ->
+        TasbihState(
+            countMain = (prefs[PreferenceKeys.TASBIH_COUNT_MAIN] ?: 0).coerceAtLeast(0),
+            targetMain = (prefs[PreferenceKeys.TASBIH_TARGET_MAIN] ?: 33).coerceIn(1, 10000),
+            textMain = prefs[PreferenceKeys.TASBIH_TEXT_MAIN]?.takeIf { it.isNotBlank() } ?: "سبحان الله",
+            countSalawat = (prefs[PreferenceKeys.TASBIH_COUNT_SALAWAT] ?: 0).coerceAtLeast(0),
+            targetSalawat = (prefs[PreferenceKeys.TASBIH_TARGET_SALAWAT] ?: 100).coerceIn(1, 10000),
+            totalLifetime = (prefs[PreferenceKeys.TASBIH_TOTAL_LIFETIME] ?: 0L).coerceAtLeast(0L)
+        )
+    }
+
+    // Ongoing Prayer Times Notification
+    val ongoingPrayersNotificationEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.ONGOING_PRAYERS_NOTIFICATION_ENABLED] ?: false }
+
+    // Friday Special Settings
+    val fridaySettings: Flow<FridaySettings> = dataStore.data.map { prefs ->
+        FridaySettings(
+            kahfEnabled = prefs[PreferenceKeys.FRIDAY_KAHF_ENABLED] ?: false,
+            kahfHour = (prefs[PreferenceKeys.FRIDAY_KAHF_HOUR] ?: DEFAULT_FRIDAY_KAHF_HOUR).coerceIn(0, 23),
+            kahfMinute = (prefs[PreferenceKeys.FRIDAY_KAHF_MINUTE] ?: DEFAULT_FRIDAY_KAHF_MINUTE).coerceIn(0, 59),
+            firstAdhanEnabled = prefs[PreferenceKeys.FRIDAY_FIRST_ADHAN_ENABLED] ?: false,
+            firstAdhanMinutesBeforeDhuhr = (prefs[PreferenceKeys.FRIDAY_FIRST_ADHAN_MINUTES] ?: DEFAULT_FRIDAY_FIRST_ADHAN_MINUTES).coerceIn(5, 90),
+            firstAdhanMuezzinId = prefs[PreferenceKeys.FRIDAY_FIRST_ADHAN_MUEZZIN_ID] ?: PerPrayerSettings.DEFAULT_MUEZZIN_ID,
+            secondAdhanEnabled = prefs[PreferenceKeys.FRIDAY_SECOND_ADHAN_ENABLED] ?: false,
+            secondAdhanMinutesBeforeDhuhr = (prefs[PreferenceKeys.FRIDAY_SECOND_ADHAN_MINUTES] ?: DEFAULT_FRIDAY_SECOND_ADHAN_MINUTES).coerceIn(1, 45),
+            secondAdhanMuezzinId = prefs[PreferenceKeys.FRIDAY_SECOND_ADHAN_MUEZZIN_ID] ?: PerPrayerSettings.DEFAULT_MUEZZIN_ID,
+            khutbahDndEnabled = prefs[PreferenceKeys.FRIDAY_KHUTBAH_DND_ENABLED] ?: false,
+            khutbahDndDurationMinutes = (prefs[PreferenceKeys.FRIDAY_KHUTBAH_DND_DURATION_MINUTES] ?: DEFAULT_FRIDAY_KHUTBAH_DURATION_MINUTES).coerceIn(15, 90),
+            khutbahDndStartOffsetMinutes = (prefs[PreferenceKeys.FRIDAY_KHUTBAH_DND_START_OFFSET_MINUTES] ?: DEFAULT_FRIDAY_KHUTBAH_OFFSET_MINUTES).coerceIn(0, 30)
         )
     }
 
@@ -357,6 +418,116 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[PreferenceKeys.SEASONAL_OTHER_ENABLED] = enabled }
     }
 
+    // Duha Reminder & Tasbih setters
+    suspend fun setDuhaReminderEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.DUHA_REMINDER_ENABLED] = enabled }
+    }
+
+    suspend fun isDuhaReminderEnabled(): Boolean = duhaReminderEnabled.first()
+
+    suspend fun setOngoingPrayersNotificationEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.ONGOING_PRAYERS_NOTIFICATION_ENABLED] = enabled }
+    }
+
+    suspend fun isOngoingPrayersNotificationEnabled(): Boolean = ongoingPrayersNotificationEnabled.first()
+
+    // Friday Special Settings setters & getters
+    suspend fun getFridaySettings(): FridaySettings = fridaySettings.first()
+
+    suspend fun setFridayKahfEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.FRIDAY_KAHF_ENABLED] = enabled }
+    }
+
+    suspend fun setFridayKahfTime(hour: Int, minute: Int) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.FRIDAY_KAHF_HOUR] = hour.coerceIn(0, 23)
+            prefs[PreferenceKeys.FRIDAY_KAHF_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun setFridayFirstAdhanEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.FRIDAY_FIRST_ADHAN_ENABLED] = enabled }
+    }
+
+    suspend fun setFridayFirstAdhanMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.FRIDAY_FIRST_ADHAN_MINUTES] = minutes.coerceIn(5, 90) }
+    }
+
+    suspend fun setFridayFirstAdhanMuezzinId(muezzinId: String) {
+        dataStore.edit { it[PreferenceKeys.FRIDAY_FIRST_ADHAN_MUEZZIN_ID] = muezzinId }
+    }
+
+    suspend fun setFridaySecondAdhanEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.FRIDAY_SECOND_ADHAN_ENABLED] = enabled }
+    }
+
+    suspend fun setFridaySecondAdhanMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.FRIDAY_SECOND_ADHAN_MINUTES] = minutes.coerceIn(1, 45) }
+    }
+
+    suspend fun setFridaySecondAdhanMuezzinId(muezzinId: String) {
+        dataStore.edit { it[PreferenceKeys.FRIDAY_SECOND_ADHAN_MUEZZIN_ID] = muezzinId }
+    }
+
+    suspend fun setFridayKhutbahDndEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.FRIDAY_KHUTBAH_DND_ENABLED] = enabled }
+    }
+
+    suspend fun setFridayKhutbahDndDurationMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.FRIDAY_KHUTBAH_DND_DURATION_MINUTES] = minutes.coerceIn(15, 90) }
+    }
+
+    suspend fun setFridayKhutbahDndStartOffsetMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.FRIDAY_KHUTBAH_DND_START_OFFSET_MINUTES] = minutes.coerceIn(0, 30) }
+    }
+
+    suspend fun isFridayKhutbahDndActive(): Boolean =
+        dataStore.data.map { it[PreferenceKeys.FRIDAY_KHUTBAH_DND_ACTIVE] ?: false }.first()
+
+    suspend fun setFridayKhutbahDndActive(active: Boolean) {
+        dataStore.edit { it[PreferenceKeys.FRIDAY_KHUTBAH_DND_ACTIVE] = active }
+    }
+
+    suspend fun incrementTasbihMain() {
+        dataStore.edit { prefs ->
+            val current = (prefs[PreferenceKeys.TASBIH_COUNT_MAIN] ?: 0).coerceAtLeast(0)
+            val lifetime = (prefs[PreferenceKeys.TASBIH_TOTAL_LIFETIME] ?: 0L).coerceAtLeast(0L)
+            prefs[PreferenceKeys.TASBIH_COUNT_MAIN] = current + 1
+            prefs[PreferenceKeys.TASBIH_TOTAL_LIFETIME] = lifetime + 1L
+        }
+    }
+
+    suspend fun resetTasbihMain() {
+        dataStore.edit { it[PreferenceKeys.TASBIH_COUNT_MAIN] = 0 }
+    }
+
+    suspend fun setTasbihMainTarget(target: Int) {
+        dataStore.edit { it[PreferenceKeys.TASBIH_TARGET_MAIN] = target.coerceIn(1, 10000) }
+    }
+
+    suspend fun setTasbihMainText(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        dataStore.edit { it[PreferenceKeys.TASBIH_TEXT_MAIN] = clean }
+    }
+
+    suspend fun incrementTasbihSalawat() {
+        dataStore.edit { prefs ->
+            val current = (prefs[PreferenceKeys.TASBIH_COUNT_SALAWAT] ?: 0).coerceAtLeast(0)
+            val lifetime = (prefs[PreferenceKeys.TASBIH_TOTAL_LIFETIME] ?: 0L).coerceAtLeast(0L)
+            prefs[PreferenceKeys.TASBIH_COUNT_SALAWAT] = current + 1
+            prefs[PreferenceKeys.TASBIH_TOTAL_LIFETIME] = lifetime + 1L
+        }
+    }
+
+    suspend fun resetTasbihSalawat() {
+        dataStore.edit { it[PreferenceKeys.TASBIH_COUNT_SALAWAT] = 0 }
+    }
+
+    suspend fun setTasbihSalawatTarget(target: Int) {
+        dataStore.edit { it[PreferenceKeys.TASBIH_TARGET_SALAWAT] = target.coerceIn(1, 10000) }
+    }
+
     // Pre-Prayer Preparation Reminders setters
     suspend fun setPrepRemindersEnabled(enabled: Boolean) {
         dataStore.edit { it[PreferenceKeys.PREP_REMINDERS_ENABLED] = enabled }
@@ -500,9 +671,16 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setPerPrayerSettings(prayer: PrayerName, settings: PerPrayerSettings) {
         val key = preferenceKeyFor(prayer) ?: return
+        val normalizedSource = if (settings.source == PerPrayerSettings.SOURCE_CUSTOM) {
+            PerPrayerSettings.SOURCE_CUSTOM
+        } else {
+            PerPrayerSettings.SOURCE_BUNDLED
+        }
         val sanitized = settings.copy(
+            source = normalizedSource,
             preReminderMinutes = settings.preReminderMinutes.coerceIn(5, 60),
-            duaAfterDelayMinutes = settings.duaAfterDelayMinutes.coerceIn(0, 15)
+            duaAfterDelayMinutes = settings.duaAfterDelayMinutes.coerceIn(0, 15),
+            iqamahMinutes = settings.iqamahMinutes.coerceIn(1, 30)
         )
         dataStore.edit { prefs ->
             prefs[key] = json.encodeToString(sanitized)
@@ -598,5 +776,16 @@ class SettingsRepository @Inject constructor(
         const val DEFAULT_QURAN_FONT_SIZE = 22f
         const val MIN_QURAN_FONT_SIZE = 16f
         const val MAX_QURAN_FONT_SIZE = 40f
+
+        const val DEFAULT_FRIDAY_KAHF_HOUR = 8
+        const val DEFAULT_FRIDAY_KAHF_MINUTE = 0
+        const val DEFAULT_FRIDAY_FIRST_ADHAN_MINUTES = 30
+        val FRIDAY_FIRST_ADHAN_OPTIONS = listOf(15, 20, 30, 45, 60)
+        const val DEFAULT_FRIDAY_SECOND_ADHAN_MINUTES = 10
+        val FRIDAY_SECOND_ADHAN_OPTIONS = listOf(5, 10, 15, 20)
+        const val DEFAULT_FRIDAY_KHUTBAH_DURATION_MINUTES = 35
+        val FRIDAY_KHUTBAH_DURATION_OPTIONS = listOf(30, 35, 40, 45)
+        const val DEFAULT_FRIDAY_KHUTBAH_OFFSET_MINUTES = 0
+        val FRIDAY_KHUTBAH_OFFSET_OPTIONS = listOf(0, 5, 10)
     }
 }

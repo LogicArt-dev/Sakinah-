@@ -35,11 +35,13 @@ import com.logicart.sakinah.feature.quran.ShareImageScreen
 import com.logicart.sakinah.feature.quran.SurahListScreen
 import com.logicart.sakinah.feature.quran.SurahReadingScreen
 import com.logicart.sakinah.feature.ramadan.RamadanImsakiyyaScreen
+import com.logicart.sakinah.feature.settings.FridaySettingsScreen
 import com.logicart.sakinah.feature.settings.PerPrayerSettingsScreen
 import com.logicart.sakinah.feature.settings.RamadanSettingsScreen
 import com.logicart.sakinah.feature.settings.SettingsScreen
 import com.logicart.sakinah.feature.stories.StoriesListScreen
 import com.logicart.sakinah.feature.stories.StoryDetailScreen
+import com.logicart.sakinah.feature.tasbih.TasbihScreen
 
 const val ROUTE_ATHKAR_DETAIL = "athkar_detail/{categoryId}"
 const val ROUTE_QURAN_SURAH = "quran_surah/{surahNumber}?ayah={ayahNumber}"
@@ -71,6 +73,8 @@ const val ROUTE_RAMADAN_SETTINGS = "ramadan_settings"
 const val ROUTE_RAMADAN_IMSAKIYYA = "ramadan_imsakiyya"
 const val ROUTE_HADITH_BUKHARI = "hadith_bukhari"
 const val ROUTE_HADITH_MUSLIM = "hadith_muslim"
+const val ROUTE_TASBIH = "tasbih"
+const val ROUTE_FRIDAY_SETTINGS = "friday_settings"
 
 @Composable
 fun SakinahNavHost(navController: NavHostController) {
@@ -191,6 +195,9 @@ fun SakinahNavHost(navController: NavHostController) {
                 },
                 onOpenImsakiyya = {
                     navController.navigate(ROUTE_RAMADAN_IMSAKIYYA)
+                },
+                onOpenFridaySettings = {
+                    navController.navigate(ROUTE_FRIDAY_SETTINGS)
                 }
             )
         }
@@ -199,6 +206,11 @@ fun SakinahNavHost(navController: NavHostController) {
             arguments = listOf(navArgument("prayerName") { type = NavType.StringType })
         ) {
             PerPrayerSettingsScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(ROUTE_FRIDAY_SETTINGS) {
+            FridaySettingsScreen(
                 onBack = { navController.popBackStack() }
             )
         }
@@ -461,6 +473,11 @@ fun SakinahNavHost(navController: NavHostController) {
                 onShareAsImage = { surah, ayah ->
                     navController.navigate("share_image/$surah/$ayah")
                 }
+            )
+        }
+        composable(ROUTE_TASBIH) {
+            TasbihScreen(
+                onBack = { navController.popBackStack() }
             )
         }
     }

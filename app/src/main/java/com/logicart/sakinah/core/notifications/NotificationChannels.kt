@@ -13,6 +13,8 @@ object NotificationChannels {
     const val CHANNEL_ADHAN_PLAYBACK = "adhan_playback"
     const val CHANNEL_AUDIO_REMINDERS = "audio_reminders"
     const val CHANNEL_ADHAN_FULLSCREEN = "adhan_fullscreen"
+    const val CHANNEL_ONGOING_PRAYERS = "prayer_ongoing"
+    const val CHANNEL_IQAMAH = "prayer_iqamah"
 
     fun createAll(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -85,6 +87,27 @@ object NotificationChannels {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
+        val ongoingPrayersChannel = NotificationChannel(
+            CHANNEL_ONGOING_PRAYERS,
+            "مواقيت الصلاة الدائمة",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "إشعار ثابت بمواقيت الصلاة اليومية والعد التنازلي"
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        }
+
+        val iqamahChannel = NotificationChannel(
+            CHANNEL_IQAMAH,
+            "تذكير الإقامة",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "تنبيه إقامة الصلاة بعد الأذان"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0L, 220L, 120L, 220L)
+        }
+
         manager.createNotificationChannels(
             listOf(
                 prayerChannel,
@@ -92,7 +115,9 @@ object NotificationChannels {
                 dailyDhikrChannel,
                 adhanPlaybackChannel,
                 audioRemindersChannel,
-                adhanFullscreenChannel
+                adhanFullscreenChannel,
+                ongoingPrayersChannel,
+                iqamahChannel
             )
         )
     }

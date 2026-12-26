@@ -18,7 +18,8 @@ class PrayerEngine @Inject constructor() {
         longitude: Double,
         date: LocalDate,
         method: PrayerMethod,
-        madhab: AsrMadhab
+        madhab: AsrMadhab,
+        zone: ZoneId = ZoneId.systemDefault()
     ): PrayerTimesData {
         val coordinates = Coordinates(latitude, longitude)
         val params = method.toAdhanParameters().also {
@@ -27,7 +28,6 @@ class PrayerEngine @Inject constructor() {
         val dateComponents = DateComponents(date.year, date.monthValue, date.dayOfMonth)
         val times = PrayerTimes(coordinates, dateComponents, params)
 
-        val zone = ZoneId.systemDefault()
         fun java.util.Date.toLocal(): LocalDateTime =
             toInstant().atZone(zone).toLocalDateTime()
 
@@ -47,9 +47,10 @@ class PrayerEngine @Inject constructor() {
         longitude: Double,
         now: LocalDateTime,
         method: PrayerMethod,
-        madhab: AsrMadhab
+        madhab: AsrMadhab,
+        zone: ZoneId = ZoneId.systemDefault()
     ): NextPrayerData {
-        val today = calculate(latitude, longitude, now.toLocalDate(), method, madhab)
+        val today = calculate(latitude, longitude, now.toLocalDate(), method, madhab, zone)
         val candidates = listOf(
             PrayerName.FAJR to today.fajr,
             PrayerName.DHUHR to today.dhuhr,
@@ -68,7 +69,7 @@ class PrayerEngine @Inject constructor() {
             }
         }
         // All of today's prayers are past — return tomorrow's Fajr
-        val tomorrow = calculate(latitude, longitude, now.toLocalDate().plusDays(1), method, madhab)
+        val tomorrow = calculate(latitude, longitude, now.toLocalDate().plusDays(1), method, madhab, zone)
         return NextPrayerData(
             prayer = PrayerName.FAJR,
             time = tomorrow.fajr,

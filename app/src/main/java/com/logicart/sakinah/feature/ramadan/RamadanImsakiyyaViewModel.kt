@@ -1,11 +1,14 @@
 package com.logicart.sakinah.feature.ramadan
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.location.CitiesLoader
 import com.logicart.sakinah.core.prayer.PrayerEngine
 import com.logicart.sakinah.core.utils.IslamicDateHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -36,6 +39,7 @@ data class RamadanImsakiyyaUiState(
 
 @HiltViewModel
 class RamadanImsakiyyaViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     settingsRepository: SettingsRepository,
     private val prayerEngine: PrayerEngine
 ) : ViewModel() {
@@ -49,7 +53,9 @@ class RamadanImsakiyyaViewModel @Inject constructor(
     ) { method, madhab, loc, hijriOffset, imsakMinutes ->
         val lat = loc?.latitude ?: CAIRO_LAT
         val lng = loc?.longitude ?: CAIRO_LNG
-        val locName = loc?.name ?: "Cairo"
+        val isArabic = context.resources.configuration.locales[0]
+            ?.language?.startsWith("ar", ignoreCase = true) == true
+        val locName = CitiesLoader.formatDisplayLocation(context, loc, isArabic)
         val today = LocalDate.now()
         val ramadanYear = IslamicDateHelper.currentOrNextRamadanYear(today, hijriOffset)
         val ramadanDays = IslamicDateHelper.getRamadanDays(ramadanYear)

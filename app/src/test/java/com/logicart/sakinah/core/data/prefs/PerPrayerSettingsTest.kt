@@ -120,4 +120,88 @@ class PerPrayerSettingsTest {
             repo.ensurePerPrayerMigrated()
             assertEquals("jazi", repo.perPrayerSettingsFlow(PrayerName.FAJR).first().muezzinId)
         }
+
+    @Test
+    fun `custom adhan source and iqamah settings persist independently per prayer and clamp iqamah minutes`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val (_, repo) = createDataStoreAndRepo(this)
+
+            repo.setPerPrayerSettings(
+                PrayerName.FAJR,
+                PerPrayerSettings(
+                    adhanEnabled = true,
+                    muezzinId = "abdulbasit",
+                    source = PerPrayerSettings.SOURCE_CUSTOM,
+                    customFilePath = "/tmp/fajr_custom.mp3",
+                    customDisplayName = "fajr_custom.mp3",
+                    iqamahEnabled = true,
+                    iqamahMinutes = 45 // clamped to 30
+                )
+            )
+            repo.setPerPrayerSettings(
+                PrayerName.DHUHR,
+                PerPrayerSettings(
+                    adhanEnabled = true,
+                    source = "INVALID_SOURCE", // normalized to BUNDLED
+                    iqamahEnabled = true,
+                    iqamahMinutes = 0 // clamped to 1
+                )
+            )
+
+            val fajr = repo.getPerPrayerSettings(PrayerName.FAJR)
+            val dhuhr = repo.getPerPrayerSettings(PrayerName.DHUHR)
+
+            assertEquals(PerPrayerSettings.SOURCE_CUSTOM, fajr.source)
+            assertEquals("/tmp/fajr_custom.mp3", fajr.customFilePath)
+            assertEquals("fajr_custom.mp3", fajr.customDisplayName)
+            assertTrue(fajr.iqamahEnabled)
+            assertEquals(30, fajr.iqamahMinutes)
+
+            assertEquals(PerPrayerSettings.SOURCE_BUNDLED, dhuhr.source)
+            assertTrue(dhuhr.iqamahEnabled)
+            assertEquals(1, dhuhr.iqamahMinutes)
+        }
+
+    @Test
+    fun `friday settings and ongoing prayers notification toggle persist with sensible defaults`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val (_, repo) = createDataStoreAndRepo(this)
+
+            assertFalse(repo.isOngoingPrayersNotificationEnabled())
+            val defaults = repo.getFridaySettings()
+            assertFalse(defaults.kahfEnabled)
+            assertEquals(8, defaults.kahfHour)
+            assertEquals(0, defaults.kahfMinute)
+            assertEquals(30, defaults.firstAdhanMinutesBeforeDhuhr)
+            assertEquals(10, defaults.secondAdhanMinutesBeforeDhuhr)
+            assertEquals(35, defaults.khutbahDndDurationMinutes)
+
+            repo.setOngoingPrayersNotificationEnabled(true)
+            repo.setFridayKahfEnabled(true)
+            repo.setFridayKahfTime(9, 15)
+            repo.setFridayFirstAdhanEnabled(true)
+            repo.setFridayFirstAdhanMinutes(45)
+            repo.setFridayFirstAdhanMuezzinId("rifaat")
+            repo.setFridaySecondAdhanEnabled(true)
+            repo.setFridaySecondAdhanMinutes(10)
+            repo.setFridaySecondAdhanMuezzinId("minshawi")
+            repo.setFridayKhutbahDndEnabled(true)
+            repo.setFridayKhutbahDndStartOffsetMinutes(5)
+            repo.setFridayKhutbahDndDurationMinutes(40)
+
+            assertTrue(repo.isOngoingPrayersNotificationEnabled())
+            val updated = repo.getFridaySettings()
+            assertTrue(updated.kahfEnabled)
+            assertEquals(9, updated.kahfHour)
+            assertEquals(15, updated.kahfMinute)
+            assertTrue(updated.firstAdhanEnabled)
+            assertEquals(45, updated.firstAdhanMinutesBeforeDhuhr)
+            assertEquals("rifaat", updated.firstAdhanMuezzinId)
+            assertTrue(updated.secondAdhanEnabled)
+            assertEquals(10, updated.secondAdhanMinutesBeforeDhuhr)
+            assertEquals("minshawi", updated.secondAdhanMuezzinId)
+            assertTrue(updated.khutbahDndEnabled)
+            assertEquals(5, updated.khutbahDndStartOffsetMinutes)
+            assertEquals(40, updated.khutbahDndDurationMinutes)
+        }
 }

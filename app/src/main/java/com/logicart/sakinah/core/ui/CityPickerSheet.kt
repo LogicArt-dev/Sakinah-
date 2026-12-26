@@ -50,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -89,7 +90,8 @@ import kotlinx.coroutines.delay
 fun CityPickerSheet(
     onDismiss: () -> Unit,
     onCitySelected: (City) -> Unit,
-    onAdvancedManualEntry: () -> Unit
+    onAdvancedManualEntry: () -> Unit,
+    onAddCustomLocation: (String) -> Unit = { onAdvancedManualEntry() }
 ) {
     val context = LocalContext.current
     val colors = LocalSakinahColors2.current
@@ -351,6 +353,27 @@ fun CityPickerSheet(
                                 color = colors.textSecondary,
                                 textAlign = TextAlign.Center
                             )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { onAddCustomLocation(query.trim()) },
+                                border = BorderStroke(1.dp, colors.accentPrimary),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("city_picker_add_custom_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.EditLocationAlt,
+                                    contentDescription = null,
+                                    tint = colors.accentPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.location_add_custom_button),
+                                    color = colors.accentPrimary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 } else {

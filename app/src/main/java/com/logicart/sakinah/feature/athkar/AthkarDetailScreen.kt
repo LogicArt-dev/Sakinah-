@@ -304,7 +304,7 @@ private fun AthkarItemCard(
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    // 80dp circular tap-to-count button with 150ms scale pulse & CLOCK_TICK haptic
+                    // 52dp circular tap-to-count button with 150ms scale pulse & CLOCK_TICK haptic
                     val buttonBgModifier = if (tokens.isArtMode) {
                         Modifier.background(
                             Brush.linearGradient(
@@ -332,7 +332,7 @@ private fun AthkarItemCard(
                                 scaleY = buttonScale.value
                             }
                             .then(shadowModifier)
-                            .size(80.dp)
+                            .size(52.dp)
                             .clip(CircleShape)
                             .then(buttonBgModifier)
                             .combinedClickable(
@@ -358,7 +358,7 @@ private fun AthkarItemCard(
                     ) {
                         Text(
                             text = "+1",
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = tokens.onAccentPrimary
                         )

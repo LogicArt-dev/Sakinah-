@@ -78,6 +78,7 @@ fun OnboardingScreen(
 
     var showCityPicker by remember { mutableStateOf(false) }
     var showManualDialog by remember { mutableStateOf(false) }
+    var customLocationPrefill by remember { mutableStateOf<String?>(null) }
     var showMethodSheet by remember { mutableStateOf(false) }
     val isArabic = isArabicLocale()
 
@@ -370,6 +371,12 @@ fun OnboardingScreen(
                 showCityPicker = false
             },
             onAdvancedManualEntry = {
+                customLocationPrefill = null
+                showCityPicker = false
+                showManualDialog = true
+            },
+            onAddCustomLocation = { prefill ->
+                customLocationPrefill = prefill.ifBlank { null }
                 showCityPicker = false
                 showManualDialog = true
             }
@@ -378,13 +385,17 @@ fun OnboardingScreen(
 
     if (showManualDialog) {
         ManualLocationDialog(
-            initialName = state.locationName.orEmpty(),
+            initialName = customLocationPrefill ?: state.locationName.orEmpty(),
             initialLat = state.latitude,
             initialLng = state.longitude,
-            onDismiss = { showManualDialog = false },
+            onDismiss = {
+                showManualDialog = false
+                customLocationPrefill = null
+            },
             onConfirm = { lat, lng, name ->
                 viewModel.setManualLocation(lat, lng, name)
                 showManualDialog = false
+                customLocationPrefill = null
             }
         )
     }

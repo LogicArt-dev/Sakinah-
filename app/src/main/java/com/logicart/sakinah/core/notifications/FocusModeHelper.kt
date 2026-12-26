@@ -36,6 +36,13 @@ object FocusModeHelper {
         }
     }
 
+    fun isAnyDndActive(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return false
+        return nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+    }
+
     /**
      * Turns DND off (filter ALL).
      * Note: If the user had manually set DND before, this WILL clear it.

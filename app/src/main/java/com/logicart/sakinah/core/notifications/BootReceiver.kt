@@ -3,6 +3,7 @@ package com.logicart.sakinah.core.notifications
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +33,15 @@ class BootReceiver : BroadcastReceiver() {
     @Inject
     lateinit var ramadanScheduler: RamadanScheduler
 
+    @Inject
+    lateinit var duhaReminderScheduler: DuhaReminderScheduler
+
+    @Inject
+    lateinit var fridayScheduler: FridayScheduler
+
+    @Inject
+    lateinit var ongoingPrayersNotifier: OngoingPrayersNotifier
+
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (action != Intent.ACTION_BOOT_COMPLETED &&
@@ -58,6 +68,14 @@ class BootReceiver : BroadcastReceiver() {
                     .onFailure { Timber.w(it, "Failed to reschedule Preparation reminders on %s", action) }
                 runCatching { ramadanScheduler.rescheduleAll() }
                     .onFailure { Timber.w(it, "Failed to reschedule Ramadan alarms on %s", action) }
+                runCatching { duhaReminderScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Duha reminder on %s", action) }
+                runCatching { fridayScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Friday alarms on %s", action) }
+                runCatching { ongoingPrayersNotifier.refreshOrCancel() }
+                    .onFailure { Timber.w(it, "Failed to refresh ongoing prayers notification on %s", action) }
+                runCatching { NextPrayerWidgetProvider.requestUpdate(context) }
+                    .onFailure { Timber.w(it, "Failed to update widget on %s", action) }
             } finally {
                 pendingResult.finish()
             }

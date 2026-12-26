@@ -44,11 +44,12 @@ class PrayerAlarmScheduler @Inject constructor(
         val anyActive = perPrayerMap.values.any { config ->
             config.adhanEnabled ||
                 config.duaAfterEnabled ||
+                config.iqamahEnabled ||
                 (globalNotificationsEnabled && config.notificationEnabled) ||
                 (globalNotificationsEnabled && config.preReminderEnabled && config.preReminderMinutes > 0)
         }
         if (!anyActive) {
-            Timber.d("All per-prayer adhans, notifications, pre-reminders, and post-prayer duas disabled; alarms cleared")
+            Timber.d("All per-prayer adhans, notifications, pre-reminders, iqamah, and post-prayer duas disabled; alarms cleared")
             return@withLock
         }
 
@@ -139,11 +140,26 @@ class PrayerAlarmScheduler @Inject constructor(
                         scheduledCount++
                     }
                 }
+
+                if (config.iqamahEnabled && config.iqamahMinutes > 0) {
+                    val iqamahTime = computeIqamahTime(time, config.iqamahMinutes)
+                    if (iqamahTime.isAfter(now)) {
+                        val triggerAtMillis = iqamahTime.atZone(zone).toInstant().toEpochMilli()
+                        val iqamahReqCode = iqamahRequestCode(dayOffset, prayer)
+                        scheduleIqamah(
+                            manager = manager,
+                            requestCode = iqamahReqCode,
+                            triggerAtMillis = triggerAtMillis,
+                            prayer = prayer
+                        )
+                        scheduledCount++
+                    }
+                }
             }
         }
 
         Timber.d(
-            "Scheduled %d per-prayer/pre-reminder/post-dua alarms across %d days (exact=%s)",
+            "Scheduled %d per-prayer/pre-reminder/iqamah/post-dua alarms across %d days (exact=%s)",
             scheduledCount,
             HORIZON_DAYS,
             canExact
@@ -158,6 +174,7 @@ class PrayerAlarmScheduler @Inject constructor(
     private fun cancelAllLocked(manager: AlarmManager) {
         val baseIntent = Intent(context, PrayerAlarmReceiver::class.java)
         val duaBaseIntent = Intent(context, PostPrayerDuaReceiver::class.java)
+        val iqamahBaseIntent = Intent(context, IqamahReceiver::class.java)
         for (reqCode in 0..MAX_LEGACY_CANCEL_CODE) {
             cancelCodeIfExists(manager, baseIntent, reqCode)
         }
@@ -166,6 +183,7 @@ class PrayerAlarmScheduler @Inject constructor(
                 cancelCodeIfExists(manager, baseIntent, requestCode(dayOffset, prayer, isPreAdhan = false))
                 cancelCodeIfExists(manager, baseIntent, requestCode(dayOffset, prayer, isPreAdhan = true))
                 cancelCodeIfExists(manager, duaBaseIntent, postPrayerDuaRequestCode(dayOffset, prayer))
+                cancelCodeIfExists(manager, iqamahBaseIntent, iqamahRequestCode(dayOffset, prayer))
             }
         }
         for (dayOffset in 0..1) {
@@ -250,6 +268,31 @@ class PrayerAlarmScheduler @Inject constructor(
         )
     }
 
+    private fun scheduleIqamah(
+        manager: AlarmManager,
+        requestCode: Int,
+        triggerAtMillis: Long,
+        prayer: PrayerName
+    ) {
+        val intent = Intent(context, IqamahReceiver::class.java).apply {
+            putExtra(IqamahReceiver.EXTRA_PRAYER_NAME, prayer.name)
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        AlarmSchedulingUtils.scheduleReliableAlarm(
+            context = context,
+            alarmManager = manager,
+            triggerAtMillis = triggerAtMillis,
+            operation = pendingIntent,
+            showIntentRequestCode = SHOW_INTENT_IQAMAH_REQUEST_CODE,
+            tag = "Iqamah_${prayer.name}"
+        )
+    }
+
     fun requestCode(dayOffset: Int, prayer: PrayerName, isPreAdhan: Boolean): Int {
         return (prayer.ordinal * 100) + (dayOffset * 10) + (if (isPreAdhan) 1 else 0)
     }
@@ -260,12 +303,19 @@ class PrayerAlarmScheduler @Inject constructor(
         private const val LEGACY_REQUEST_CODE_BASE = 4000
         private const val SHOW_INTENT_REQUEST_CODE = 4999
         private const val SHOW_INTENT_DUA_REQUEST_CODE = 4998
+        private const val SHOW_INTENT_IQAMAH_REQUEST_CODE = 4997
         private val SCHEDULED_PRAYERS = PerPrayerSettings.CONFIGURABLE_PRAYERS
 
         fun postPrayerDuaRequestCode(dayOffset: Int, prayer: PrayerName): Int =
             (prayer.ordinal * 1000) + (dayOffset * 10) + 5
 
+        fun iqamahRequestCode(dayOffset: Int, prayer: PrayerName): Int =
+            (prayer.ordinal * 1000) + (dayOffset * 10) + 7
+
         fun computePostPrayerDuaTime(prayerTime: LocalDateTime, delayMinutes: Int): LocalDateTime =
             prayerTime.plusMinutes(delayMinutes.coerceIn(0, 15).toLong())
+
+        fun computeIqamahTime(prayerTime: LocalDateTime, delayMinutes: Int): LocalDateTime =
+            prayerTime.plusMinutes(delayMinutes.coerceIn(1, 30).toLong())
     }
 }

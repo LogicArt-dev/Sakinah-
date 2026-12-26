@@ -10,8 +10,11 @@ import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.core.location.City
 import com.logicart.sakinah.core.notifications.DailyDhikrNotifier
 import com.logicart.sakinah.core.notifications.DailyDhikrScheduler
+import com.logicart.sakinah.core.notifications.DuhaReminderScheduler
 import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
+import com.logicart.sakinah.core.notifications.FridayScheduler
+import com.logicart.sakinah.core.notifications.OngoingPrayersNotifier
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
 import com.logicart.sakinah.core.notifications.RamadanScheduler
@@ -44,6 +47,9 @@ class SettingsViewModel @Inject constructor(
     private val salawatRandomScheduler: SalawatRandomScheduler,
     private val preparationReminderScheduler: PreparationReminderScheduler,
     private val ramadanScheduler: RamadanScheduler,
+    private val duhaReminderScheduler: DuhaReminderScheduler,
+    private val fridayScheduler: FridayScheduler,
+    private val ongoingPrayersNotifier: OngoingPrayersNotifier,
     private val dailyDhikrNotifier: DailyDhikrNotifier,
     private val biometricAuthManager: BiometricAuthManager,
     private val appLockState: AppLockState
@@ -129,9 +135,18 @@ class SettingsViewModel @Inject constructor(
     val occasionPrefs: StateFlow<OccasionPrefs> = settingsRepository.occasionPrefs
         .stateIn(viewModelScope, SharingStarted.Eagerly, OccasionPrefs())
 
+    // Duha Reminder
+    val duhaReminderEnabled: StateFlow<Boolean> = settingsRepository.duhaReminderEnabled
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    // Ongoing Prayer Times Notification
+    val ongoingPrayersEnabled: StateFlow<Boolean> = settingsRepository.ongoingPrayersNotificationEnabled
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             settingsRepository.setThemeMode(mode)
+            ongoingPrayersNotifier.refreshOrCancel()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
     }
@@ -143,6 +158,9 @@ class SettingsViewModel @Inject constructor(
             focusModeScheduler.rescheduleAll()
             preparationReminderScheduler.rescheduleAll()
             ramadanScheduler.rescheduleAll()
+            duhaReminderScheduler.rescheduleAll()
+            fridayScheduler.rescheduleAll()
+            ongoingPrayersNotifier.refreshOrCancel()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
     }
@@ -154,6 +172,9 @@ class SettingsViewModel @Inject constructor(
             focusModeScheduler.rescheduleAll()
             preparationReminderScheduler.rescheduleAll()
             ramadanScheduler.rescheduleAll()
+            duhaReminderScheduler.rescheduleAll()
+            fridayScheduler.rescheduleAll()
+            ongoingPrayersNotifier.refreshOrCancel()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
     }
@@ -162,6 +183,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setLanguage(lang)
             SakinahLocaleManager.applyLanguage(lang)
+            ongoingPrayersNotifier.refreshOrCancel()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
     }
@@ -173,13 +195,18 @@ class SettingsViewModel @Inject constructor(
             focusModeScheduler.rescheduleAll()
             preparationReminderScheduler.rescheduleAll()
             ramadanScheduler.rescheduleAll()
+            duhaReminderScheduler.rescheduleAll()
+            fridayScheduler.rescheduleAll()
+            ongoingPrayersNotifier.refreshOrCancel()
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
     }
 
     fun setCityLocation(city: City, isArabic: Boolean) {
-        val name = if (isArabic) city.name_ar else city.name_en
-        setUserLocation(UserLocation(city.lat, city.lng, name))
+        val cityName = if (isArabic) city.name_ar else city.name_en
+        val countryName = if (isArabic) city.country_ar else city.country_en
+        val separator = if (isArabic) "، " else ", "
+        setUserLocation(UserLocation(city.lat, city.lng, "$cityName$separator$countryName"))
     }
 
     fun checkBiometricAvailability(): BiometricAuthManager.Availability =
@@ -198,7 +225,15 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setNotificationsEnabled(enabled)
             alarmScheduler.rescheduleAll()
+            ongoingPrayersNotifier.refreshOrCancel()
             NextPrayerWidgetProvider.requestUpdate(appContext)
+        }
+    }
+
+    fun setOngoingPrayersEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setOngoingPrayersNotificationEnabled(enabled)
+            ongoingPrayersNotifier.refreshOrCancel()
         }
     }
 
@@ -313,5 +348,13 @@ class SettingsViewModel @Inject constructor(
 
     fun setSeasonalOtherEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setSeasonalOtherEnabled(enabled) }
+    }
+
+    // Duha Reminder control
+    fun setDuhaReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setDuhaReminderEnabled(enabled)
+            duhaReminderScheduler.rescheduleAll()
+        }
     }
 }

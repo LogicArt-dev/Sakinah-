@@ -26,6 +26,28 @@ object PowerReliabilityHelper {
         return nm.canUseFullScreenIntent()
     }
 
+    fun canDrawOverlays(context: Context): Boolean {
+        return android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
+            Settings.canDrawOverlays(context)
+    }
+
+    fun openOverlaySettings(context: Context) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M) {
+            openAppDetailsSettings(context)
+            return
+        }
+        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply {
+            data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching {
+            context.startActivity(intent)
+        }.onFailure { err ->
+            Timber.w(err, "Unable to open overlay permission settings")
+            openAppDetailsSettings(context)
+        }
+    }
+
     fun openFullScreenIntentSettings(context: Context) {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             openAppDetailsSettings(context)

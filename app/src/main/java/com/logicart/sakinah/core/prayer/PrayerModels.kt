@@ -14,7 +14,13 @@ data class PrayerTimesData(
     val asr: LocalDateTime,
     val maghrib: LocalDateTime,
     val isha: LocalDateTime
-)
+) {
+    val duhaStart: LocalDateTime
+        get() = sunrise.plusMinutes(15)
+
+    val duhaEnd: LocalDateTime
+        get() = dhuhr.minusMinutes(5)
+}
 
 data class NextPrayerData(
     val prayer: PrayerName,

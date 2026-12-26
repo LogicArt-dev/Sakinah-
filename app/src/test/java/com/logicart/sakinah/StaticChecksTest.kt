@@ -24,7 +24,8 @@ class StaticChecksTest {
             "SCHEDULE_EXACT_ALARM",
             "RECEIVE_BOOT_COMPLETED",
             "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-            "USE_FULL_SCREEN_INTENT"
+            "USE_FULL_SCREEN_INTENT",
+            "SYSTEM_ALERT_WINDOW"
         )
         required.forEach { perm ->
             assertTrue("Missing permission: $perm", manifest.contains(perm))
@@ -46,6 +47,8 @@ class StaticChecksTest {
         listOf(
             "PrayerAlarmReceiver",
             "BootReceiver",
+            "TimeChangeReceiver",
+            "DuhaReminderReceiver",
             "SalawatReminderReceiver",
             "PreparationReminderReceiver",
             "FocusModeStartReceiver",
@@ -53,12 +56,17 @@ class StaticChecksTest {
             "DailyDhikrReceiver",
             "RamadanAlarmReceiver",
             "PostPrayerDuaReceiver",
+            "IqamahReceiver",
+            "OngoingPrayersReceiver",
+            "FridayAlarmReceiver",
             "NextPrayerWidgetProvider"
         ).forEach { name ->
             assertTrue("Receiver $name missing", manifest.contains(name))
         }
-        assertTrue("TIMEZONE_CHANGED missing from BootReceiver", manifest.contains("TIMEZONE_CHANGED"))
-        assertTrue("TIME_SET missing from BootReceiver", manifest.contains("android.intent.action.TIME_SET"))
+        assertTrue("TIMEZONE_CHANGED missing from manifest", manifest.contains("TIMEZONE_CHANGED"))
+        assertTrue("TIME_SET missing from manifest", manifest.contains("android.intent.action.TIME_SET"))
+        assertTrue("DATE_CHANGED missing from manifest", manifest.contains("android.intent.action.DATE_CHANGED"))
+        assertTrue("LOCALE_CHANGED missing from manifest", manifest.contains("android.intent.action.LOCALE_CHANGED"))
     }
 
     @Test
@@ -101,7 +109,13 @@ class StaticChecksTest {
             "assets/audio/reminders/prep_asr.mp3",
             "assets/audio/reminders/prep_maghrib.mp3",
             "assets/audio/reminders/prep_isha.mp3",
-            "assets/audio/reminders/prep_qiyam.mp3"
+            "assets/audio/reminders/prep_qiyam.mp3",
+            "assets/audio/abdulbasit_adhan.mp3",
+            "assets/audio/banna_adhan.mp3",
+            "assets/audio/yasser_adhan.mp3",
+            "assets/audio/mansour_adhan.mp3",
+            "assets/audio/rifaat_adhan.mp3",
+            "assets/audio/minshawi_adhan.mp3"
         )
         assets.forEach { rel ->
             val f = filePath(rel)
@@ -180,6 +194,10 @@ class StaticChecksTest {
         assertTrue("Exact Warda AR name missing", ar["muezzin_warda"] == "الشيخ السيد وردة")
         assertTrue("Exact Jazi EN name missing", en["muezzin_jazi"] == "Sheikh Mohammed Jazi Abdullah")
         assertTrue("Exact Jazi AR name missing", ar["muezzin_jazi"] == "محمد جازي عبدالله")
+        listOf("abdulbasit", "banna", "yasser", "mansour", "rifaat", "minshawi").forEach { id ->
+            assertTrue("Missing EN muezzin_$id", !en["muezzin_$id"].isNullOrBlank())
+            assertTrue("Missing AR muezzin_$id", !ar["muezzin_$id"].isNullOrBlank())
+        }
     }
 
     @Test
@@ -204,6 +222,16 @@ class StaticChecksTest {
     fun `no internet permission in manifest`() {
         val manifest = filePath("AndroidManifest.xml").readText()
         assertFalse("Unexpected INTERNET permission", manifest.contains("android.permission.INTERNET"))
+    }
+
+    @Test
+    fun `tasbih screen exists and athkar counter button resized to 52dp`() {
+        assertTrue(
+            "TasbihScreen.kt missing",
+            filePath("java/com/logicart/sakinah/feature/tasbih/TasbihScreen.kt").exists()
+        )
+        val athkarDetail = filePath("java/com/logicart/sakinah/feature/athkar/AthkarDetailScreen.kt").readText()
+        assertTrue("Athkar +1 button should be 52.dp", athkarDetail.contains(".size(52.dp)"))
     }
 
     private fun parseStrings(file: File): Map<String, String> {

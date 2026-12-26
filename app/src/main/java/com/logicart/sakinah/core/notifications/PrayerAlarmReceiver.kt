@@ -34,6 +34,9 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
     @Inject
     lateinit var alarmScheduler: PrayerAlarmScheduler
 
+    @Inject
+    lateinit var ongoingPrayersNotifier: OngoingPrayersNotifier
+
     override fun onReceive(context: Context, intent: Intent) {
         val prayerNameStr = intent.getStringExtra(EXTRA_PRAYER_NAME) ?: return
         val prayer = runCatching { PrayerName.valueOf(prayerNameStr) }.getOrNull() ?: return
@@ -84,11 +87,22 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 } else {
                     val muezzinId = config.muezzinId.ifBlank { intentMuezzinId.orEmpty() }
                     val muezzin = com.logicart.sakinah.core.audio.MuezzinRegistry.byId(muezzinId)
+                    val isCustomSource = config.source == com.logicart.sakinah.core.data.prefs.PerPrayerSettings.SOURCE_CUSTOM
+                    val callActive = com.logicart.sakinah.core.audio.AdhanAudioPolicy.isCallActive(context)
                     if (config.adhanEnabled) {
-                        startAdhanService(context, prayer, muezzin.id)
+                        startAdhanService(
+                            context = context,
+                            prayer = prayer,
+                            muezzinId = muezzin.id,
+                            source = config.source,
+                            customFilePath = config.customFilePath,
+                            customDisplayName = config.customDisplayName
+                        )
                     }
                     if (notificationsEnabled && config.notificationEnabled) {
-                        if (config.adhanEnabled &&
+                        if (!callActive &&
+                            config.adhanEnabled &&
+                            !isCustomSource &&
                             com.logicart.sakinah.core.audio.MuezzinRegistry.hasVideo(context, muezzin)
                         ) {
                             prayerNotifier.notifyPrayerFullscreenVideo(prayer, muezzin.id)
@@ -97,6 +111,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         }
                     }
                     alarmScheduler.rescheduleAll()
+                    ongoingPrayersNotifier.refreshOrCancel()
                     NextPrayerWidgetProvider.requestUpdate(context)
                 }
             } catch (err: Exception) {
@@ -109,7 +124,14 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun startAdhanService(context: Context, prayer: PrayerName, muezzinId: String) {
+    private fun startAdhanService(
+        context: Context,
+        prayer: PrayerName,
+        muezzinId: String,
+        source: String,
+        customFilePath: String?,
+        customDisplayName: String?
+    ) {
         try {
             ContextCompat.startForegroundService(
                 context,
@@ -117,7 +139,10 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     context = context,
                     muezzinId = muezzinId,
                     previewMode = false,
-                    prayerName = prayer.name
+                    prayerName = prayer.name,
+                    source = source,
+                    customFilePath = customFilePath,
+                    customDisplayName = customDisplayName
                 )
             )
         } catch (err: Exception) {

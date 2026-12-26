@@ -345,6 +345,117 @@ class PrayerNotifier @Inject constructor(
         postSafely(NOTIFICATION_ID_POST_DUA_BASE + prayer.ordinal, notification)
     }
 
+    fun notifyDuha() {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForDuha()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "duha_reminder", accentColor)
+        val title = context.getString(R.string.notif_duha_title)
+        val body = context.getString(R.string.notif_duha_body)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRE_ADHAN)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 140L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_DUHA, notification)
+    }
+
+    fun notifyIqamah(prayer: PrayerName, hasCustomAudio: Boolean = false) {
+        if (prayer == PrayerName.SUNRISE) return
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbFor(prayer)
+        val largeIcon = PrayerColors.renderPrayerLargeIcon(context, prayer)
+        val isFriday = IslamicDateHelper.isFriday()
+        val prayerLabel = if (prayer == PrayerName.DHUHR && isFriday) {
+            context.getString(R.string.prayer_jumuah)
+        } else {
+            context.getString(prayer.displayNameRes())
+        }
+        val title = context.getString(R.string.notif_iqamah_title, prayerLabel)
+        val body = context.getString(R.string.notif_iqamah_body, prayerLabel)
+        val builder = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_IQAMAH)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setVibrate(longArrayOf(0L, 220L, 120L, 220L))
+            .setContentIntent(createLaunchPendingIntent())
+        if (hasCustomAudio) {
+            builder.setSilent(true)
+        }
+        postSafely(NOTIFICATION_ID_IQAMAH_BASE + prayer.ordinal, builder.build())
+    }
+
+    fun notifyFridayKahf() {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbFor(PrayerName.DHUHR)
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "friday_kahf", accentColor)
+        val title = context.getString(R.string.notif_friday_kahf_title)
+        val body = context.getString(R.string.notif_friday_kahf_body)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRE_ADHAN)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 160L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_FRIDAY_KAHF, notification)
+    }
+
+    fun notifyFridayAdhan(isFirst: Boolean, muezzinId: String) {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbFor(PrayerName.DHUHR)
+        val largeIcon = PrayerColors.renderPrayerLargeIcon(context, PrayerName.DHUHR)
+        val title = context.getString(
+            if (isFirst) R.string.notif_friday_first_adhan_title
+            else R.string.notif_friday_second_adhan_title
+        )
+        val muezzinName = context.getString(MuezzinRegistry.byId(muezzinId).nameRes)
+        val body = context.getString(R.string.notif_prayer_body_enhanced, muezzinName)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRAYER)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 200L, 100L, 200L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(
+            if (isFirst) NOTIFICATION_ID_FRIDAY_ADHAN_FIRST else NOTIFICATION_ID_FRIDAY_ADHAN_SECOND,
+            notification
+        )
+    }
+
     private fun postSafely(id: Int, notification: android.app.Notification) {
         try {
             manager.notify(id, notification)
@@ -399,7 +510,12 @@ class PrayerNotifier @Inject constructor(
         private const val NOTIFICATION_ID_RAMADAN_QIYAM = 2203
         private const val NOTIFICATION_ID_SALAWAT = 2204
         private const val NOTIFICATION_ID_PREP_REMINDER = 2205
+        private const val NOTIFICATION_ID_DUHA = 2206
+        private const val NOTIFICATION_ID_FRIDAY_KAHF = 2207
+        private const val NOTIFICATION_ID_FRIDAY_ADHAN_FIRST = 2208
+        private const val NOTIFICATION_ID_FRIDAY_ADHAN_SECOND = 2209
         private const val NOTIFICATION_ID_POST_DUA_BASE = 2300
+        private const val NOTIFICATION_ID_IQAMAH_BASE = 2350
         private const val FULLSCREEN_REQUEST_CODE_BASE = 3000
         private const val STOP_FULLSCREEN_REQUEST_CODE_BASE = 3100
     }

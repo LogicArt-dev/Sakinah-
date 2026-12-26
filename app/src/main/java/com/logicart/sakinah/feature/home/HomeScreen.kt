@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.BrightnessLow
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.WbSunny
@@ -45,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -89,6 +92,7 @@ import com.logicart.sakinah.core.ui.rememberBreathingAlpha
 import com.logicart.sakinah.core.ui.rememberPulseScale
 import com.logicart.sakinah.core.utils.AllahName
 import com.logicart.sakinah.core.utils.IslamicDateHelper
+import com.logicart.sakinah.navigation.ROUTE_TASBIH
 import com.logicart.sakinah.navigation.SakinahDestination
 import java.time.Duration
 import java.time.LocalDate
@@ -173,7 +177,13 @@ fun HomeScreen(
                 labelRes = R.string.shortcut_duas,
                 icon = Icons.Outlined.FavoriteBorder,
                 tint = tokens.accentMagenta
-            ) { navController.navigate("duas") }
+            ) { navController.navigate("duas") },
+            HomeShortcut(
+                id = "tasbih",
+                labelRes = R.string.shortcut_tasbih,
+                icon = Icons.Outlined.BrightnessLow,
+                tint = tokens.accentGold
+            ) { navController.navigate(ROUTE_TASBIH) }
         )
     }
 
@@ -195,6 +205,7 @@ fun HomeScreen(
                         Box(modifier = Modifier.fillMaxWidth()) {
                             NextPrayerHero(
                                 nextPrayer = next,
+                                locationName = state.locationName,
                                 locale = currentLocale
                             )
                             SeasonalHeroOverlay(
@@ -248,14 +259,17 @@ fun HomeScreen(
                 }
             }
 
-            // ═══ SECTION 2: 5 PRAYER TIMES BAR ═══
+            // ═══ SECTION 2: 5 PRAYER TIMES BAR & SHURUQ / DUHA ═══
             item {
                 state.times?.let { times ->
                     StaggeredFadeIn(index = 2) {
-                        PrayerTimesBar(
-                            times = times,
-                            nextPrayer = state.nextPrayer
-                        )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            PrayerTimesBar(
+                                times = times,
+                                nextPrayer = state.nextPrayer
+                            )
+                            AdditionalTimesStrip(times = times)
+                        }
                     }
                 }
             }
@@ -298,6 +312,7 @@ fun HomeScreen(
 @Composable
 private fun NextPrayerHero(
     nextPrayer: NextPrayerData,
+    locationName: String,
     locale: Locale,
     modifier: Modifier = Modifier
 ) {
@@ -323,7 +338,7 @@ private fun NextPrayerHero(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(280.dp)
+            .heightIn(min = 296.dp)
             .clip(heroShape)
             .background(tokens.heroGradient)
             .testTag("home_next_prayer_hero")
@@ -428,6 +443,29 @@ private fun NextPrayerHero(
                         modifier = Modifier.testTag("home_next_prayer_time")
                     )
                 }
+
+                if (locationName.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.LocationOn,
+                            contentDescription = null,
+                            tint = tokens.textSecondary.copy(alpha = 0.8f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = locationName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = tokens.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("home_location_label")
+                        )
+                    }
+                }
             }
         }
     }
@@ -487,6 +525,93 @@ private fun PrayerTimesBar(
                     isPast = isPast,
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdditionalTimesStrip(times: PrayerTimesData) {
+    val tokens = SakinahThemeExt.tokens
+    val shuruqTime = times.sunrise.format(BarTimeFormatter)
+    val duhaWindow = "${times.duhaStart.format(BarTimeFormatter)} - ${times.duhaEnd.format(BarTimeFormatter)}"
+
+    SakinahCard(
+        showPattern = false,
+        accentBorderColor = tokens.accentWarm.copy(alpha = 0.35f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp)
+            .testTag("home_additional_times_strip")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("home_shuruq_time"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.WbTwilight,
+                    contentDescription = null,
+                    tint = tokens.accentWarm,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(R.string.prayer_sunrise),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.textSecondary
+                    )
+                    Text(
+                        text = shuruqTime,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tokens.textPrimary
+                    )
+                }
+            }
+
+            VerticalDivider(
+                modifier = Modifier.height(28.dp),
+                color = tokens.cardBorder
+            )
+
+            Row(
+                modifier = Modifier
+                    .weight(1.35f)
+                    .testTag("home_duha_window"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.WbSunny,
+                    contentDescription = null,
+                    tint = tokens.accentGold,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(R.string.prayer_duha),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.textSecondary
+                    )
+                    Text(
+                        text = duhaWindow,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tokens.textPrimary,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

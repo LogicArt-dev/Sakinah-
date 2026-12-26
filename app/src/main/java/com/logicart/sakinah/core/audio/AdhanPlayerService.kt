@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.IBinder
@@ -38,7 +40,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -46,7 +47,8 @@ import javax.inject.Inject
 data class AdhanPlaybackState(
     val isPlaying: Boolean = false,
     val muezzinId: String? = null,
-    val isPreview: Boolean = false
+    val isPreview: Boolean = false,
+    val isCustomSource: Boolean = false
 )
 
 @AndroidEntryPoint
@@ -60,11 +62,23 @@ class AdhanPlayerService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var playbackJob: Job? = null
     private var previewStopJob: Job? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var overlayManager: AdhanOverlayManager? = null
     private val isPreparingOrPlaying = AtomicBoolean(false)
+
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
+            focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+        ) {
+            Timber.i("Adhan AudioFocus lost (%d); stopping Adhan cleanly", focusChange)
+            serviceScope.launch { stopAndSelf() }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         NotificationChannels.createAll(this)
+        overlayManager = AdhanOverlayManager(applicationContext)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -89,20 +103,47 @@ class AdhanPlayerService : Service() {
                 val replaceExisting = intent.getBooleanExtra(EXTRA_REPLACE_EXISTING, false)
                 val muezzinId = intent.getStringExtra(EXTRA_MUEZZIN_ID) ?: PerPrayerSettings.DEFAULT_MUEZZIN_ID
                 val prayerNameStr = intent.getStringExtra(EXTRA_PRAYER_NAME)
+                val source = intent.getStringExtra(EXTRA_SOURCE) ?: PerPrayerSettings.SOURCE_BUNDLED
+                val customFilePath = intent.getStringExtra(EXTRA_CUSTOM_FILE_PATH)
+                val customDisplayName = intent.getStringExtra(EXTRA_CUSTOM_DISPLAY_NAME)
+
                 val muezzin = MuezzinRegistry.byId(muezzinId)
                 val prayer = prayerNameStr?.let { runCatching { PrayerName.valueOf(it) }.getOrNull() }
+
+                if (AdhanAudioPolicy.isCallActive(this)) {
+                    Timber.i("Skipped Adhan due to active call")
+                    if (!previewMode) {
+                        postSkippedCallNotification()
+                    }
+                    stopAndSelf()
+                    return START_NOT_STICKY
+                }
+
                 if (replaceExisting && (mediaPlayer?.isPlaying == true || isPreparingOrPlaying.get())) {
                     stopPlayback()
                 }
-                if (!promoteToForeground(muezzin, prayer)) {
+
+                val isCustom = source == PerPrayerSettings.SOURCE_CUSTOM
+                val subtitle = if (isCustom && !customDisplayName.isNullOrBlank()) {
+                    customDisplayName
+                } else {
+                    getString(muezzin.nameRes)
+                }
+
+                if (!promoteToForeground(subtitle, prayer)) {
                     postErrorNotification()
                     stopAndSelf()
                     return START_NOT_STICKY
                 }
+
                 startAdhanPlayback(
                     previewMode = previewMode,
                     previewDurationMs = previewDurationMs,
-                    requestedMuezzin = muezzin
+                    requestedMuezzin = muezzin,
+                    source = source,
+                    customFilePath = customFilePath,
+                    subtitle = subtitle,
+                    prayer = prayer
                 )
                 return START_NOT_STICKY
             }
@@ -114,9 +155,9 @@ class AdhanPlayerService : Service() {
         }
     }
 
-    private fun promoteToForeground(muezzin: Muezzin, prayer: PrayerName?): Boolean {
+    private fun promoteToForeground(subtitle: String, prayer: PrayerName?): Boolean {
         return try {
-            val notification = buildNotification(muezzin, prayer)
+            val notification = buildNotification(subtitle, prayer)
             val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             } else {
@@ -133,17 +174,29 @@ class AdhanPlayerService : Service() {
     private fun startAdhanPlayback(
         previewMode: Boolean,
         previewDurationMs: Long,
-        requestedMuezzin: Muezzin
+        requestedMuezzin: Muezzin,
+        source: String,
+        customFilePath: String?,
+        subtitle: String,
+        prayer: PrayerName?
     ) {
         if (mediaPlayer?.isPlaying == true || !isPreparingOrPlaying.compareAndSet(false, true)) {
             Timber.d("Adhan already playing or preparing; ignoring duplicate trigger")
             return
         }
 
+        val mediaChoice = AdhanAudioPolicy.resolveAdhanMediaChoice(
+            source = source,
+            customFilePath = customFilePath,
+            muezzinId = requestedMuezzin.id
+        )
+        val usingCustomFile = mediaChoice is AdhanMediaChoice.CustomFile
+
         _playbackState.value = AdhanPlaybackState(
             isPlaying = true,
-            muezzinId = requestedMuezzin.id,
-            isPreview = previewMode
+            muezzinId = if (usingCustomFile) null else requestedMuezzin.id,
+            isPreview = previewMode,
+            isCustomSource = usingCustomFile
         )
 
         acquireWakeLock()
@@ -153,6 +206,15 @@ class AdhanPlayerService : Service() {
         playbackJob = serviceScope.launch(Dispatchers.IO) {
             var player: MediaPlayer? = null
             try {
+                if (AdhanAudioPolicy.isCallActive(this@AdhanPlayerService)) {
+                    Timber.i("Skipped Adhan due to active call")
+                    withContext(Dispatchers.Main.immediate) {
+                        if (!previewMode) postSkippedCallNotification()
+                        stopAndSelf()
+                    }
+                    return@launch
+                }
+
                 val volume = runCatching { settingsRepository.getAdhanVolume() }
                     .getOrDefault(DEFAULT_VOLUME)
                     .coerceIn(0f, 1f)
@@ -164,8 +226,22 @@ class AdhanPlayerService : Service() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
 
-                val cachedFile = resolvePlayableAdhanFileWithFallback(this@AdhanPlayerService, requestedMuezzin)
-                if (cachedFile == null) {
+                requestExclusiveAudioFocus(audioAttributes)
+
+                val playableFile: File? = when (mediaChoice) {
+                    is AdhanMediaChoice.CustomFile -> mediaChoice.file
+                    is AdhanMediaChoice.BundledMuezzin -> {
+                        if (mediaChoice.fallbackUsed) {
+                            Timber.w(
+                                "Custom Adhan file missing or unreadable (%s); falling back to Tobar",
+                                customFilePath
+                            )
+                        }
+                        resolvePlayableAdhanFileWithFallback(this@AdhanPlayerService, mediaChoice.muezzin)
+                    }
+                }
+
+                if (playableFile == null) {
                     Timber.w(
                         "Adhan media missing for requested=%s/%s and fallback=%s",
                         requestedMuezzin.videoAssetPath,
@@ -195,7 +271,7 @@ class AdhanPlayerService : Service() {
                     }
                 }
 
-                player.setDataSource(cachedFile.absolutePath)
+                player.setDataSource(playableFile.absolutePath)
                 player.prepare()
 
                 if (!isPreparingOrPlaying.get()) {
@@ -206,15 +282,25 @@ class AdhanPlayerService : Service() {
                 mediaPlayer = player
                 player.start()
                 Timber.d(
-                    "Adhan playback started from cache=%s (%d bytes). isPlaying=%s, duration=%d, preview=%s, volume=%.2f, useMedia=%s",
-                    cachedFile.absolutePath,
-                    cachedFile.length(),
-                    player.isPlaying,
+                    "Adhan playback started from=%s (%d bytes). custom=%s, duration=%d, preview=%s, volume=%.2f",
+                    playableFile.absolutePath,
+                    playableFile.length(),
+                    usingCustomFile,
                     player.duration,
                     previewMode,
-                    volume,
-                    useMedia
+                    volume
                 )
+
+                if (!previewMode && AdhanOverlayManager.canDrawOverlays(this@AdhanPlayerService)) {
+                    overlayManager?.show(
+                        prayer = prayer,
+                        subtitle = subtitle,
+                        onStopClick = {
+                            sendBroadcast(Intent(ACTION_VIDEO_STOP_REQUESTED).setPackage(packageName))
+                            stopAndSelf()
+                        }
+                    )
+                }
 
                 if (previewMode) {
                     previewStopJob = serviceScope.launch {
@@ -241,6 +327,42 @@ class AdhanPlayerService : Service() {
         }
     }
 
+    private fun requestExclusiveAudioFocus(audioAttributes: AudioAttributes) {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+                .setAudioAttributes(audioAttributes)
+                .setAcceptsDelayedFocusGain(false)
+                .setOnAudioFocusChangeListener(audioFocusListener)
+                .build()
+            audioFocusRequest = request
+            runCatching { audioManager.requestAudioFocus(request) }
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching {
+                audioManager.requestAudioFocus(
+                    audioFocusListener,
+                    AudioManager.STREAM_ALARM,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
+                )
+            }
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val req = audioFocusRequest
+            audioFocusRequest = null
+            if (req != null) {
+                runCatching { audioManager.abandonAudioFocusRequest(req) }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { audioManager.abandonAudioFocus(audioFocusListener) }
+        }
+    }
+
     private fun resolvePlayableAdhanFileWithFallback(context: Context, requested: Muezzin): File? {
         resolvePlayableAdhanFile(context, requested)?.let { return it }
         if (requested.id != MuezzinRegistry.TOBAR.id) {
@@ -257,6 +379,35 @@ class AdhanPlayerService : Service() {
             assetPath = resolved.assetPath,
             cacheFileName = resolved.cacheFileName
         )
+    }
+
+    private fun postSkippedCallNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+        val accent = PrayerColors.argbForSalawat()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(this, "adhan_call_skip", accent)
+        val body = getString(R.string.adhan_skipped_call_body)
+        val notification = NotificationCompat.Builder(this, NotificationChannels.CHANNEL_PRE_ADHAN)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accent)
+            .setColorized(true)
+            .setContentTitle(getString(R.string.adhan_skipped_call_title))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(createOpenAppPendingIntent())
+            .build()
+        runCatching {
+            NotificationManagerCompat.from(this).notify(NOTIFICATION_ID_CALL_SKIPPED, notification)
+        }
     }
 
     private fun postErrorNotification() {
@@ -332,6 +483,8 @@ class AdhanPlayerService : Service() {
         playbackJob?.cancel()
         playbackJob = null
 
+        overlayManager?.dismiss()
+
         val player = mediaPlayer
         mediaPlayer = null
         if (player != null) {
@@ -344,6 +497,7 @@ class AdhanPlayerService : Service() {
             runCatching { player.release() }
         }
 
+        abandonAudioFocus()
         releaseWakeLock()
     }
 
@@ -367,7 +521,7 @@ class AdhanPlayerService : Service() {
         )
     }
 
-    private fun buildNotification(muezzin: Muezzin, prayer: PrayerName?): Notification {
+    private fun buildNotification(subtitle: String, prayer: PrayerName?): Notification {
         val stopPendingIntent = PendingIntent.getService(
             this,
             STOP_REQUEST_CODE,
@@ -385,7 +539,7 @@ class AdhanPlayerService : Service() {
             .setColor(accentColor)
             .setColorized(true)
             .setContentTitle(getString(R.string.adhan_playing_title))
-            .setContentText(getString(muezzin.nameRes))
+            .setContentText(subtitle)
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -397,6 +551,7 @@ class AdhanPlayerService : Service() {
 
     override fun onDestroy() {
         stopPlayback()
+        overlayManager = null
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -410,9 +565,13 @@ class AdhanPlayerService : Service() {
         const val EXTRA_REPLACE_EXISTING = "extra_replace_existing"
         const val EXTRA_MUEZZIN_ID = "extra_muezzin_id"
         const val EXTRA_PRAYER_NAME = "extra_prayer_name"
+        const val EXTRA_SOURCE = "extra_source"
+        const val EXTRA_CUSTOM_FILE_PATH = "extra_custom_file_path"
+        const val EXTRA_CUSTOM_DISPLAY_NAME = "extra_custom_display_name"
         const val EXTRA_CANCEL_NOTIFICATION_ID = "extra_cancel_notification_id"
         const val NOTIFICATION_ID = 9001
         const val NOTIFICATION_ID_ERROR = 9004
+        const val NOTIFICATION_ID_CALL_SKIPPED = 9005
 
         private val _playbackState = MutableStateFlow(AdhanPlaybackState())
         val playbackState: StateFlow<AdhanPlaybackState> = _playbackState.asStateFlow()
@@ -430,7 +589,10 @@ class AdhanPlayerService : Service() {
             previewMode: Boolean = false,
             prayerName: String? = null,
             previewDurationMs: Long = PREVIEW_DURATION_MS,
-            replaceExisting: Boolean = false
+            replaceExisting: Boolean = false,
+            source: String = PerPrayerSettings.SOURCE_BUNDLED,
+            customFilePath: String? = null,
+            customDisplayName: String? = null
         ): Intent {
             return Intent(context, AdhanPlayerService::class.java).apply {
                 action = ACTION_PLAY_ADHAN
@@ -438,8 +600,15 @@ class AdhanPlayerService : Service() {
                 putExtra(EXTRA_PREVIEW_MODE, previewMode)
                 putExtra(EXTRA_PREVIEW_DURATION_MS, previewDurationMs)
                 putExtra(EXTRA_REPLACE_EXISTING, replaceExisting)
+                putExtra(EXTRA_SOURCE, source)
                 if (prayerName != null) {
                     putExtra(EXTRA_PRAYER_NAME, prayerName)
+                }
+                if (customFilePath != null) {
+                    putExtra(EXTRA_CUSTOM_FILE_PATH, customFilePath)
+                }
+                if (customDisplayName != null) {
+                    putExtra(EXTRA_CUSTOM_DISPLAY_NAME, customDisplayName)
                 }
             }
         }

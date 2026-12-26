@@ -13,13 +13,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AlarmOn
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -62,6 +65,7 @@ fun BackgroundReliabilityDialog(
     isBatteryUnrestricted: Boolean,
     isExactAlarmAllowed: Boolean,
     isFullScreenIntentAllowed: Boolean = true,
+    isOverlayAllowed: Boolean = true,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -78,7 +82,10 @@ fun BackgroundReliabilityDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.settings_background_reliability_body),
                     style = MaterialTheme.typography.bodyMedium,
@@ -139,6 +146,25 @@ fun BackgroundReliabilityDialog(
                             .testTag("reliability_fullscreen_button")
                     ) {
                         Text(text = stringResource(R.string.settings_reliability_open_fullscreen))
+                    }
+                }
+
+                ReliabilityStatusRow(
+                    icon = Icons.Outlined.Layers,
+                    title = stringResource(R.string.settings_reliability_overlay_title),
+                    granted = isOverlayAllowed,
+                    grantedLabel = stringResource(R.string.settings_reliability_status_ok),
+                    actionNeededLabel = stringResource(R.string.settings_reliability_status_needed)
+                )
+                if (!isOverlayAllowed) {
+                    Button(
+                        onClick = { PowerReliabilityHelper.openOverlaySettings(context) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("reliability_overlay_button")
+                    ) {
+                        Text(text = stringResource(R.string.settings_reliability_open_overlay))
                     }
                 }
 

@@ -10,6 +10,12 @@ data class PerPrayerSettings(
     val adhanEnabled: Boolean = false,
     @SerialName("muezzin_id")
     val muezzinId: String = DEFAULT_MUEZZIN_ID,
+    @SerialName("adhan_source")
+    val source: String = SOURCE_BUNDLED,
+    @SerialName("custom_file_path")
+    val customFilePath: String? = null,
+    @SerialName("custom_display_name")
+    val customDisplayName: String? = null,
     @SerialName("pre_reminder_enabled")
     val preReminderEnabled: Boolean = false,
     @SerialName("pre_reminder_minutes")
@@ -19,12 +25,19 @@ data class PerPrayerSettings(
     @SerialName("dua_after_enabled")
     val duaAfterEnabled: Boolean = false,
     @SerialName("dua_after_delay_minutes")
-    val duaAfterDelayMinutes: Int = DEFAULT_DUA_AFTER_DELAY_MINUTES
+    val duaAfterDelayMinutes: Int = DEFAULT_DUA_AFTER_DELAY_MINUTES,
+    @SerialName("iqamah_enabled")
+    val iqamahEnabled: Boolean = false,
+    @SerialName("iqamah_minutes")
+    val iqamahMinutes: Int = DEFAULT_IQAMAH_MINUTES
 ) {
     companion object {
+        const val SOURCE_BUNDLED = "BUNDLED"
+        const val SOURCE_CUSTOM = "CUSTOM"
         const val DEFAULT_MUEZZIN_ID = "tobar"
         const val DEFAULT_PRE_REMINDER_MINUTES = 15
         const val DEFAULT_DUA_AFTER_DELAY_MINUTES = 5
+        const val DEFAULT_IQAMAH_MINUTES = 5
 
         val CONFIGURABLE_PRAYERS: List<PrayerName> = listOf(
             PrayerName.FAJR,
@@ -36,5 +49,6 @@ data class PerPrayerSettings(
 
         val PRE_REMINDER_MINUTE_OPTIONS: List<Int> = listOf(5, 10, 15, 20, 30, 45, 60)
         val DUA_AFTER_DELAY_OPTIONS: List<Int> = listOf(0, 2, 5, 10, 15)
+        val IQAMAH_MINUTE_OPTIONS: List<Int> = listOf(1, 2, 3, 5, 7, 10, 15, 20, 30)
     }
 }

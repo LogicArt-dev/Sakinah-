@@ -1,12 +1,15 @@
 package com.logicart.sakinah.feature.settings
 
 import android.content.Context
+import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.logicart.sakinah.core.audio.AdhanAudioPolicy
 import com.logicart.sakinah.core.audio.AdhanPlaybackState
 import com.logicart.sakinah.core.audio.AdhanPlayerService
+import com.logicart.sakinah.core.audio.CustomAdhanStorage
 import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
@@ -17,10 +20,15 @@ import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -56,6 +64,9 @@ class PerPrayerSettingsViewModel @Inject constructor(
     val isDuaAudioAvailable: Boolean =
         ShortAudioPlayer.hasAsset(appContext, PostPrayerDuaReceiver.DUA_ASSET_PATH)
 
+    private val _customImportFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val customImportFailed: SharedFlow<Unit> = _customImportFailed.asSharedFlow()
+
     fun setAdhanEnabled(enabled: Boolean) {
         if (!enabled && playbackState.value.isPlaying) {
             stopMuezzinPlayback()
@@ -63,17 +74,94 @@ class PerPrayerSettingsViewModel @Inject constructor(
         updateSettings { it.copy(adhanEnabled = enabled) }
     }
 
+    fun selectAdhanSource(source: String) {
+        val normalized = if (source == PerPrayerSettings.SOURCE_CUSTOM) {
+            PerPrayerSettings.SOURCE_CUSTOM
+        } else {
+            PerPrayerSettings.SOURCE_BUNDLED
+        }
+        if (playbackState.value.isPlaying) {
+            stopMuezzinPlayback()
+        }
+        updateSettings { it.copy(source = normalized) }
+    }
+
+    fun importCustomAdhanFile(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                CustomAdhanStorage.importAudioFile(appContext, prayer, uri)
+            }
+            if (result == null) {
+                _customImportFailed.tryEmit(Unit)
+                return@launch
+            }
+            val current = settingsRepository.getPerPrayerSettings(prayer)
+            val updated = current.copy(
+                source = PerPrayerSettings.SOURCE_CUSTOM,
+                customFilePath = result.absolutePath,
+                customDisplayName = result.displayName
+            )
+            settingsRepository.setPerPrayerSettings(prayer, updated)
+            alarmScheduler.rescheduleAll()
+            NextPrayerWidgetProvider.requestUpdate(appContext)
+        }
+    }
+
+    fun clearCustomAdhanFile() {
+        if (playbackState.value.isPlaying && playbackState.value.isCustomSource) {
+            stopMuezzinPlayback()
+        }
+        viewModelScope.launch {
+            val current = settingsRepository.getPerPrayerSettings(prayer)
+            withContext(Dispatchers.IO) {
+                CustomAdhanStorage.clearCustomFile(appContext, prayer, current.customFilePath)
+            }
+            val updated = current.copy(
+                source = PerPrayerSettings.SOURCE_BUNDLED,
+                customFilePath = null,
+                customDisplayName = null
+            )
+            settingsRepository.setPerPrayerSettings(prayer, updated)
+            alarmScheduler.rescheduleAll()
+            NextPrayerWidgetProvider.requestUpdate(appContext)
+        }
+    }
+
+    fun playCustomAdhan(previewMode: Boolean = false) {
+        val current = settings.value
+        val file = AdhanAudioPolicy.isUsableCustomFile(current.customFilePath)
+        if (!file) return
+        runCatching {
+            ContextCompat.startForegroundService(
+                appContext,
+                AdhanPlayerService.startIntent(
+                    context = appContext,
+                    muezzinId = current.muezzinId,
+                    previewMode = previewMode,
+                    prayerName = prayer.name,
+                    previewDurationMs = AdhanPlayerService.PREVIEW_DURATION_MS,
+                    replaceExisting = true,
+                    source = PerPrayerSettings.SOURCE_CUSTOM,
+                    customFilePath = current.customFilePath,
+                    customDisplayName = current.customDisplayName
+                )
+            )
+        }.onFailure { err ->
+            Timber.w(err, "Failed to start custom adhan playback")
+        }
+    }
+
     fun selectMuezzin(muezzinId: String) {
         val resolved = MuezzinRegistry.byId(muezzinId).id
         if (muezzinAvailability[resolved] != true) return
-        updateSettings { it.copy(muezzinId = resolved) }
+        updateSettings { it.copy(muezzinId = resolved, source = PerPrayerSettings.SOURCE_BUNDLED) }
         startPlayback(muezzinId = resolved, previewMode = true)
     }
 
     fun playFullMuezzin(muezzinId: String) {
         val resolved = MuezzinRegistry.byId(muezzinId).id
         if (muezzinAvailability[resolved] != true) return
-        updateSettings { it.copy(muezzinId = resolved) }
+        updateSettings { it.copy(muezzinId = resolved, source = PerPrayerSettings.SOURCE_BUNDLED) }
         startPlayback(muezzinId = resolved, previewMode = false)
     }
 
@@ -95,7 +183,8 @@ class PerPrayerSettingsViewModel @Inject constructor(
                     previewMode = previewMode,
                     prayerName = prayer.name,
                     previewDurationMs = AdhanPlayerService.PREVIEW_DURATION_MS,
-                    replaceExisting = true
+                    replaceExisting = true,
+                    source = PerPrayerSettings.SOURCE_BUNDLED
                 )
             )
         }.onFailure { err ->
@@ -121,6 +210,14 @@ class PerPrayerSettingsViewModel @Inject constructor(
 
     fun setDuaAfterDelayMinutes(minutes: Int) {
         updateSettings { it.copy(duaAfterDelayMinutes = minutes.coerceIn(0, 15)) }
+    }
+
+    fun setIqamahEnabled(enabled: Boolean) {
+        updateSettings { it.copy(iqamahEnabled = enabled) }
+    }
+
+    fun setIqamahMinutes(minutes: Int) {
+        updateSettings { it.copy(iqamahMinutes = minutes.coerceIn(1, 30)) }
     }
 
     override fun onCleared() {

@@ -12,7 +12,9 @@ class AdhanPhraseTimelineTest {
 
     @Test
     fun `all bundled muezzin phrase JSON files parse cleanly with 15 sequential phrases`() {
-        MuezzinRegistry.ALL.forEach { muezzin ->
+        val phraseMuezzins = MuezzinRegistry.ALL.filter { it.phraseJsonPath.isNotBlank() }
+        assertEquals(3, phraseMuezzins.size)
+        phraseMuezzins.forEach { muezzin ->
             val raw = File("src/main/assets/${muezzin.phraseJsonPath}").readText()
             val items = json.decodeFromString<List<AdhanPhraseItem>>(raw)
             assertEquals("Expected 15 Adhan phrases for ${muezzin.id}", 15, items.size)

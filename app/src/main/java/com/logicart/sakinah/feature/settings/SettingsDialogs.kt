@@ -503,7 +503,8 @@ fun DailyDhikrTimePickerDialog(
     initialHour: Int,
     initialMinute: Int,
     onConfirm: (Int, Int) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    titleRes: Int = R.string.settings_daily_dhikr_time
 ) {
     val colors = SakinahThemeExt.colors
     val timePickerState = rememberTimePickerState(
@@ -518,7 +519,7 @@ fun DailyDhikrTimePickerDialog(
         titleContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
             Text(
-                text = stringResource(R.string.settings_daily_dhikr_time),
+                text = stringResource(titleRes),
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.primaryAccent
             )

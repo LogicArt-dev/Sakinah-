@@ -1,11 +1,13 @@
 package com.logicart.sakinah.feature.onboarding
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
+import com.logicart.sakinah.core.location.CitiesLoader
 import com.logicart.sakinah.core.location.City
 import com.logicart.sakinah.core.location.LocationPermissionState
 import com.logicart.sakinah.core.location.LocationProvider
@@ -13,6 +15,7 @@ import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.prayer.PrayerMethod
 import com.logicart.sakinah.core.security.AppLockState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +26,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val locationProvider: LocationProvider,
     private val appLockState: AppLockState,
@@ -75,12 +79,20 @@ class OnboardingViewModel @Inject constructor(
             _state.update { it.copy(isFetchingLocation = true, errorMessageRes = null) }
             val loc = locationProvider.getCurrentLocation()
             if (loc != null) {
-                val formatted = String.format(Locale.US, "%.4f, %.4f", loc.latitude, loc.longitude)
+                val isArabic = context.resources.configuration.locales[0]
+                    ?.language?.startsWith("ar", ignoreCase = true) == true
+                val nearestCity = locationProvider.resolveNearestCity(loc, tolerance = 0.15)
+                val formattedCoords = String.format(Locale.US, "%.4f, %.4f", loc.latitude, loc.longitude)
+                val displayName = if (nearestCity != null) {
+                    CitiesLoader.formatCityWithCountry(nearestCity, isArabic)
+                } else {
+                    "${context.getString(R.string.location_custom_default)} ($formattedCoords)"
+                }
                 _state.update {
                     it.copy(
                         latitude = loc.latitude,
                         longitude = loc.longitude,
-                        locationName = formatted,
+                        locationName = displayName,
                         isFetchingLocation = false,
                         errorMessageRes = null
                     )
@@ -112,7 +124,7 @@ class OnboardingViewModel @Inject constructor(
             it.copy(
                 latitude = city.lat,
                 longitude = city.lng,
-                locationName = if (isArabic) city.name_ar else city.name_en,
+                locationName = CitiesLoader.formatCityWithCountry(city, isArabic),
                 errorMessageRes = null
             )
         }

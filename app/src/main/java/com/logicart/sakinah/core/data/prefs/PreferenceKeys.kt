@@ -83,4 +83,33 @@ object PreferenceKeys {
     val SEASONAL_EID_FITR_ENABLED = booleanPreferencesKey("seasonal_eid_fitr")
     val SEASONAL_EID_ADHA_ENABLED = booleanPreferencesKey("seasonal_eid_adha")
     val SEASONAL_OTHER_ENABLED = booleanPreferencesKey("seasonal_other")
+
+    // Duha Reminder
+    val DUHA_REMINDER_ENABLED = booleanPreferencesKey("duha_reminder_enabled")
+
+    // Tasbih Screen
+    val TASBIH_COUNT_MAIN = intPreferencesKey("tasbih_count_main")
+    val TASBIH_TARGET_MAIN = intPreferencesKey("tasbih_target_main")
+    val TASBIH_TEXT_MAIN = stringPreferencesKey("tasbih_text_main")
+    val TASBIH_COUNT_SALAWAT = intPreferencesKey("tasbih_count_salawat")
+    val TASBIH_TARGET_SALAWAT = intPreferencesKey("tasbih_target_salawat")
+    val TASBIH_TOTAL_LIFETIME = longPreferencesKey("tasbih_total_lifetime")
+
+    // Ongoing Prayer Times Notification
+    val ONGOING_PRAYERS_NOTIFICATION_ENABLED = booleanPreferencesKey("ongoing_prayers_notif_enabled")
+
+    // Friday Special Settings
+    val FRIDAY_KAHF_ENABLED = booleanPreferencesKey("friday_kahf_enabled")
+    val FRIDAY_KAHF_HOUR = intPreferencesKey("friday_kahf_hour")
+    val FRIDAY_KAHF_MINUTE = intPreferencesKey("friday_kahf_minute")
+    val FRIDAY_FIRST_ADHAN_ENABLED = booleanPreferencesKey("friday_first_adhan_enabled")
+    val FRIDAY_FIRST_ADHAN_MINUTES = intPreferencesKey("friday_first_adhan_minutes")
+    val FRIDAY_FIRST_ADHAN_MUEZZIN_ID = stringPreferencesKey("friday_first_adhan_muezzin_id")
+    val FRIDAY_SECOND_ADHAN_ENABLED = booleanPreferencesKey("friday_second_adhan_enabled")
+    val FRIDAY_SECOND_ADHAN_MINUTES = intPreferencesKey("friday_second_adhan_minutes")
+    val FRIDAY_SECOND_ADHAN_MUEZZIN_ID = stringPreferencesKey("friday_second_adhan_muezzin_id")
+    val FRIDAY_KHUTBAH_DND_ENABLED = booleanPreferencesKey("friday_khutbah_dnd_enabled")
+    val FRIDAY_KHUTBAH_DND_DURATION_MINUTES = intPreferencesKey("friday_khutbah_dnd_duration_minutes")
+    val FRIDAY_KHUTBAH_DND_START_OFFSET_MINUTES = intPreferencesKey("friday_khutbah_dnd_start_offset_minutes")
+    val FRIDAY_KHUTBAH_DND_ACTIVE = booleanPreferencesKey("friday_khutbah_dnd_active")
 }

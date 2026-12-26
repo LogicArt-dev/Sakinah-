@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.location.CitiesLoader
 import com.logicart.sakinah.core.occasions.Occasion
 import com.logicart.sakinah.core.occasions.OccasionEngine
 import com.logicart.sakinah.core.occasions.OccasionPrefs
@@ -104,7 +105,9 @@ class HomeViewModel @Inject constructor(
     ) { method, madhab, loc, prefs, now ->
         val lat = loc?.latitude ?: CAIRO_LAT
         val lng = loc?.longitude ?: CAIRO_LNG
-        val locName = loc?.name ?: "Cairo"
+        val isArabic = context.resources.configuration.locales[0]
+            ?.language?.startsWith("ar", ignoreCase = true) == true
+        val locName = CitiesLoader.formatDisplayLocation(context, loc, isArabic)
         val today = now.toLocalDate()
         val times = prayerEngine.calculate(lat, lng, today, method, madhab)
         val next = prayerEngine.nextPrayer(lat, lng, now, method, madhab)
