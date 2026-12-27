@@ -64,16 +64,38 @@ jobs:
       - name: Run Unit Tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
 
+      - name: Print Failing Unit Test Summary
+        if: failure()
+        run: |
+          python3 - <<'PY' || true
+          import glob, xml.etree.ElementTree as ET
+          files = sorted(glob.glob("**/build/test-results/testDebugUnitTest/TEST-*.xml", recursive=True))
+          found = False
+          for path in files:
+              root = ET.parse(path).getroot()
+              for tc in root.findall("testcase"):
+                  for node in list(tc.findall("failure")) + list(tc.findall("error")):
+                      found = True
+                      print(f"FAILED: {tc.attrib.get('classname')} > {tc.attrib.get('name')}")
+                      print(node.attrib.get("message", ""))
+                      if node.text:
+                          print(node.text.strip()[:2000])
+                      print("-" * 60)
+          if not found:
+              print("No failing testcase entries found in test-results XML.")
+          PY
+
       - name: List APK output
         if: always()
         run: find . -name "*.apk" -type f -ls || true
 
       - name: Upload Debug APK
-        if: success()
+        if: always()
         uses: actions/upload-artifact@v6
         with:
           name: sakinah-debug-apk
           path: |
+            app/build/outputs/apk/debug/*.apk
             **/build/outputs/apk/debug/*.apk
             **/build/outputs/apk/debug/**/*.apk
           if-no-files-found: warn
@@ -84,6 +106,8 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: test-reports
-          path: "**/build/reports/tests/**"
+          path: |
+            **/build/reports/tests/**
+            **/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: warn
           retention-days: 7
