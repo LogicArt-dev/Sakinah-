@@ -7,6 +7,8 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.core.audio.ReminderAudioService
+import com.logicart.sakinah.core.audio.SakinahAudioCoordinator
+import com.logicart.sakinah.core.audio.ShortKind
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +30,9 @@ class SalawatReminderReceiver : BroadcastReceiver() {
     @Inject
     lateinit var prayerNotifier: PrayerNotifier
 
+    @Inject
+    lateinit var audioCoordinator: SakinahAudioCoordinator
+
     override fun onReceive(context: Context, intent: Intent) {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -36,6 +41,14 @@ class SalawatReminderReceiver : BroadcastReceiver() {
                     // Schedule the next interval immediately so cadence never breaks
                     salawatRandomScheduler.rescheduleAll()
                     settingsRepository.recordSalawatTrigger(System.currentTimeMillis())
+
+                    if (!audioCoordinator.preCheckShortStart(ShortKind.SALAWAT)) {
+                        Timber.i(
+                            "Suppressed Salawat reminder (deferredSalawat=%s)",
+                            audioCoordinator.hasDeferredSalawat
+                        )
+                        return@launch
+                    }
 
                     val assetPath = ReminderAudioService.resolveAssetPath(
                         type = ReminderAudioService.TYPE_SALAWAT,

@@ -1,7 +1,9 @@
 package com.logicart.sakinah.feature.reminder
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
@@ -48,9 +50,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -70,6 +74,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.audio.ReminderAudioService
@@ -86,12 +93,15 @@ import com.logicart.sakinah.core.design.QuranFontFamily
 import com.logicart.sakinah.core.design.SakinahGold
 import com.logicart.sakinah.core.design.SakinahTheme
 import com.logicart.sakinah.core.design.ThemeMode
+import com.logicart.sakinah.core.notifications.PrayerNotifier
 import com.logicart.sakinah.core.notifications.PrePrayerContentLoader
 import com.logicart.sakinah.core.notifications.PrePrayerEntry
+import com.logicart.sakinah.core.ui.isArabicLocale
 import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.cos
@@ -103,22 +113,34 @@ class PrePrayerReminderActivity : AppCompatActivity() {
     @Inject
     lateinit var settingsRepository: SettingsRepository
 
+    private var stopReceiverRegistered = false
+    private val launchArgsState = mutableStateOf<PrePrayerLaunchArgs?>(null)
+
+    private val stopBroadcastReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ReminderAudioService.ACTION_PRE_PRAYER_STOP_REQUESTED) {
+                Timber.d("PrePrayerReminderActivity received stop broadcast; finishing")
+                cancelNotificationOnly()
+                if (!isFinishing) {
+                    finish()
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        configureLockscreenFlags()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        configureLockscreenFlags()
+        registerStopReceiver()
 
-        val prayerName = intent.getStringExtra(EXTRA_PRAYER_NAME) ?: "FAJR"
-        val minutesBefore = intent.getIntExtra(EXTRA_MINUTES_BEFORE, 15).coerceAtLeast(1)
-        val isFriday = intent.getBooleanExtra(EXTRA_IS_FRIDAY, false)
-        val targetPrayerTimeMs = intent.getLongExtra(
-            EXTRA_TARGET_TIME_MS,
-            System.currentTimeMillis() + minutesBefore * 60_000L
-        )
-        val accentColorArgb = intent.getIntExtra(EXTRA_COLOR, 0)
-        val entry = PrePrayerContentLoader.getEntry(this, prayerName, isFriday)
+        launchArgsState.value = parseExtras(intent)
 
         setContent {
+            val args = launchArgsState.value ?: parseExtras(intent)
+            val entry = remember(args.prayerName, args.isFriday) {
+                PrePrayerContentLoader.getEntry(this, args.prayerName, args.isFriday)
+            }
             val themeMode by settingsRepository.themeMode.collectAsStateWithLifecycle(
                 initialValue = ThemeMode.ART
             )
@@ -126,16 +148,22 @@ class PrePrayerReminderActivity : AppCompatActivity() {
                 initialValue = 0
             )
             val scope = rememberCoroutineScope()
+            val view = LocalView.current
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = false
+                controller.isAppearanceLightNavigationBars = false
+            }
 
             SakinahTheme(mode = themeMode) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     PrePrayerReminderScreen(
                         themeMode = themeMode,
                         entry = entry,
-                        prayerName = prayerName,
-                        isFriday = isFriday,
-                        targetPrayerTimeMs = targetPrayerTimeMs,
-                        accentColor = if (accentColorArgb != 0) Color(accentColorArgb) else SakinahGold,
+                        prayerName = args.prayerName,
+                        isFriday = args.isFriday,
+                        targetPrayerTimeMs = args.targetPrayerTimeMs,
+                        accentColor = if (args.accentColorArgb != 0) Color(args.accentColorArgb) else SakinahGold,
                         dailyIstighfarCount = dailyIstighfarCount,
                         onIncrementIstighfar = {
                             scope.launch {
@@ -143,20 +171,67 @@ class PrePrayerReminderActivity : AppCompatActivity() {
                             }
                         },
                         onStopAudio = {
-                            runCatching { startService(ReminderAudioService.stopIntent(this)) }
+                            runCatching { stopService(Intent(this, ReminderAudioService::class.java)) }
+                            cancelNotificationOnly()
                         },
                         onOpenApp = {
+                            stopServiceAndCancelNotification()
                             val openIntent = Intent(this, MainActivity::class.java).apply {
                                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                             }
                             startActivity(openIntent)
                             finish()
                         },
-                        onClose = { finish() }
+                        onClose = {
+                            stopServiceAndCancelNotification()
+                            finish()
+                        }
                     )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        configureLockscreenFlags()
+        launchArgsState.value = parseExtras(intent)
+    }
+
+    override fun onDestroy() {
+        if (stopReceiverRegistered) {
+            runCatching { unregisterReceiver(stopBroadcastReceiver) }
+            stopReceiverRegistered = false
+        }
+        super.onDestroy()
+    }
+
+    private fun registerStopReceiver() {
+        if (stopReceiverRegistered) return
+        val filter = IntentFilter(ReminderAudioService.ACTION_PRE_PRAYER_STOP_REQUESTED)
+        ContextCompat.registerReceiver(
+            this,
+            stopBroadcastReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        stopReceiverRegistered = true
+    }
+
+    private fun cancelNotificationOnly() {
+        val args = launchArgsState.value ?: parseExtras(intent)
+        val notifId = if (args.notificationId > 0) {
+            args.notificationId
+        } else {
+            PrayerNotifier.prePrayerNotificationId(args.prayerName)
+        }
+        runCatching { NotificationManagerCompat.from(this).cancel(notifId) }
+    }
+
+    private fun stopServiceAndCancelNotification() {
+        runCatching { stopService(Intent(this, ReminderAudioService::class.java)) }
+        cancelNotificationOnly()
     }
 
     private fun configureLockscreenFlags() {
@@ -173,6 +248,17 @@ class PrePrayerReminderActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
+    data class PrePrayerLaunchArgs(
+        val prayerName: String,
+        val previousPrayerName: String,
+        val minutesBefore: Int,
+        val targetPrayerTimeMs: Long,
+        val assetPath: String,
+        val accentColorArgb: Int,
+        val isFriday: Boolean,
+        val notificationId: Int
+    )
+
     companion object {
         const val EXTRA_PRAYER_NAME = "extra_prayer_name"
         const val EXTRA_PREVIOUS_PRAYER_NAME = "extra_previous_prayer_name"
@@ -181,6 +267,37 @@ class PrePrayerReminderActivity : AppCompatActivity() {
         const val EXTRA_ASSET_PATH = "extra_asset_path"
         const val EXTRA_COLOR = "extra_color"
         const val EXTRA_IS_FRIDAY = "extra_is_friday"
+        const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
+
+        fun parseExtras(
+            intent: Intent?,
+            nowMs: Long = System.currentTimeMillis()
+        ): PrePrayerLaunchArgs {
+            val prayerName = intent?.getStringExtra(EXTRA_PRAYER_NAME)
+                ?.takeIf { it.isNotBlank() } ?: "FAJR"
+            val isFriday = intent?.getBooleanExtra(EXTRA_IS_FRIDAY, false) ?: false
+            val previousPrayerName = intent?.getStringExtra(EXTRA_PREVIOUS_PRAYER_NAME)
+                ?.takeIf { it.isNotBlank() }
+                ?: PrePrayerContentLoader.previousPrayerName(prayerName, isFriday)
+            val minutesBefore = (intent?.getIntExtra(EXTRA_MINUTES_BEFORE, 15) ?: 15).coerceAtLeast(1)
+            val targetPrayerTimeMs = intent?.getLongExtra(
+                EXTRA_TARGET_TIME_MS,
+                nowMs + minutesBefore * 60_000L
+            ) ?: (nowMs + minutesBefore * 60_000L)
+            val assetPath = intent?.getStringExtra(EXTRA_ASSET_PATH).orEmpty()
+            val accentColorArgb = intent?.getIntExtra(EXTRA_COLOR, 0) ?: 0
+            val notificationId = intent?.getIntExtra(EXTRA_NOTIFICATION_ID, -1) ?: -1
+            return PrePrayerLaunchArgs(
+                prayerName = prayerName,
+                previousPrayerName = previousPrayerName,
+                minutesBefore = minutesBefore,
+                targetPrayerTimeMs = targetPrayerTimeMs,
+                assetPath = assetPath,
+                accentColorArgb = accentColorArgb,
+                isFriday = isFriday,
+                notificationId = notificationId
+            )
+        }
 
         fun createIntent(
             context: Context,
@@ -190,7 +307,8 @@ class PrePrayerReminderActivity : AppCompatActivity() {
             targetPrayerTimeMs: Long,
             assetPath: String,
             colorArgb: Int,
-            isFriday: Boolean
+            isFriday: Boolean,
+            notificationId: Int = -1
         ): Intent {
             return Intent(context, PrePrayerReminderActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -203,6 +321,9 @@ class PrePrayerReminderActivity : AppCompatActivity() {
                 putExtra(EXTRA_ASSET_PATH, assetPath)
                 putExtra(EXTRA_COLOR, colorArgb)
                 putExtra(EXTRA_IS_FRIDAY, isFriday)
+                if (notificationId > 0) {
+                    putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+                }
             }
         }
     }
@@ -223,6 +344,7 @@ private fun PrePrayerReminderScreen(
     onClose: () -> Unit
 ) {
     val view = LocalView.current
+    val isArabic = isArabicLocale()
     var remainingMs by remember(targetPrayerTimeMs) {
         mutableLongStateOf((targetPrayerTimeMs - System.currentTimeMillis()).coerceAtLeast(0L))
     }
@@ -419,7 +541,7 @@ private fun PrePrayerReminderScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = stringResource(R.string.pre_prayer_did_you_pray, entry.previousPrayerAr),
+                        text = entry.resolvedQuestion(isArabic),
                         fontFamily = CairoFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp,

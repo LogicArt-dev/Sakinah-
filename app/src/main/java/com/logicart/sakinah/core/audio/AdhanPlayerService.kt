@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
@@ -60,12 +59,14 @@ class AdhanPlayerService : Service() {
     @Inject
     lateinit var postActionHandler: AdhanPostActionHandler
 
+    @Inject
+    lateinit var audioCoordinator: SakinahAudioCoordinator
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var playbackJob: Job? = null
     private var previewStopJob: Job? = null
-    private var audioFocusRequest: AudioFocusRequest? = null
     private var overlayManager: AdhanOverlayManager? = null
     private val isPreparingOrPlaying = AtomicBoolean(false)
 
@@ -123,7 +124,7 @@ class AdhanPlayerService : Service() {
                 }
 
                 if (replaceExisting && (mediaPlayer?.isPlaying == true || isPreparingOrPlaying.get())) {
-                    stopPlayback()
+                    stopPlayback(isReplacing = true)
                 }
 
                 val isCustom = source == PerPrayerSettings.SOURCE_CUSTOM
@@ -218,18 +219,30 @@ class AdhanPlayerService : Service() {
                     return@launch
                 }
 
+                audioCoordinator.requestStart(
+                    kind = AudioKind.ADHAN,
+                    owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE
+                )
+
                 val volume = runCatching { settingsRepository.getAdhanVolume() }
                     .getOrDefault(DEFAULT_VOLUME)
                     .coerceIn(0f, 1f)
                 val useMedia = runCatching { settingsRepository.getAdhanUseMediaUsage() }
                     .getOrDefault(false)
                 val usage = if (useMedia) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM
-                val audioAttributes = AudioAttributes.Builder()
-                    .setUsage(usage)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
+                val audioAttributes = SakinahAudioCoordinator.buildAudioAttributes(
+                    kind = AudioKind.ADHAN,
+                    usageOverride = usage,
+                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_MUSIC
+                )
 
-                requestExclusiveAudioFocus(audioAttributes)
+                audioCoordinator.requestAudioFocus(
+                    kind = AudioKind.ADHAN,
+                    owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE,
+                    usageOverride = usage,
+                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_MUSIC,
+                    listener = audioFocusListener
+                )
 
                 val playableFile: File? = when (mediaChoice) {
                     is AdhanMediaChoice.CustomFile -> mediaChoice.file
@@ -333,41 +346,6 @@ class AdhanPlayerService : Service() {
         }
     }
 
-    private fun requestExclusiveAudioFocus(audioAttributes: AudioAttributes) {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
-                .setAudioAttributes(audioAttributes)
-                .setAcceptsDelayedFocusGain(false)
-                .setOnAudioFocusChangeListener(audioFocusListener)
-                .build()
-            audioFocusRequest = request
-            runCatching { audioManager.requestAudioFocus(request) }
-        } else {
-            @Suppress("DEPRECATION")
-            runCatching {
-                audioManager.requestAudioFocus(
-                    audioFocusListener,
-                    AudioManager.STREAM_ALARM,
-                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
-                )
-            }
-        }
-    }
-
-    private fun abandonAudioFocus() {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val req = audioFocusRequest
-            audioFocusRequest = null
-            if (req != null) {
-                runCatching { audioManager.abandonAudioFocusRequest(req) }
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            runCatching { audioManager.abandonAudioFocus(audioFocusListener) }
-        }
-    }
 
     private fun resolvePlayableAdhanFileWithFallback(context: Context, requested: Muezzin): File? {
         resolvePlayableAdhanFile(context, requested)?.let { return it }
@@ -481,7 +459,7 @@ class AdhanPlayerService : Service() {
         }
     }
 
-    private fun stopPlayback() {
+    private fun stopPlayback(isReplacing: Boolean = false) {
         isPreparingOrPlaying.set(false)
         _playbackState.value = AdhanPlaybackState()
         previewStopJob?.cancel()
@@ -503,7 +481,17 @@ class AdhanPlayerService : Service() {
             runCatching { player.release() }
         }
 
-        abandonAudioFocus()
+        if (isReplacing) {
+            audioCoordinator.abandonAudioFocus(
+                kind = AudioKind.ADHAN,
+                owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE
+            )
+        } else {
+            audioCoordinator.onFinished(
+                kind = AudioKind.ADHAN,
+                owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE
+            )
+        }
         releaseWakeLock()
     }
 

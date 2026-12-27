@@ -71,6 +71,9 @@ class SakinahApplication : Application() {
     @Inject
     lateinit var locationProvider: LocationProvider
 
+    @Inject
+    lateinit var audioCoordinator: com.logicart.sakinah.core.audio.SakinahAudioCoordinator
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
@@ -85,6 +88,11 @@ class SakinahApplication : Application() {
                 settingsRepository.ensurePerPrayerMigrated()
             }.onFailure { err ->
                 Timber.w(err, "Failed to migrate per-prayer settings on app launch")
+            }
+            runCatching {
+                settingsRepository.ensureAutoOccasionPrefsMigrated()
+            }.onFailure { err ->
+                Timber.w(err, "Failed to migrate auto occasion preferences on app launch")
             }
 
             // Auto GPS refresh on app start if permission granted and missing or older than 24h

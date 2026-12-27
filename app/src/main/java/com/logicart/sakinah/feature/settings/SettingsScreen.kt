@@ -32,7 +32,6 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.AlarmOn
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
@@ -136,8 +135,6 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(
     onOpenPrayerSettings: (PrayerName) -> Unit = {},
-    onOpenRamadanSettings: () -> Unit = {},
-    onOpenImsakiyya: () -> Unit = {},
     onOpenFridaySettings: () -> Unit = {},
     onOpenVoluntaryFasting: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
@@ -172,8 +169,6 @@ fun SettingsScreen(
     val prepQiyamLeadMinutes by viewModel.prepQiyamLeadMinutes.collectAsStateWithLifecycle()
     val duhaReminderEnabled by viewModel.duhaReminderEnabled.collectAsStateWithLifecycle()
     val ongoingPrayersEnabled by viewModel.ongoingPrayersEnabled.collectAsStateWithLifecycle()
-    val isRamadanActiveNow by viewModel.isRamadanActiveNow.collectAsStateWithLifecycle()
-    val occasionPrefs by viewModel.occasionPrefs.collectAsStateWithLifecycle()
     val quranReadingPrefs by viewModel.quranReadingPrefs.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
@@ -801,34 +796,8 @@ fun SettingsScreen(
                     )
                 }
             }
-            // ═══ SECTION 3C: RAMADAN & HIJRI CALENDAR (SakinahGold) ═══
+            // ═══ SECTION 3C: FASTING (SakinahGold) — Ramadan/Seasonal are fully automatic ═══
             item { SettingsSectionHeader(stringResource(R.string.settings_section_ramadan_calendar), tokens.accentGold) }
-            item {
-                SettingsItemRow(
-                    icon = Icons.Outlined.NightsStay,
-                    accent = tokens.accentGold,
-                    title = stringResource(R.string.ramadan_settings_title),
-                    subtitle = stringResource(R.string.ramadan_settings_row_subtitle),
-                    trailingText = stringResource(
-                        if (isRamadanActiveNow) R.string.settings_per_prayer_badge_on
-                        else R.string.settings_ramadan_auto_badge
-                    ),
-                    showChevron = true,
-                    testTag = "settings_ramadan_item",
-                    onClick = onOpenRamadanSettings
-                )
-            }
-            item {
-                SettingsItemRow(
-                    icon = Icons.Outlined.CalendarMonth,
-                    accent = tokens.accentGold,
-                    title = stringResource(R.string.ramadan_imsakiyya_title),
-                    subtitle = stringResource(R.string.ramadan_imsakiyya_row_subtitle),
-                    showChevron = true,
-                    testTag = "settings_imsakiyya_item",
-                    onClick = onOpenImsakiyya
-                )
-            }
             item {
                 SettingsItemRow(
                     icon = Icons.Outlined.Spa,
@@ -839,71 +808,6 @@ fun SettingsScreen(
                     testTag = "settings_voluntary_fasting_item",
                     onClick = onOpenVoluntaryFasting
                 )
-            }
-
-            // ═══ SECTION 3D: SEASONAL ATMOSPHERE (ArtMagenta / SakinahGold) ═══
-            item { SettingsSectionHeader(stringResource(R.string.settings_section_seasonal), tokens.accentGold) }
-            item {
-                SettingsSwitchRow(
-                    icon = Icons.Outlined.AutoAwesome,
-                    accent = tokens.accentGold,
-                    title = stringResource(R.string.seasonal_master_title),
-                    subtitle = stringResource(R.string.seasonal_master_subtitle),
-                    checked = occasionPrefs.masterEnabled,
-                    enabled = true,
-                    showComingSoonBadge = false,
-                    testTag = "settings_seasonal_master_item",
-                    switchTestTag = "settings_seasonal_master_switch",
-                    onCheckedChange = { viewModel.setSeasonalAtmosphereEnabled(it) }
-                )
-            }
-            if (occasionPrefs.masterEnabled) {
-                item {
-                    SettingsSwitchRow(
-                        icon = Icons.Outlined.PlayArrow,
-                        accent = tokens.accentGold,
-                        title = stringResource(R.string.seasonal_animations_title),
-                        subtitle = stringResource(R.string.seasonal_animations_subtitle),
-                        checked = occasionPrefs.animationsEnabled,
-                        enabled = true,
-                        showComingSoonBadge = false,
-                        testTag = "settings_seasonal_animations_item",
-                        switchTestTag = "settings_seasonal_animations_switch",
-                        onCheckedChange = { viewModel.setSeasonalAnimationsEnabled(it) }
-                    )
-                }
-                item {
-                    CompactPrayerToggleRow(
-                        label = stringResource(R.string.seasonal_occasion_ramadan),
-                        checked = occasionPrefs.ramadanEnabled,
-                        testTag = "settings_seasonal_ramadan_switch",
-                        onCheckedChange = { viewModel.setSeasonalRamadanEnabled(it) }
-                    )
-                }
-                item {
-                    CompactPrayerToggleRow(
-                        label = stringResource(R.string.seasonal_occasion_eid_fitr),
-                        checked = occasionPrefs.eidFitrEnabled,
-                        testTag = "settings_seasonal_eid_fitr_switch",
-                        onCheckedChange = { viewModel.setSeasonalEidFitrEnabled(it) }
-                    )
-                }
-                item {
-                    CompactPrayerToggleRow(
-                        label = stringResource(R.string.seasonal_occasion_eid_adha),
-                        checked = occasionPrefs.eidAdhaEnabled,
-                        testTag = "settings_seasonal_eid_adha_switch",
-                        onCheckedChange = { viewModel.setSeasonalEidAdhaEnabled(it) }
-                    )
-                }
-                item {
-                    CompactPrayerToggleRow(
-                        label = stringResource(R.string.seasonal_occasion_other),
-                        checked = occasionPrefs.otherEnabled,
-                        testTag = "settings_seasonal_other_switch",
-                        onCheckedChange = { viewModel.setSeasonalOtherEnabled(it) }
-                    )
-                }
             }
 
             // ═══ SECTION 4: SECURITY (CreativeViolet) ═══

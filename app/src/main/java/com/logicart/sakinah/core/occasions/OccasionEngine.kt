@@ -54,35 +54,16 @@ object OccasionEngine {
         hijriMonth: Int,
         hijriDay: Int,
         isFriday: Boolean,
-        prefs: OccasionPrefs = OccasionPrefs(),
-        manualRamadanForce: Boolean = false
+        @Suppress("UNUSED_PARAMETER") prefs: OccasionPrefs = OccasionPrefs(),
+        @Suppress("UNUSED_PARAMETER") manualRamadanForce: Boolean = false
     ): OccasionState {
-        if (!prefs.masterEnabled) {
-            return OccasionState(primaryOccasion = Occasion.NONE, isFriday = isFriday)
-        }
-
-        val candidate = when {
+        val resolvedPrimary = when {
             hijriMonth == 10 && hijriDay in 1..3 -> Occasion.EID_FITR
             hijriMonth == 12 && hijriDay in 10..13 -> Occasion.EID_ADHA
             hijriMonth == 12 && hijriDay == 9 -> Occasion.ARAFAH
             hijriMonth == 1 && hijriDay == 10 -> Occasion.ASHURA
             hijriMonth == 1 && hijriDay == 1 -> Occasion.HIJRI_NEW_YEAR
-            hijriMonth == 9 || manualRamadanForce -> Occasion.RAMADAN
-            isFriday -> Occasion.FRIDAY
-            else -> Occasion.NONE
-        }
-
-        val isCandidateEnabled = when (candidate) {
-            Occasion.NONE -> false
-            Occasion.RAMADAN -> prefs.ramadanEnabled
-            Occasion.EID_FITR -> prefs.eidFitrEnabled
-            Occasion.EID_ADHA -> prefs.eidAdhaEnabled
-            Occasion.ARAFAH, Occasion.HIJRI_NEW_YEAR, Occasion.ASHURA -> prefs.otherEnabled
-            Occasion.FRIDAY -> true
-        }
-
-        val resolvedPrimary = when {
-            isCandidateEnabled -> candidate
+            hijriMonth == 9 -> Occasion.RAMADAN
             isFriday -> Occasion.FRIDAY
             else -> Occasion.NONE
         }

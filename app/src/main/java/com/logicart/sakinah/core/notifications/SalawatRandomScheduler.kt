@@ -87,6 +87,30 @@ class SalawatRandomScheduler @Inject constructor(
         )
     }
 
+    suspend fun isWithinActiveHours(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        val mode = settingsRepository.getSalawatStartMode()
+        val (startHour, endHour) = settingsRepository.getSalawatHours()
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val todayStart = if (mode == SettingsRepository.SALAWAT_MODE_BEFORE_FAJR_30) {
+            val loc = settingsRepository.getCurrentLocation()
+            val lat = loc?.latitude ?: CAIRO_LAT
+            val lng = loc?.longitude ?: CAIRO_LNG
+            val method = settingsRepository.getCurrentMethod()
+            val madhab = settingsRepository.getCurrentMadhab()
+            prayerEngine.calculate(lat, lng, today, method, madhab)
+                .fajr.minusMinutes(BEFORE_FAJR_OFFSET_MINUTES).toLocalTime()
+        } else {
+            LocalTime.of(startHour.coerceIn(0, 22), 0)
+        }
+        return isWithinActiveWindow(
+            nowMillis = nowMillis,
+            zone = zone,
+            todayStart = todayStart,
+            endHour = endHour
+        )
+    }
+
     suspend fun cancel() = mutex.withLock {
         val manager = alarmManager ?: return@withLock
         cancelLocked(manager)
@@ -121,6 +145,20 @@ class SalawatRandomScheduler @Inject constructor(
         const val BEFORE_FAJR_OFFSET_MINUTES = 30L
         private const val CAIRO_LAT = 30.0444
         private const val CAIRO_LNG = 31.2357
+
+        fun isWithinActiveWindow(
+            nowMillis: Long,
+            zone: ZoneId,
+            todayStart: LocalTime,
+            endHour: Int
+        ): Boolean {
+            val safeEnd = endHour.coerceIn(1, 23)
+            val nowZdt = Instant.ofEpochMilli(nowMillis).atZone(zone)
+            val today = nowZdt.toLocalDate()
+            val windowStart = today.atTime(todayStart).atZone(zone)
+            val windowEnd = today.atTime(safeEnd, 0).atZone(zone)
+            return !nowZdt.isBefore(windowStart) && !nowZdt.isAfter(windowEnd)
+        }
 
         fun findNextTriggerMillis(
             nowMillis: Long,

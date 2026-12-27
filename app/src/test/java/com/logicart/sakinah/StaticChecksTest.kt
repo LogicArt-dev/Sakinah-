@@ -356,6 +356,59 @@ class StaticChecksTest {
         assertFalse("BigTextStyle must not be used in OngoingPrayersNotifier", notifierSource.contains("BigTextStyle"))
     }
 
+    @Test
+    fun `phase 33 pre-prayer fullscreen manifest, channel, helper, and strings exist`() {
+        val manifest = filePath("AndroidManifest.xml").readText()
+        assertTrue("USE_FULL_SCREEN_INTENT missing", manifest.contains("USE_FULL_SCREEN_INTENT"))
+        val activityBlock = manifest.substringAfter("PrePrayerReminderActivity").substringBefore("/>")
+        assertTrue("showWhenLocked missing", activityBlock.contains("android:showWhenLocked=\"true\""))
+        assertTrue("turnScreenOn missing", activityBlock.contains("android:turnScreenOn=\"true\""))
+        assertTrue("launchMode singleTask missing", activityBlock.contains("android:launchMode=\"singleTask\""))
+        assertTrue("exported false missing", activityBlock.contains("android:exported=\"false\""))
+
+        val channels = filePath("java/com/logicart/sakinah/core/notifications/NotificationChannels.kt").readText()
+        assertTrue("pre_prayer_fullscreen channel missing", channels.contains("pre_prayer_fullscreen"))
+
+        assertTrue(
+            "FullScreenIntentHelper missing",
+            filePath("java/com/logicart/sakinah/core/notifications/FullScreenIntentHelper.kt").exists()
+        )
+
+        val en = parseStrings(filePath("res/values/strings.xml"))
+        val ar = parseStrings(filePath("res/values-ar/strings.xml"))
+        listOf(
+            "settings_reliability_auto_show_reminder_title",
+            "settings_reliability_auto_show_reminder_subtitle",
+            "settings_reliability_lockscreen_guidance"
+        ).forEach { key ->
+            assertTrue("Missing EN $key", !en[key].isNullOrBlank())
+            assertTrue("Missing AR $key", !ar[key].isNullOrBlank())
+        }
+    }
+
+    @Test
+    fun `phase 34 pre-prayer content has localized questions and audio coordinator enforces transient focus`() {
+        val content = filePath("assets/pre_prayer/content.json").readText()
+        assertTrue("Fajr question_ar must reference Qiyam al-Layl", content.contains("هل صليت قيام الليل؟"))
+        assertTrue("Fajr question_en must reference Qiyam al-Layl", content.contains("Have you prayed Qiyam al-Layl?"))
+        assertTrue("Jumuah question_ar missing", content.contains("هل صليت الفجر؟"))
+
+        val coordinatorSrc = filePath("java/com/logicart/sakinah/core/audio/SakinahAudioCoordinator.kt").readText()
+        assertTrue("AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE missing", coordinatorSrc.contains("AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE"))
+        assertTrue("AUDIOFOCUS_GAIN_TRANSIENT missing", coordinatorSrc.contains("AUDIOFOCUS_GAIN_TRANSIENT"))
+        assertTrue("setWillPauseWhenDucked(false) missing", coordinatorSrc.contains("setWillPauseWhenDucked(false)"))
+
+        val audioDir = filePath("java/com/logicart/sakinah/core/audio")
+        audioDir.walkTopDown()
+            .filter { it.extension == "kt" }
+            .forEach { file ->
+                assertFalse(
+                    "AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK must not be used in ${file.name}",
+                    file.readText().contains("AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK")
+                )
+            }
+    }
+
     private fun parseStrings(file: File): Map<String, String> {
         val regex = Regex("""<string name="([^"]+)">(.*?)</string>""")
         return regex.findAll(file.readText())

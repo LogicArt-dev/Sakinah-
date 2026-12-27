@@ -167,37 +167,37 @@ class SettingsRepository @Inject constructor(
     val salawatEndHour: Flow<Int> =
         dataStore.data.map { (it[PreferenceKeys.SALAWAT_END_HOUR] ?: DEFAULT_SALAWAT_END_HOUR).coerceIn(1, 23) }
 
-    // Calendar & Ramadan Mode
+    // Calendar & Ramadan Mode (Phase 35: fully automatic by Hijri date)
     val ramadanModeAuto: Flow<Boolean> =
-        dataStore.data.map { it[PreferenceKeys.RAMADAN_MODE_AUTO] ?: true }
+        dataStore.data.map { true }
     val ramadanManualForce: Flow<Boolean> =
-        dataStore.data.map { it[PreferenceKeys.RAMADAN_MANUAL_FORCE] ?: false }
+        dataStore.data.map { false }
     val ramadanIftarNotifEnabled: Flow<Boolean> =
-        dataStore.data.map { it[PreferenceKeys.RAMADAN_IFTAR_NOTIF_ENABLED] ?: true }
+        dataStore.data.map { true }
     val ramadanIftarCannonEnabled: Flow<Boolean> =
-        dataStore.data.map { it[PreferenceKeys.RAMADAN_IFTAR_CANNON_ENABLED] ?: true }
+        dataStore.data.map { true }
     val ramadanImsakEnabled: Flow<Boolean> =
-        dataStore.data.map { it[PreferenceKeys.RAMADAN_IMSAK_ENABLED] ?: true }
+        dataStore.data.map { true }
     val ramadanImsakMinutesBefore: Flow<Int> =
         dataStore.data.map { (it[PreferenceKeys.RAMADAN_IMSAK_MINUTES_BEFORE] ?: DEFAULT_RAMADAN_IMSAK_MINUTES).coerceIn(5, 30) }
     val ramadanQiyamEnabled: Flow<Boolean> =
-        dataStore.data.map { it[PreferenceKeys.RAMADAN_QIYAM_ENABLED] ?: true }
+        dataStore.data.map { true }
     val ramadanQiyamAfterIshaMinutes: Flow<Int> =
         dataStore.data.map { (it[PreferenceKeys.RAMADAN_QIYAM_AFTER_ISHA_MINUTES] ?: DEFAULT_RAMADAN_QIYAM_MINUTES).coerceIn(15, 60) }
     val hijriDayOffset: Flow<Int> =
-        dataStore.data.map { (it[PreferenceKeys.HIJRI_DAY_OFFSET] ?: 0).coerceIn(-2, 2) }
+        dataStore.data.map { 0 }
     val showCalendarOnHome: Flow<Boolean> =
-        dataStore.data.map { it[PreferenceKeys.SHOW_CALENDAR_ON_HOME] ?: true }
+        dataStore.data.map { true }
 
-    // Seasonal Atmosphere
-    val occasionPrefs: Flow<OccasionPrefs> = dataStore.data.map { prefs ->
+    // Seasonal Atmosphere (Phase 35: always automatic by Hijri date)
+    val occasionPrefs: Flow<OccasionPrefs> = dataStore.data.map {
         OccasionPrefs(
-            masterEnabled = prefs[PreferenceKeys.SEASONAL_ATMOSPHERE_ENABLED] ?: true,
-            animationsEnabled = prefs[PreferenceKeys.SEASONAL_ANIMATIONS_ENABLED] ?: true,
-            ramadanEnabled = prefs[PreferenceKeys.SEASONAL_RAMADAN_ENABLED] ?: true,
-            eidFitrEnabled = prefs[PreferenceKeys.SEASONAL_EID_FITR_ENABLED] ?: true,
-            eidAdhaEnabled = prefs[PreferenceKeys.SEASONAL_EID_ADHA_ENABLED] ?: true,
-            otherEnabled = prefs[PreferenceKeys.SEASONAL_OTHER_ENABLED] ?: true
+            masterEnabled = true,
+            animationsEnabled = true,
+            ramadanEnabled = true,
+            eidFitrEnabled = true,
+            eidAdhaEnabled = true,
+            otherEnabled = true
         )
     }
 
@@ -239,9 +239,9 @@ class SettingsRepository @Inject constructor(
         )
     }
 
-    // Phase 24: Ramadan Extras
+    // Phase 24/35: Ramadan Extras & Eid Takbeer (defaults automatically active)
     val ramadanIftarDuaEnabled: Flow<Boolean> =
-        dataStore.data.map { it[PreferenceKeys.RAMADAN_IFTAR_DUA_ENABLED] ?: true }
+        dataStore.data.map { true }
     val ramadanQiyamDndEnabled: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.RAMADAN_QIYAM_DND_ENABLED] ?: false }
     val ramadanQiyamDndOffsetMinutes: Flow<Int> =
@@ -255,11 +255,11 @@ class SettingsRepository @Inject constructor(
     val ramadanTawashihAfterAdhan: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.RAMADAN_TAWASHIH_AFTER_ADHAN] ?: true }
 
-    // Phase 24: Eid Takbeer
+    // Phase 24/35: Eid Takbeer (auto-enabled during Eid Hijri windows)
     val eidFitrTakbeerEnabled: Flow<Boolean> =
-        dataStore.data.map { it[PreferenceKeys.EID_FITR_TAKBEER_ENABLED] ?: false }
+        dataStore.data.map { true }
     val eidAdhaTakbeerEnabled: Flow<Boolean> =
-        dataStore.data.map { it[PreferenceKeys.EID_ADHA_TAKBEER_ENABLED] ?: false }
+        dataStore.data.map { true }
     val eidAdhaTakbeerFrequency: Flow<EidAdhaTakbeerFrequency> = dataStore.data.map { prefs ->
         prefs[PreferenceKeys.EID_ADHA_TAKBEER_FREQUENCY]?.let {
             runCatching { EidAdhaTakbeerFrequency.valueOf(it) }.getOrDefault(EidAdhaTakbeerFrequency.AFTER_EACH_PRAYER)
@@ -897,19 +897,37 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[PreferenceKeys.RUQYAH_PLAYBACK_SPEED] = speed.coerceIn(0.75f, 1.5f) }
     }
 
-    suspend fun isRamadanModeActiveNow(date: LocalDate = LocalDate.now()): Boolean {
-        val manual = isRamadanManualForce()
-        val auto = isRamadanModeAuto()
-        val offset = getHijriDayOffset()
-        return isRamadanModeActive(auto = auto, manualForce = manual, hijriOffset = offset, date = date)
-    }
+    suspend fun isRamadanModeActiveNow(date: LocalDate = LocalDate.now()): Boolean =
+        IslamicDateHelper.isRamadan(date, 0)
 
     fun isRamadanModeActive(
-        auto: Boolean,
-        manualForce: Boolean,
+        @Suppress("UNUSED_PARAMETER") auto: Boolean,
+        @Suppress("UNUSED_PARAMETER") manualForce: Boolean,
         hijriOffset: Int,
         date: LocalDate = LocalDate.now()
-    ): Boolean = manualForce || (auto && IslamicDateHelper.isRamadan(date, hijriOffset))
+    ): Boolean = IslamicDateHelper.isRamadan(date, hijriOffset)
+
+    suspend fun ensureAutoOccasionPrefsMigrated() {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.RAMADAN_MODE_AUTO] = true
+            prefs[PreferenceKeys.RAMADAN_MANUAL_FORCE] = false
+            prefs[PreferenceKeys.HIJRI_DAY_OFFSET] = 0
+            prefs[PreferenceKeys.SHOW_CALENDAR_ON_HOME] = true
+            prefs[PreferenceKeys.RAMADAN_IFTAR_NOTIF_ENABLED] = true
+            prefs[PreferenceKeys.RAMADAN_IFTAR_CANNON_ENABLED] = true
+            prefs[PreferenceKeys.RAMADAN_IMSAK_ENABLED] = true
+            prefs[PreferenceKeys.RAMADAN_QIYAM_ENABLED] = true
+            prefs[PreferenceKeys.RAMADAN_IFTAR_DUA_ENABLED] = true
+            prefs[PreferenceKeys.SEASONAL_ATMOSPHERE_ENABLED] = true
+            prefs[PreferenceKeys.SEASONAL_ANIMATIONS_ENABLED] = true
+            prefs[PreferenceKeys.SEASONAL_RAMADAN_ENABLED] = true
+            prefs[PreferenceKeys.SEASONAL_EID_FITR_ENABLED] = true
+            prefs[PreferenceKeys.SEASONAL_EID_ADHA_ENABLED] = true
+            prefs[PreferenceKeys.SEASONAL_OTHER_ENABLED] = true
+            prefs[PreferenceKeys.EID_FITR_TAKBEER_ENABLED] = true
+            prefs[PreferenceKeys.EID_ADHA_TAKBEER_ENABLED] = true
+        }
+    }
 
     suspend fun isPrepRemindersEnabled(): Boolean = prepRemindersEnabled.first()
     suspend fun isPrepFajrEnabled(): Boolean = prepFajrEnabled.first()

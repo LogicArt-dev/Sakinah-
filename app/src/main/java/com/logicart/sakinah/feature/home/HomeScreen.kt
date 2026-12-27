@@ -248,7 +248,11 @@ fun HomeScreen(
                             today = state.now.toLocalDate(),
                             hijriOffset = state.hijriDayOffset,
                             isArabic = isArabic,
-                            onClick = { navController.navigate("ramadan_settings") }
+                            onClick = if (state.isRamadanActive) {
+                                { navController.navigate("ramadan_imsakiyya") }
+                            } else {
+                                null
+                            }
                         )
                     }
                 }
@@ -618,7 +622,7 @@ private fun HomeCalendarStrip(
     today: LocalDate,
     hijriOffset: Int,
     isArabic: Boolean,
-    onClick: () -> Unit
+    onClick: (() -> Unit)? = null
 ) {
     val tokens = SakinahThemeExt.tokens
     val accent = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan

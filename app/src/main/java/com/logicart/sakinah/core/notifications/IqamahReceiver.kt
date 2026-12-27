@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.logicart.sakinah.core.audio.AdhanAudioPolicy
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
+import com.logicart.sakinah.core.audio.ShortKind
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerName
 import dagger.hilt.android.AndroidEntryPoint
@@ -58,6 +59,7 @@ class IqamahReceiver : BroadcastReceiver() {
                                 context = context,
                                 assetPath = IQAMAH_ASSET_PATH,
                                 volume = volume,
+                                shortKind = ShortKind.IQAMAH,
                                 onComplete = { finishOnce() }
                             )
                         }

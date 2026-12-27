@@ -67,14 +67,14 @@ class OccasionEngineTest {
     }
 
     @Test
-    fun `preference toggles suppress disabled occasions cleanly`() {
+    fun `legacy preference toggles do not suppress automatic occasions`() {
         val masterOff = OccasionEngine.detectForHijri(
             hijriMonth = 9,
             hijriDay = 10,
             isFriday = true,
             prefs = OccasionPrefs(masterEnabled = false)
         )
-        assertEquals(Occasion.NONE, masterOff.primaryOccasion)
+        assertEquals(Occasion.RAMADAN, masterOff.primaryOccasion)
         assertTrue(masterOff.isFriday)
 
         val ramadanOffOnFriday = OccasionEngine.detectForHijri(
@@ -83,7 +83,8 @@ class OccasionEngineTest {
             isFriday = true,
             prefs = OccasionPrefs(ramadanEnabled = false)
         )
-        assertEquals(Occasion.FRIDAY, ramadanOffOnFriday.primaryOccasion)
+        assertEquals(Occasion.RAMADAN, ramadanOffOnFriday.primaryOccasion)
+        assertTrue(ramadanOffOnFriday.isFriday)
 
         val eidFitrOff = OccasionEngine.detectForHijri(
             hijriMonth = 10,
@@ -91,7 +92,7 @@ class OccasionEngineTest {
             isFriday = false,
             prefs = OccasionPrefs(eidFitrEnabled = false)
         )
-        assertEquals(Occasion.NONE, eidFitrOff.primaryOccasion)
+        assertEquals(Occasion.EID_FITR, eidFitrOff.primaryOccasion)
 
         val eidAdhaOff = OccasionEngine.detectForHijri(
             hijriMonth = 12,
@@ -99,7 +100,7 @@ class OccasionEngineTest {
             isFriday = false,
             prefs = OccasionPrefs(eidAdhaEnabled = false)
         )
-        assertEquals(Occasion.NONE, eidAdhaOff.primaryOccasion)
+        assertEquals(Occasion.EID_ADHA, eidAdhaOff.primaryOccasion)
 
         val arafahOff = OccasionEngine.detectForHijri(
             hijriMonth = 12,
@@ -107,11 +108,11 @@ class OccasionEngineTest {
             isFriday = false,
             prefs = OccasionPrefs(otherEnabled = false)
         )
-        assertEquals(Occasion.NONE, arafahOff.primaryOccasion)
+        assertEquals(Occasion.ARAFAH, arafahOff.primaryOccasion)
     }
 
     @Test
-    fun `eid takes precedence over manual ramadan force`() {
+    fun `manual ramadan force is ignored and hijri date governs occasions`() {
         val eidFitrState = OccasionEngine.detectForHijri(
             hijriMonth = 10,
             hijriDay = 1,
@@ -126,7 +127,7 @@ class OccasionEngineTest {
             isFriday = false,
             manualRamadanForce = true
         )
-        assertEquals(Occasion.RAMADAN, regularDayWithManualForce.primaryOccasion)
+        assertEquals(Occasion.NONE, regularDayWithManualForce.primaryOccasion)
     }
 
     @Test

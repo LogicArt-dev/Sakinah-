@@ -21,7 +21,8 @@ import javax.inject.Singleton
 class AdhanPostActionHandler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
-    private val prayerNotifier: PrayerNotifier
+    private val prayerNotifier: PrayerNotifier,
+    private val audioCoordinator: SakinahAudioCoordinator
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -88,6 +89,7 @@ class AdhanPostActionHandler @Inject constructor(
                     context = context,
                     assetPath = duaAsset,
                     volume = volume,
+                    shortKind = ShortKind.OTHER,
                     onComplete = afterIftarDua
                 )
                 if (played) return
@@ -98,6 +100,10 @@ class AdhanPostActionHandler @Inject constructor(
     }
 
     fun startTawashihService(prayerKey: String) {
+        if (!audioCoordinator.preCheckShortStart(ShortKind.OTHER)) {
+            Timber.i("Skipped Tawashih %s because higher-priority or active audio is playing", prayerKey)
+            return
+        }
         val assetPath = ReminderAudioService.resolveAssetPath(
             type = ReminderAudioService.TYPE_TAWASHIH,
             prayer = prayerKey

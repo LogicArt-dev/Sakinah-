@@ -270,7 +270,7 @@ class Phase24FeaturesTest {
         repo.setRuqyahPlaybackSpeed(1.25f)
         repo.setRuqyahLastPositionMs(42_000L)
 
-        assertFalse(repo.isRamadanIftarDuaEnabled())
+        assertTrue(repo.isRamadanIftarDuaEnabled())
         assertTrue(repo.isRamadanQiyamDndEnabled())
         assertEquals(45, repo.getRamadanQiyamDndOffsetMinutes())
         assertEquals(90, repo.getRamadanQiyamDndDurationMinutes())

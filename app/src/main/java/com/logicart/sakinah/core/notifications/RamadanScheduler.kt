@@ -33,9 +33,9 @@ class RamadanScheduler @Inject constructor(
         val manager = alarmManager ?: return@withLock
         cancelAllLocked(manager)
 
-        val auto = settingsRepository.isRamadanModeAuto()
-        val manualForce = settingsRepository.isRamadanManualForce()
-        val hijriOffset = settingsRepository.getHijriDayOffset()
+        val auto = true
+        val manualForce = false
+        val hijriOffset = 0
         val imsakEnabled = settingsRepository.isRamadanImsakEnabled()
         val imsakMinutesBefore = settingsRepository.getRamadanImsakMinutesBefore()
         val iftarEnabled = settingsRepository.isRamadanIftarNotifEnabled() ||
@@ -283,8 +283,7 @@ class RamadanScheduler @Inject constructor(
             val results = mutableListOf<ScheduledRamadanTrigger>()
             for (dayOffset in 0 until horizonDays) {
                 val date = today.plusDays(dayOffset.toLong())
-                val isRamadanDay = config.manualForce ||
-                    (config.auto && IslamicDateHelper.isRamadan(date, config.hijriOffset))
+                val isRamadanDay = IslamicDateHelper.isRamadan(date, config.hijriOffset)
                 if (!isRamadanDay) continue
 
                 val times = timesProvider(date)

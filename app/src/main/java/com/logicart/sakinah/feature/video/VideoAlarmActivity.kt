@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.Bundle
@@ -76,8 +78,10 @@ import com.logicart.sakinah.R
 import com.logicart.sakinah.core.audio.AdhanPhraseItem
 import com.logicart.sakinah.core.audio.AdhanPhraseTimeline
 import com.logicart.sakinah.core.audio.AdhanPlayerService
+import com.logicart.sakinah.core.audio.AudioKind
 import com.logicart.sakinah.core.audio.Muezzin
 import com.logicart.sakinah.core.audio.MuezzinRegistry
+import com.logicart.sakinah.core.audio.SakinahAudioCoordinator
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.design.CairoFamily
 import com.logicart.sakinah.core.design.LogicBlack
@@ -104,9 +108,21 @@ class VideoAlarmActivity : AppCompatActivity() {
     @Inject
     lateinit var settingsRepository: SettingsRepository
 
+    @Inject
+    lateinit var audioCoordinator: SakinahAudioCoordinator
+
     private var activeVideoView: VideoView? = null
     private var activeMediaPlayer: MediaPlayer? = null
     private var stopReceiverRegistered = false
+
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        if (change == AudioManager.AUDIOFOCUS_LOSS ||
+            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+        ) {
+            Timber.i("VideoAlarmActivity lost AudioFocus (%d); finishing cleanly", change)
+            releaseVideoAndFinish()
+        }
+    }
 
     private val stopBroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -134,6 +150,19 @@ class VideoAlarmActivity : AppCompatActivity() {
         val phraseJsonPath = intent.getStringExtra(EXTRA_PHRASE_JSON_PATH)
             ?: muezzin.phraseJsonPath
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
+
+        // Transfer ADHAN priority ownership before stopping background AdhanPlayerService so Ruqyah/Salawat stay paused
+        audioCoordinator.requestStart(
+            kind = AudioKind.ADHAN,
+            owner = SakinahAudioCoordinator.OWNER_VIDEO_ADHAN
+        )
+        audioCoordinator.requestAudioFocus(
+            kind = AudioKind.ADHAN,
+            owner = SakinahAudioCoordinator.OWNER_VIDEO_ADHAN,
+            usageOverride = AudioAttributes.USAGE_ALARM,
+            contentTypeOverride = AudioAttributes.CONTENT_TYPE_MUSIC,
+            listener = audioFocusListener
+        )
 
         // Ensure background service audio stops immediately when fullscreen video launches (no double audio)
         runCatching { stopService(Intent(this, AdhanPlayerService::class.java)) }
@@ -240,6 +269,10 @@ class VideoAlarmActivity : AppCompatActivity() {
         runCatching { activeVideoView?.stopPlayback() }
         activeVideoView = null
         activeMediaPlayer = null
+        audioCoordinator.onFinished(
+            kind = AudioKind.ADHAN,
+            owner = SakinahAudioCoordinator.OWNER_VIDEO_ADHAN
+        )
         if (!isFinishing) {
             finish()
         }
@@ -260,6 +293,10 @@ class VideoAlarmActivity : AppCompatActivity() {
         runCatching { activeVideoView?.stopPlayback() }
         activeVideoView = null
         activeMediaPlayer = null
+        audioCoordinator.onFinished(
+            kind = AudioKind.ADHAN,
+            owner = SakinahAudioCoordinator.OWNER_VIDEO_ADHAN
+        )
         super.onDestroy()
     }
 

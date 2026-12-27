@@ -314,17 +314,19 @@ class PrayerNotifier @Inject constructor(
         postSafely(NOTIFICATION_ID_PREP_REMINDER, notification)
     }
 
-    fun notifyPrePrayerFullscreen(
+    data class PrePrayerFullscreenPayload(
+        val notificationId: Int,
+        val notification: android.app.Notification,
+        val fullScreenIntent: Intent
+    )
+
+    fun buildPrePrayerFullscreenPayload(
         prayer: String,
         minutesBefore: Int,
         targetPrayerTimeMs: Long,
         assetPath: String,
         isFriday: Boolean
-    ) {
-        if (!hasNotificationPermission()) {
-            Timber.d("POST_NOTIFICATIONS not granted; skipping pre-prayer fullscreen notification for %s", prayer)
-            return
-        }
+    ): PrePrayerFullscreenPayload {
         val parsedPrayer = runCatching { PrayerName.valueOf(prayer) }.getOrNull()
         val accentColor = when {
             prayer == "QIYAM" -> PrayerColors.argbForQiyam()
@@ -354,8 +356,8 @@ class PrayerNotifier @Inject constructor(
             else -> context.getString(R.string.reminder_prep_generic)
         }
         val previousPrayer = PrePrayerContentLoader.previousPrayerName(prayer, isFriday)
-        val keyOffset = prayer.hashCode().absoluteValue % 100
-        val notificationId = NOTIFICATION_ID_PRE_PRAYER_FULLSCREEN_BASE + keyOffset
+        val keyOffset = prePrayerKeyOffset(prayer)
+        val notificationId = prePrayerNotificationId(prayer)
 
         val fullScreenIntent = PrePrayerReminderActivity.createIntent(
             context = context,
@@ -365,7 +367,8 @@ class PrayerNotifier @Inject constructor(
             targetPrayerTimeMs = targetPrayerTimeMs,
             assetPath = assetPath,
             colorArgb = accentColor,
-            isFriday = isFriday
+            isFriday = isFriday,
+            notificationId = notificationId
         )
         val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
@@ -376,7 +379,11 @@ class PrayerNotifier @Inject constructor(
         val stopPendingIntent = PendingIntent.getService(
             context,
             PRE_PRAYER_STOP_REQUEST_CODE_BASE + keyOffset,
-            ReminderAudioService.stopIntent(context),
+            ReminderAudioService.stopIntent(
+                context = context,
+                cancelNotificationId = notificationId,
+                notifyPrePrayerStop = true
+            ),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val openAppPendingIntent = createLaunchPendingIntent()
@@ -392,8 +399,8 @@ class PrayerNotifier @Inject constructor(
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setAutoCancel(true)
-            .setSilent(true)
+            .setOngoing(true)
+            .setAutoCancel(false)
             .setVibrate(longArrayOf(0L, 180L, 80L, 180L))
             .setContentIntent(fullScreenPendingIntent)
             .setFullScreenIntent(fullScreenPendingIntent, true)
@@ -401,7 +408,33 @@ class PrayerNotifier @Inject constructor(
             .addAction(0, context.getString(R.string.pre_prayer_stop_audio), stopPendingIntent)
             .build()
 
-        postSafely(notificationId, notification)
+        return PrePrayerFullscreenPayload(
+            notificationId = notificationId,
+            notification = notification,
+            fullScreenIntent = fullScreenIntent
+        )
+    }
+
+    fun notifyPrePrayerFullscreen(
+        prayer: String,
+        minutesBefore: Int,
+        targetPrayerTimeMs: Long,
+        assetPath: String,
+        isFriday: Boolean
+    ): Intent? {
+        val payload = buildPrePrayerFullscreenPayload(
+            prayer = prayer,
+            minutesBefore = minutesBefore,
+            targetPrayerTimeMs = targetPrayerTimeMs,
+            assetPath = assetPath,
+            isFriday = isFriday
+        )
+        if (!hasNotificationPermission()) {
+            Timber.d("POST_NOTIFICATIONS not granted; skipping pre-prayer fullscreen notification for %s", prayer)
+            return payload.fullScreenIntent
+        }
+        postSafely(payload.notificationId, payload.notification)
+        return payload.fullScreenIntent
     }
 
     fun notifyPostPrayerDua(prayer: PrayerName) {
@@ -690,5 +723,10 @@ class PrayerNotifier @Inject constructor(
         private const val NOTIFICATION_ID_PRE_PRAYER_FULLSCREEN_BASE = 3200
         private const val PRE_PRAYER_FULLSCREEN_REQUEST_CODE_BASE = 3300
         private const val PRE_PRAYER_STOP_REQUEST_CODE_BASE = 3400
+
+        fun prePrayerKeyOffset(prayer: String): Int = prayer.hashCode().absoluteValue % 100
+
+        fun prePrayerNotificationId(prayer: String): Int =
+            NOTIFICATION_ID_PRE_PRAYER_FULLSCREEN_BASE + prePrayerKeyOffset(prayer)
     }
 }

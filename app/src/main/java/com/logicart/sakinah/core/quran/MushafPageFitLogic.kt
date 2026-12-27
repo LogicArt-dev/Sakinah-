@@ -240,4 +240,179 @@ object MushafPageFitLogic {
     fun isAyahMarkerToken(token: String): Boolean {
         return token.contains('\u06DD')
     }
+
+    val AYAH_MARKER_PATTERN: Regex = Regex("\u06DD[\u0660-\u0669]+")
+    private val DUPLICATE_AYAH_MARKER_PATTERN: Regex = Regex("(\u06DD[\u0660-\u0669]+)(?:\\s*\\1)+")
+    private val MULTI_SPACE_PATTERN: Regex = Regex("\\s+")
+
+    sealed class MushafPageSection {
+        data class SurahHeader(val text: String, val surahNumber: Int) : MushafPageSection()
+        data class Basmala(val text: String, val surahNumber: Int) : MushafPageSection()
+        data class VerseBlock(
+            val text: String,
+            val centered: Boolean,
+            val verseRanges: List<String>
+        ) : MushafPageSection()
+    }
+
+    data class MushafReflowFitResult(
+        val fontSizeSp: Float,
+        val lineHeightSp: Float,
+        val sectionGapDp: Float,
+        val fillRatio: Float
+    )
+
+    fun sanitizeSingleAyahMarkers(text: String): String {
+        val collapsedSpaces = MULTI_SPACE_PATTERN.replace(text.trim(), " ")
+        return DUPLICATE_AYAH_MARKER_PATTERN.replace(collapsedSpaces) { match -> match.groupValues[1] }
+    }
+
+    fun groupPageSections(lines: List<MushafLineData>): List<MushafPageSection> {
+        if (lines.isEmpty()) return emptyList()
+        val sections = mutableListOf<MushafPageSection>()
+        val pendingLines = mutableListOf<MushafLineData>()
+        var pendingCentered = false
+
+        fun flushPending() {
+            if (pendingLines.isEmpty()) return
+            val joined = sanitizeSingleAyahMarkers(
+                pendingLines.joinToString(" ") { it.text.trim() }
+            )
+            if (joined.isNotEmpty()) {
+                sections.add(
+                    MushafPageSection.VerseBlock(
+                        text = joined,
+                        centered = pendingCentered,
+                        verseRanges = pendingLines.mapNotNull { it.verseRange }
+                    )
+                )
+            }
+            pendingLines.clear()
+        }
+
+        for (line in lines) {
+            when {
+                line.isSurahHeader -> {
+                    flushPending()
+                    sections.add(
+                        MushafPageSection.SurahHeader(
+                            text = line.text.trim(),
+                            surahNumber = line.surah ?: 1
+                        )
+                    )
+                }
+                line.isBasmala -> {
+                    flushPending()
+                    sections.add(
+                        MushafPageSection.Basmala(
+                            text = line.text.trim(),
+                            surahNumber = line.surah ?: 1
+                        )
+                    )
+                }
+                else -> {
+                    if (pendingLines.isNotEmpty() && line.centered != pendingCentered) {
+                        flushPending()
+                    }
+                    pendingCentered = line.centered
+                    pendingLines.add(line)
+                }
+            }
+        }
+        flushPending()
+        return sections
+    }
+
+    /**
+     * Fits reflowed complete-ayah Mushaf sections around [userFontSizeSp] as the direct base size.
+     * - When [allowHeightExpansion] is true (vertical continuous mode), preserves [userFontSizeSp]
+     *   without shrinking and expands line height to fill at least [targetBodyHeightPx].
+     * - When [allowHeightExpansion] is false (horizontal fixed-frame mode), uses [userFontSizeSp]
+     *   directly whenever it fits inside [targetBodyHeightPx], only stepping down in 0.5sp steps
+     *   if dense pages would clip, and expands line height within comfortable bounds so the last
+     *   line reaches near the bottom of the framed page.
+     */
+    fun solveReflowedMushafFit(
+        targetBodyHeightPx: Float,
+        fixedDecorHeightPx: Float,
+        userFontSizeSp: Float,
+        scaledDensity: Float,
+        isOpeningSpread: Boolean,
+        allowHeightExpansion: Boolean,
+        minFontSp: Float = 12f,
+        maxFontSp: Float = 28f,
+        minLineHeightMult: Float = 1.26f,
+        measureText: (fontSizeSp: Float, lineHeightSp: Float) -> Pair<Int, Float>
+    ): MushafReflowFitResult {
+        val safeDensity = scaledDensity.coerceAtLeast(0.5f)
+        val clampedUserSp = userFontSizeSp.coerceIn(minFontSp, maxFontSp)
+        val availableTextPx = (targetBodyHeightPx - fixedDecorHeightPx).coerceAtLeast(1f)
+        val maxLineMult = if (isOpeningSpread) 2.25f else 2.65f
+
+        if (targetBodyHeightPx <= 1f) {
+            return MushafReflowFitResult(
+                fontSizeSp = clampedUserSp,
+                lineHeightSp = clampedUserSp * 1.45f,
+                sectionGapDp = 6f,
+                fillRatio = 1f
+            )
+        }
+
+        val chosenFontSp = if (allowHeightExpansion) {
+            clampedUserSp
+        } else {
+            var candidate = clampedUserSp
+            var fitted = minFontSp
+            while (candidate >= minFontSp - 0.001f) {
+                val (_, tightHeightPx) = measureText(candidate, candidate * minLineHeightMult)
+                if (tightHeightPx <= availableTextPx) {
+                    fitted = candidate
+                    break
+                }
+                candidate -= FONT_STEP_SP
+            }
+            fitted
+        }
+
+        val minLh = chosenFontSp * minLineHeightMult
+        val maxLh = chosenFontSp * maxLineMult
+        val (lineCount, tightHeightPx) = measureText(chosenFontSp, minLh)
+
+        var chosenLh = if (lineCount > 0 && tightHeightPx < availableTextPx) {
+            val rawLhSp = (availableTextPx / lineCount.toFloat()) / safeDensity
+            rawLhSp.coerceIn(minLh, maxLh)
+        } else {
+            minLh
+        }
+
+        if (!allowHeightExpansion && chosenLh > minLh) {
+            var (_, expandedHeightPx) = measureText(chosenFontSp, chosenLh)
+            if (expandedHeightPx > availableTextPx) {
+                val scale = (availableTextPx / expandedHeightPx).coerceIn(0.75f, 1f)
+                chosenLh = (chosenLh * scale).coerceIn(minLh, maxLh)
+                val (_, recheckedPx) = measureText(chosenFontSp, chosenLh)
+                expandedHeightPx = recheckedPx
+                while (expandedHeightPx > availableTextPx && chosenLh > minLh + 0.1f) {
+                    chosenLh = (chosenLh - 0.25f).coerceAtLeast(minLh)
+                    expandedHeightPx = measureText(chosenFontSp, chosenLh).second
+                }
+            }
+        }
+
+        val finalHeightPx = measureText(chosenFontSp, chosenLh).second
+        val slackPx = (availableTextPx - finalHeightPx).coerceAtLeast(0f)
+        val extraGapDp = if (slackPx > 4f) {
+            ((slackPx / safeDensity) * 0.14f).coerceIn(4f, 16f)
+        } else {
+            if (isOpeningSpread) 8f else 4f
+        }
+        val fillRatio = ((finalHeightPx + fixedDecorHeightPx) / targetBodyHeightPx).coerceIn(0f, 2f)
+
+        return MushafReflowFitResult(
+            fontSizeSp = chosenFontSp,
+            lineHeightSp = chosenLh,
+            sectionGapDp = extraGapDp,
+            fillRatio = fillRatio
+        )
+    }
 }

@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,11 +22,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -598,7 +601,7 @@ fun QuranPageScreen(
                                         onRevealPageText = { memoHideText = false },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(pageHeightDp)
+                                            .heightIn(min = pageHeightDp)
                                     )
                                 }
                             }
@@ -671,10 +674,20 @@ fun QuranPageScreen(
                             color = tokens.surfaceVariant.copy(alpha = 0.96f),
                             border = BorderStroke(1.dp, barAccent.copy(alpha = 0.42f)),
                             tonalElevation = 4.dp,
-                            modifier = Modifier.testTag("mushaf_bottom_toolbar")
+                            modifier = Modifier
+                                .widthIn(max = 560.dp)
+                                .testTag("mushaf_bottom_toolbar")
                         ) {
+                            val clampedToolbarFont = fontSize.coerceIn(
+                                QuranPageViewModel.MIN_PAGE_FONT_SIZE,
+                                QuranPageViewModel.MAX_PAGE_FONT_SIZE
+                            )
+                            val canDecreaseFont = clampedToolbarFont > QuranPageViewModel.MIN_PAGE_FONT_SIZE
+                            val canIncreaseFont = clampedToolbarFont < QuranPageViewModel.MAX_PAGE_FONT_SIZE
                             Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
@@ -730,23 +743,33 @@ fun QuranPageScreen(
                                 // 4. Font Size A- / A+
                                 IconButton(
                                     onClick = { viewModel.decreaseFontSize() },
+                                    enabled = canDecreaseFont,
                                     modifier = Modifier.testTag("mushaf_font_decrease_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.TextDecrease,
                                         contentDescription = stringResource(R.string.quran_font_size_decrease),
-                                        tint = tokens.textPrimary,
+                                        tint = if (canDecreaseFont) {
+                                            tokens.textPrimary
+                                        } else {
+                                            tokens.textSecondary.copy(alpha = 0.38f)
+                                        },
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                                 IconButton(
                                     onClick = { viewModel.increaseFontSize() },
+                                    enabled = canIncreaseFont,
                                     modifier = Modifier.testTag("mushaf_font_increase_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.TextIncrease,
                                         contentDescription = stringResource(R.string.quran_font_size_increase),
-                                        tint = tokens.textPrimary,
+                                        tint = if (canIncreaseFont) {
+                                            tokens.textPrimary
+                                        } else {
+                                            tokens.textSecondary.copy(alpha = 0.38f)
+                                        },
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }

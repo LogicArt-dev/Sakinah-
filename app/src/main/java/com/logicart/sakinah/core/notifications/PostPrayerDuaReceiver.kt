@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
+import com.logicart.sakinah.core.audio.ShortKind
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerName
 import dagger.hilt.android.AndroidEntryPoint
@@ -54,6 +55,7 @@ class PostPrayerDuaReceiver : BroadcastReceiver() {
                             context = context,
                             assetPath = DUA_ASSET_PATH,
                             volume = volume,
+                            shortKind = ShortKind.POST_DUA,
                             onComplete = { finishOnce() }
                         )
                     }

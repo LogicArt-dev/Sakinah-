@@ -132,6 +132,8 @@ object NotificationChannels {
             enableVibration(true)
             vibrationPattern = longArrayOf(0L, 180L, 80L, 180L)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setBypassDnd(true)
+            setShowBadge(true)
         }
 
         manager.createNotificationChannels(

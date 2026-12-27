@@ -14,6 +14,8 @@ data class PrePrayerEntry(
     @SerialName("prayer_en") val prayerEn: String,
     @SerialName("previous_prayer_ar") val previousPrayerAr: String,
     @SerialName("previous_prayer_en") val previousPrayerEn: String,
+    @SerialName("question_ar") val questionAr: String = "",
+    @SerialName("question_en") val questionEn: String = "",
     @SerialName("verse_text") val verseText: String,
     @SerialName("verse_ref") val verseRef: String,
     @SerialName("hadith_text") val hadithText: String,
@@ -23,7 +25,15 @@ data class PrePrayerEntry(
     @SerialName("dhikr_text") val dhikrText: String = "أستغفرُ الله",
     @SerialName("dhikr_targets") val dhikrTargets: List<Int> = listOf(20, 33, 100),
     @SerialName("default_target") val defaultTarget: Int = 33
-)
+) {
+    fun resolvedQuestion(isArabic: Boolean): String {
+        return if (isArabic) {
+            questionAr.ifBlank { "هل صليت $previousPrayerAr؟" }
+        } else {
+            questionEn.ifBlank { "Have you prayed $previousPrayerEn?" }
+        }
+    }
+}
 
 @Serializable
 data class PrePrayerContentFile(
@@ -80,7 +90,7 @@ object PrePrayerContentLoader {
 
     fun previousPrayerName(prayerName: String, isFriday: Boolean): String {
         return when (prayerName.trim().uppercase(Locale.ROOT)) {
-            "FAJR" -> "ISHA"
+            "FAJR" -> "QIYAM"
             "DHUHR", "JUMUAH" -> "FAJR"
             "ASR" -> if (isFriday) "JUMUAH" else "DHUHR"
             "MAGHRIB" -> "ASR"
@@ -101,8 +111,10 @@ object PrePrayerContentLoader {
         prayerKey = "fajr",
         prayerAr = "الفجر",
         prayerEn = "Fajr",
-        previousPrayerAr = "العشاء",
-        previousPrayerEn = "Isha",
+        previousPrayerAr = "قيام الليل",
+        previousPrayerEn = "Qiyam al-Layl",
+        questionAr = "هل صليت قيام الليل؟",
+        questionEn = "Have you prayed Qiyam al-Layl?",
         verseText = "﴿وَالَّذِينَ يُمَسِّكُونَ بِالْكِتَابِ وَأَقَامُوا الصَّلَاةَ إِنَّا لَا نُضِيعُ أَجْرَ الْمُصْلِحِينَ﴾",
         verseRef = "سورة الأعراف: 170",
         hadithText = "«الصَّلَوَاتُ الْخَمْسُ، وَالْجُمُعَةُ إِلَى الْجُمُعَةِ، كَفَّارَاتٌ لِمَا بَيْنَهُنَّ، مَا لَمْ تُغْشَ الْكَبَائِرُ»",

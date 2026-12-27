@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,9 +59,9 @@ import com.logicart.sakinah.core.design.MushafFontFamily
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.quran.Mushaf15LineLoader
 import com.logicart.sakinah.core.quran.Mushaf15LinePage
-import com.logicart.sakinah.core.quran.MushafLineData
 import com.logicart.sakinah.core.quran.MushafPage
 import com.logicart.sakinah.core.quran.MushafPageFitLogic
+import com.logicart.sakinah.core.quran.MushafPageFitLogic.MushafPageSection
 import com.logicart.sakinah.core.quran.PageJuzInfo
 import com.logicart.sakinah.core.quran.QuranDataLoader
 import com.logicart.sakinah.core.ui.SakinahCard
@@ -71,8 +72,6 @@ import com.logicart.sakinah.core.utils.ArabicNumerals
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-
-private val AYAH_MARKER_REGEX = Regex("\u06DD[\u0660-\u0669]+")
 
 @Composable
 fun MushafPageView(
@@ -98,11 +97,15 @@ fun MushafPageView(
     val secondaryBorderColor = if (tokens.isArtMode) tokens.accentMagenta else tokens.accentWarm
     val cornerStarColor = if (tokens.isArtMode) tokens.accentViolet else tokens.accentLime
     val ayahMarkerColor = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan
+    val ayahHighlightColor = tokens.accentMagenta.copy(alpha = 0.22f)
 
     val resolvedLinePage = remember(page.pageNumber, linePage) {
         linePage ?: Mushaf15LineLoader.getPage(context, page.pageNumber)
     }
     val lines = resolvedLinePage?.lines.orEmpty()
+    val sections = remember(lines) {
+        MushafPageFitLogic.groupPageSections(lines)
+    }
 
     val primarySurahNumber = resolvedLinePage?.surah?.takeIf { it > 0 } ?: page.startSurah
     val primarySurah = remember(primarySurahNumber) {
@@ -136,7 +139,6 @@ fun MushafPageView(
 
     BoxWithConstraints(
         modifier = modifier
-            .fillMaxSize()
             .padding(
                 horizontal = outerHorizontalPad,
                 vertical = outerVerticalPad
@@ -144,10 +146,17 @@ fun MushafPageView(
             .clip(outerShape)
             .background(tokens.background)
     ) {
-        val isLandscape = maxWidth > maxHeight
+        val hasBoundedHeight = constraints.hasBoundedHeight
+        val outerMaxWidthDp = maxWidth.value
+        val outerMaxHeightDp = if (hasBoundedHeight) {
+            maxHeight.value
+        } else {
+            MushafPageFitLogic.computeVerticalPageHeightDp(outerMaxWidthDp)
+        }
+        val isLandscape = outerMaxWidthDp > outerMaxHeightDp && hasBoundedHeight
         val frameHorizontalPad = when {
             isLandscape -> 24.dp
-            isOpeningSpread -> 22.dp
+            isOpeningSpread -> 20.dp
             else -> 16.dp
         }
         val frameVerticalPad = when {
@@ -157,19 +166,35 @@ fun MushafPageView(
         }
         val bodyHorizontalPad = when {
             isLandscape -> 14.dp
-            isOpeningSpread -> 10.dp
+            isOpeningSpread -> 8.dp
             else -> 4.dp
         }
 
+        val patternModifier = if (hasBoundedHeight) {
+            Modifier.fillMaxSize()
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = outerMaxHeightDp.dp)
+        }
+
         SakinahPatternBackground(
-            modifier = Modifier.fillMaxSize(),
+            modifier = patternModifier,
             tileSize = 72.dp,
             patternColor = primaryBorderColor,
             alpha = if (tokens.isArtMode) 0.04f else 0.03f
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = if (hasBoundedHeight) {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = outerMaxHeightDp.dp)
+                }
+            ) {
                 // Ornamental Sakinah Double Frame + Corner Arabesque Ornaments
-                Canvas(modifier = Modifier.fillMaxSize()) {
+                Canvas(modifier = Modifier.matchParentSize()) {
                     val outerInset = if (isContinuousVertical) 2.dp.toPx() else 5.dp.toPx()
                     val innerInset = if (isContinuousVertical) 6.dp.toPx() else 10.dp.toPx()
                     val outerRadius = if (isContinuousVertical) 2.dp.toPx() else 14.dp.toPx()
@@ -218,7 +243,6 @@ fun MushafPageView(
                     )
 
                     if (isContinuousVertical) {
-                        // Subtle seam divider separating contiguous Mushaf pages
                         drawLine(
                             color = primaryBorderColor.copy(alpha = 0.45f),
                             start = Offset(0f, size.height - 0.5.dp.toPx()),
@@ -230,7 +254,15 @@ fun MushafPageView(
 
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .then(
+                            if (hasBoundedHeight) {
+                                Modifier.fillMaxSize()
+                            } else {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = outerMaxHeightDp.dp)
+                            }
+                        )
                         .padding(horizontal = frameHorizontalPad, vertical = frameVerticalPad)
                         .testTag("mushaf_page_${page.pageNumber}"),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -298,19 +330,35 @@ fun MushafPageView(
                         alpha = 0.52f,
                         modifier = Modifier.padding(horizontal = 14.dp)
                     )
-                    Spacer(modifier = Modifier.height(3.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                    // ═══ AUTHENTIC 15-LINE PRE-LAID UTHMANI MUSHAF CONTENT ═══
+                    // ═══ COMPLETE-AYAH FRAMED MUSHAF BODY ═══
+                    val maxBodyWidthDp = if (isLandscape) 780.dp else 640.dp
+                    val targetBodyMinHeightDp = (outerMaxHeightDp - frameVerticalPad.value * 2f - 44f)
+                        .coerceAtLeast(240f)
+
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = if (isLandscape) 780.dp else 640.dp)
-                            .weight(1f)
+                            .widthIn(max = maxBodyWidthDp)
+                            .then(
+                                if (hasBoundedHeight) {
+                                    Modifier.weight(1f)
+                                } else {
+                                    Modifier.heightIn(min = targetBodyMinHeightDp.dp)
+                                }
+                            )
                             .padding(horizontal = bodyHorizontalPad)
                     ) {
                         if (hideTextForMemo) {
                             Box(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = if (hasBoundedHeight) {
+                                    Modifier.fillMaxSize()
+                                } else {
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = targetBodyMinHeightDp.dp)
+                                },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Surface(
@@ -340,112 +388,118 @@ fun MushafPageView(
                                     }
                                 }
                             }
-                        } else if (lines.isNotEmpty()) {
-                            val availableWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-                            val availableHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-                            val lineCount = lines.size
-                            val slotHeightPx = availableHeightPx / lineCount.toFloat()
+                        } else if (sections.isNotEmpty()) {
+                            val availableWidthPx = constraints.maxWidth.coerceAtLeast(1)
+                            val targetBodyHeightPx = if (constraints.hasBoundedHeight) {
+                                constraints.maxHeight.toFloat().coerceAtLeast(1f)
+                            } else {
+                                with(density) { targetBodyMinHeightDp.dp.toPx() }.coerceAtLeast(1f)
+                            }
                             val scaledDensity = (density.density * density.fontScale).coerceAtLeast(0.5f)
-                            val userOffsetSp = ((fontSize - MushafPageFitLogic.DEFAULT_USER_FONT_SP) * 0.25f)
-                                .coerceIn(-1.5f, 1.5f)
-                            val maxCandidateSp = (if (isOpeningSpread) 30f else 28f) + userOffsetSp
+                            val densityPx = density.density.coerceAtLeast(0.5f)
 
-                            val textLines = remember(lines) {
-                                lines.filter { it.isText || it.isBasmala }
+                            val surahHeaderHeightDp = if (isOpeningSpread) 42f else 34f
+                            val basmalaHeightDp = if (isOpeningSpread) 34f else 28f
+                            val sectionBaseGapDp = if (isOpeningSpread) 8f else 4f
+
+                            val surahCount = sections.count { it is MushafPageSection.SurahHeader }
+                            val basmalaCount = sections.count { it is MushafPageSection.Basmala }
+                            val fixedDecorHeightPx = (
+                                surahCount * surahHeaderHeightDp +
+                                    basmalaCount * basmalaHeightDp +
+                                    (sections.size - 1).coerceAtLeast(0) * sectionBaseGapDp
+                                ) * densityPx
+
+                            val verseBlocks = remember(sections) {
+                                sections.filterIsInstance<MushafPageSection.VerseBlock>()
                             }
 
-                            val fittedFontSp = remember(
+                            val userTargetSp = fontSize.coerceIn(
+                                QuranPageViewModel.MIN_PAGE_FONT_SIZE,
+                                QuranPageViewModel.MAX_PAGE_FONT_SIZE
+                            )
+
+                            val fitResult = remember(
                                 page.pageNumber,
-                                availableWidthPx.roundToInt(),
-                                slotHeightPx.roundToInt(),
+                                availableWidthPx,
+                                targetBodyHeightPx.roundToInt(),
+                                fixedDecorHeightPx.roundToInt(),
                                 scaledDensity,
-                                maxCandidateSp,
-                                textLines
+                                userTargetSp,
+                                isContinuousVertical,
+                                isOpeningSpread,
+                                verseBlocks
                             ) {
-                                MushafPageFitLogic.solveUniformSingleLineFontSizeSp(
-                                    lineCount = lineCount,
-                                    availableWidthPx = availableWidthPx,
-                                    slotHeightPx = slotHeightPx,
+                                MushafPageFitLogic.solveReflowedMushafFit(
+                                    targetBodyHeightPx = targetBodyHeightPx,
+                                    fixedDecorHeightPx = fixedDecorHeightPx,
+                                    userFontSizeSp = userTargetSp,
                                     scaledDensity = scaledDensity,
-                                    maxFontSp = maxCandidateSp,
-                                    minFontSp = 9.5f,
-                                    stepSp = 0.5f,
-                                    widthSafetyRatio = if (isOpeningSpread) 0.94f else 0.975f
-                                ) { candidateSp ->
-                                    val measureStyle = TextStyle(
-                                        fontFamily = MushafFontFamily,
-                                        fontSize = candidateSp.sp,
-                                        textDirection = TextDirection.Rtl
-                                    )
-                                    var maxLineWidth = 0f
-                                    for (ln in textLines) {
+                                    isOpeningSpread = isOpeningSpread,
+                                    allowHeightExpansion = isContinuousVertical,
+                                    minFontSp = 12f,
+                                    maxFontSp = QuranPageViewModel.MAX_PAGE_FONT_SIZE
+                                ) { candidateSp, lineHeightSp ->
+                                    var totalLines = 0
+                                    var totalHeightPx = 0f
+                                    for (block in verseBlocks) {
                                         val measured = textMeasurer.measure(
-                                            text = AnnotatedString(ln.text),
-                                            style = measureStyle,
-                                            softWrap = false,
-                                            maxLines = 1
+                                            text = AnnotatedString(block.text),
+                                            style = TextStyle(
+                                                fontFamily = MushafFontFamily,
+                                                fontSize = candidateSp.sp,
+                                                lineHeight = lineHeightSp.sp,
+                                                textAlign = if (block.centered) TextAlign.Center else TextAlign.Justify,
+                                                textDirection = TextDirection.Rtl
+                                            ),
+                                            constraints = Constraints(maxWidth = availableWidthPx)
                                         )
-                                        // Add tiny breathing room per word gap so justified Row never crowds
-                                        val gapCount = (MushafPageFitLogic.splitArabicWords(ln.text).size - 1)
-                                            .coerceAtLeast(0)
-                                        val effectiveWidth = measured.size.width.toFloat() +
-                                            gapCount * (candidateSp * scaledDensity * 0.06f)
-                                        if (effectiveWidth > maxLineWidth) {
-                                            maxLineWidth = effectiveWidth
-                                        }
+                                        totalLines += measured.lineCount
+                                        totalHeightPx += measured.size.height.toFloat()
                                     }
-                                    maxLineWidth
+                                    totalLines to totalHeightPx
                                 }
                             }
 
-                            val slotHeightDp = MushafPageFitLogic.computeLineSlotHeightDp(
-                                availableHeightDp = maxHeight.value,
-                                lineCount = lineCount
-                            ).dp
+                            val verticalDistribution = if (hasBoundedHeight && isOpeningSpread) {
+                                Arrangement.spacedBy(
+                                    fitResult.sectionGapDp.dp,
+                                    Alignment.CenterVertically
+                                )
+                            } else if (hasBoundedHeight && sections.size > 1) {
+                                Arrangement.SpaceBetween
+                            } else {
+                                Arrangement.spacedBy(fitResult.sectionGapDp.dp, Alignment.Top)
+                            }
 
                             Column(
                                 modifier = Modifier
-                                    .fillMaxSize()
+                                    .then(
+                                        if (hasBoundedHeight) {
+                                            Modifier.fillMaxSize()
+                                        } else {
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = targetBodyMinHeightDp.dp)
+                                        }
+                                    )
                                     .testTag("mushaf_lines_container_${page.pageNumber}"),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = if (isOpeningSpread) {
-                                    Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
-                                } else {
-                                    Arrangement.Top
-                                }
+                                verticalArrangement = verticalDistribution
                             ) {
-                                lines.forEach { lineData ->
-                                    val isHighlighted = Mushaf15LineLoader.isAyahInVerseRange(
-                                        ayahKey = highlightedAyahKey,
-                                        verseRange = lineData.verseRange
-                                    )
-                                    val lineModifier = Modifier
-                                        .fillMaxWidth()
-                                        .then(
-                                            if (isOpeningSpread) {
-                                                Modifier.height(slotHeightDp * 0.86f)
+                                sections.forEach { section ->
+                                    when (section) {
+                                        is MushafPageSection.SurahHeader -> {
+                                            val surahAccent = if (tokens.isArtMode) {
+                                                tokens.accentGold
                                             } else {
-                                                Modifier.weight(1f)
+                                                tokens.accentCyan
                                             }
-                                        )
-                                        .then(
-                                            if (isHighlighted) {
-                                                Modifier
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .background(tokens.accentMagenta.copy(alpha = 0.16f))
-                                            } else {
-                                                Modifier
-                                            }
-                                        )
-
-                                    when {
-                                        lineData.isSurahHeader -> {
-                                            val headerSurahNum = lineData.surah ?: primarySurahNumber
-                                            val surahAccent = if (tokens.isArtMode) tokens.accentGold else tokens.accentCyan
                                             Box(
-                                                modifier = lineModifier
-                                                    .padding(vertical = 1.dp)
-                                                    .testTag("mushaf_surah_header_$headerSurahNum"),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(surahHeaderHeightDp.dp)
+                                                    .testTag("mushaf_surah_header_${section.surahNumber}"),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 SakinahCard(
@@ -461,10 +515,9 @@ fun MushafPageView(
                                                     ) {
                                                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                                             Text(
-                                                                text = lineData.text,
+                                                                text = section.text,
                                                                 fontFamily = CairoFamily,
-                                                                fontSize = ((slotHeightPx / scaledDensity) * 0.44f)
-                                                                    .coerceIn(11f, 18f).sp,
+                                                                fontSize = if (isOpeningSpread) 17.sp else 14.5.sp,
                                                                 fontWeight = FontWeight.Bold,
                                                                 color = surahAccent,
                                                                 maxLines = 1,
@@ -478,18 +531,21 @@ fun MushafPageView(
                                             }
                                         }
 
-                                        lineData.isBasmala -> {
+                                        is MushafPageSection.Basmala -> {
                                             Box(
-                                                modifier = lineModifier
-                                                    .testTag("mushaf_bismillah_$primarySurahNumber"),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(basmalaHeightDp.dp)
+                                                    .testTag("mushaf_bismillah_${section.surahNumber}"),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                                     Text(
-                                                        text = lineData.text,
+                                                        text = section.text,
                                                         style = TextStyle(
                                                             fontFamily = MushafFontFamily,
-                                                            fontSize = (fittedFontSp * 1.02f).sp,
+                                                            fontSize = (fitResult.fontSizeSp * 0.98f)
+                                                                .coerceIn(15f, 24f).sp,
                                                             color = primaryBorderColor,
                                                             textAlign = TextAlign.Center,
                                                             textDirection = TextDirection.Rtl
@@ -501,24 +557,52 @@ fun MushafPageView(
                                             }
                                         }
 
-                                        lineData.centered -> {
-                                            MushafCenteredLine(
-                                                lineText = lineData.text,
-                                                fontSizeSp = fittedFontSp,
-                                                textColor = tokens.textPrimary,
-                                                markerColor = ayahMarkerColor,
-                                                modifier = lineModifier
-                                            )
-                                        }
+                                        is MushafPageSection.VerseBlock -> {
+                                            val targetAyahDigits = remember(highlightedAyahKey, section.verseRanges) {
+                                                val key = highlightedAyahKey ?: return@remember null
+                                                val inSection = section.verseRanges.any { range ->
+                                                    Mushaf15LineLoader.isAyahInVerseRange(key, range)
+                                                }
+                                                if (!inSection) return@remember null
+                                                val ayahNum = key.substringAfter(':', "").toIntOrNull()
+                                                    ?: return@remember null
+                                                "\u06DD${ArabicNumerals.toArabicIndic(ayahNum)}"
+                                            }
 
-                                        else -> {
-                                            MushafJustifiedLine(
-                                                lineData = lineData,
-                                                fontSizeSp = fittedFontSp,
-                                                textColor = tokens.textPrimary,
-                                                markerColor = ayahMarkerColor,
-                                                modifier = lineModifier
-                                            )
+                                            val annotated = remember(
+                                                section.text,
+                                                ayahMarkerColor,
+                                                targetAyahDigits,
+                                                ayahHighlightColor
+                                            ) {
+                                                buildMushafVerseAnnotatedString(
+                                                    text = section.text,
+                                                    markerColor = ayahMarkerColor,
+                                                    highlightedMarkerToken = targetAyahDigits,
+                                                    highlightBgColor = ayahHighlightColor
+                                                )
+                                            }
+
+                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                                Text(
+                                                    text = annotated,
+                                                    style = TextStyle(
+                                                        fontFamily = MushafFontFamily,
+                                                        fontSize = fitResult.fontSizeSp.sp,
+                                                        lineHeight = fitResult.lineHeightSp.sp,
+                                                        color = tokens.textPrimary,
+                                                        textAlign = if (section.centered) {
+                                                            TextAlign.Center
+                                                        } else {
+                                                            TextAlign.Justify
+                                                        },
+                                                        textDirection = TextDirection.Rtl
+                                                    ),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .testTag("mushaf_verse_block_${page.pageNumber}")
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -531,88 +615,38 @@ fun MushafPageView(
     }
 }
 
-@Composable
-private fun MushafJustifiedLine(
-    lineData: MushafLineData,
-    fontSizeSp: Float,
-    textColor: Color,
+private fun buildMushafVerseAnnotatedString(
+    text: String,
     markerColor: Color,
-    modifier: Modifier = Modifier
-) {
-    val words = remember(lineData.text) {
-        MushafPageFitLogic.splitArabicWords(lineData.text)
-    }
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Row(
-            modifier = modifier,
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (words.size > 1) {
-                Arrangement.SpaceBetween
+    highlightedMarkerToken: String?,
+    highlightBgColor: Color
+): AnnotatedString = buildAnnotatedString {
+    var cursor = 0
+    MushafPageFitLogic.AYAH_MARKER_PATTERN.findAll(text).forEach { match ->
+        val segmentEnd = match.range.last + 1
+        val isHighlightedAyah = highlightedMarkerToken != null && match.value == highlightedMarkerToken
+        if (match.range.first > cursor) {
+            val bodyText = text.substring(cursor, match.range.first)
+            if (isHighlightedAyah) {
+                withStyle(SpanStyle(background = highlightBgColor)) {
+                    append(bodyText)
+                }
             } else {
-                Arrangement.Center
-            }
-        ) {
-            words.forEach { token ->
-                val isMarker = MushafPageFitLogic.isAyahMarkerToken(token)
-                Text(
-                    text = token,
-                    style = TextStyle(
-                        fontFamily = MushafFontFamily,
-                        fontSize = fontSizeSp.sp,
-                        color = if (isMarker) markerColor else textColor,
-                        textDirection = TextDirection.Rtl
-                    ),
-                    maxLines = 1,
-                    softWrap = false
-                )
+                append(bodyText)
             }
         }
-    }
-}
-
-@Composable
-private fun MushafCenteredLine(
-    lineText: String,
-    fontSizeSp: Float,
-    textColor: Color,
-    markerColor: Color,
-    modifier: Modifier = Modifier
-) {
-    val annotated = remember(lineText, textColor, markerColor) {
-        buildAnnotatedString {
-            var lastEnd = 0
-            AYAH_MARKER_REGEX.findAll(lineText).forEach { match ->
-                if (match.range.first > lastEnd) {
-                    append(lineText.substring(lastEnd, match.range.first))
-                }
-                withStyle(SpanStyle(color = markerColor)) {
-                    append(match.value)
-                }
-                lastEnd = match.range.last + 1
-            }
-            if (lastEnd < lineText.length) {
-                append(lineText.substring(lastEnd))
-            }
-        }
-    }
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center
-    ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Text(
-                text = annotated,
-                style = TextStyle(
-                    fontFamily = MushafFontFamily,
-                    fontSize = fontSizeSp.sp,
-                    color = textColor,
-                    textAlign = TextAlign.Center,
-                    textDirection = TextDirection.Rtl
-                ),
-                maxLines = 1,
-                softWrap = false
+        withStyle(
+            SpanStyle(
+                color = markerColor,
+                background = if (isHighlightedAyah) highlightBgColor else Color.Unspecified
             )
+        ) {
+            append(match.value)
         }
+        cursor = segmentEnd
+    }
+    if (cursor < text.length) {
+        append(text.substring(cursor))
     }
 }
 

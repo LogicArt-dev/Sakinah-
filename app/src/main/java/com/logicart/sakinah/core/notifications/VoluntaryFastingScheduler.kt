@@ -8,7 +8,9 @@ import android.content.Intent
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.audio.AdhanPlayerService
 import com.logicart.sakinah.core.audio.ReminderAudioService
+import com.logicart.sakinah.core.audio.SakinahAudioCoordinator
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
+import com.logicart.sakinah.core.audio.ShortKind
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.VoluntaryFastType
 import com.logicart.sakinah.core.fasting.VoluntaryFastingEngine
@@ -202,13 +204,16 @@ class VoluntaryFastingReceiver : BroadcastReceiver() {
                         type = ReminderAudioService.TYPE_FAST,
                         prayer = fastType.audioKey
                     )
-                    val adhanPlaying = AdhanPlayerService.playbackState.value.isPlaying
-                    if (!adhanPlaying && assetPath != null && ShortAudioPlayer.hasAsset(context, assetPath)) {
+                    val audioAllowed = SakinahAudioCoordinator.getIfInitialized()
+                        ?.preCheckShortStart(ShortKind.OTHER)
+                        ?: !AdhanPlayerService.playbackState.value.isPlaying
+                    if (audioAllowed && assetPath != null && ShortAudioPlayer.hasAsset(context, assetPath)) {
                         val volume = settingsRepository.getAdhanVolume()
                         asyncAudioStarted = ShortAudioPlayer.playShortAudio(
                             context = context,
                             assetPath = assetPath,
                             volume = volume,
+                            shortKind = ShortKind.OTHER,
                             onComplete = { finishOnce() }
                         )
                     }

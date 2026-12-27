@@ -73,11 +73,27 @@ object ShortAudioPlayer {
         volume: Float = 0.95f,
         usage: Int = AudioAttributes.USAGE_ALARM,
         contentType: Int = AudioAttributes.CONTENT_TYPE_SPEECH,
+        shortKind: ShortKind = ShortKind.OTHER,
         onComplete: () -> Unit
     ): Boolean {
         val appContext = context.applicationContext
+        val coordinator = SakinahAudioCoordinator.getIfInitialized()
+        if (coordinator != null) {
+            val decision = coordinator.requestStart(
+                kind = AudioKind.SHORT_REMINDER,
+                shortKind = shortKind,
+                owner = SakinahAudioCoordinator.OWNER_SHORT_PLAYER
+            )
+            if (decision == StartDecision.SUPPRESS) {
+                Timber.i("ShortAudioPlayer suppressed (%s / %s) by SakinahAudioCoordinator", assetPath, shortKind)
+                return false
+            }
+        }
         val cacheName = assetPath.replace('/', '_')
-        val cachedFile = copyAssetToCache(appContext, assetPath, cacheName) ?: return false
+        val cachedFile = copyAssetToCache(appContext, assetPath, cacheName) ?: run {
+            coordinator?.onFinished(AudioKind.SHORT_REMINDER, SakinahAudioCoordinator.OWNER_SHORT_PLAYER)
+            return false
+        }
 
         val completedFlag = AtomicBoolean(false)
         var newPlayer: MediaPlayer? = null
@@ -98,7 +114,11 @@ object ShortAudioPlayer {
                 }
                 activeCompletion = null
                 releasePlayerSafely(playerToRelease)
-                abandonFocusSafely(appContext, reqToAbandon)
+                if (coordinator != null) {
+                    coordinator.onFinished(AudioKind.SHORT_REMINDER, SakinahAudioCoordinator.OWNER_SHORT_PLAYER)
+                } else {
+                    abandonFocusSafely(appContext, reqToAbandon)
+                }
             }
             runCatching { onComplete() }
         }
@@ -113,8 +133,26 @@ object ShortAudioPlayer {
                 .setUsage(usage)
                 .setContentType(contentType)
                 .build()
+            val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+                if (change == AudioManager.AUDIOFOCUS_LOSS ||
+                    change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+                ) {
+                    Timber.i("ShortAudioPlayer lost focus (%d); stopping politely", change)
+                    finishSession()
+                }
+            }
 
-            focusRequest = requestTransientFocus(appContext, attrs, usage)
+            if (coordinator != null) {
+                coordinator.requestAudioFocus(
+                    kind = AudioKind.SHORT_REMINDER,
+                    owner = SakinahAudioCoordinator.OWNER_SHORT_PLAYER,
+                    usageOverride = usage,
+                    contentTypeOverride = contentType,
+                    listener = focusListener
+                )
+            } else {
+                focusRequest = requestTransientFocus(appContext, attrs, usage, focusListener)
+            }
             val safeVolume = volume.coerceIn(0f, 1f)
 
             newPlayer = MediaPlayer().apply {
@@ -162,7 +200,11 @@ object ShortAudioPlayer {
                 activeCompletion = null
             }
             releasePlayerSafely(newPlayer)
-            abandonFocusSafely(appContext, focusRequest)
+            if (coordinator != null) {
+                coordinator.onFinished(AudioKind.SHORT_REMINDER, SakinahAudioCoordinator.OWNER_SHORT_PLAYER)
+            } else {
+                abandonFocusSafely(appContext, focusRequest)
+            }
             false
         }
     }
@@ -192,14 +234,15 @@ object ShortAudioPlayer {
     private fun requestTransientFocus(
         context: Context,
         attrs: AudioAttributes,
-        usage: Int = AudioAttributes.USAGE_ALARM
+        usage: Int = AudioAttributes.USAGE_ALARM,
+        listener: AudioManager.OnAudioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { }
     ): AudioFocusRequest? {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(attrs)
                 .setAcceptsDelayedFocusGain(false)
-                .setOnAudioFocusChangeListener { }
+                .setOnAudioFocusChangeListener(listener)
                 .build()
             runCatching { audioManager.requestAudioFocus(req) }
             req
@@ -212,9 +255,9 @@ object ShortAudioPlayer {
             @Suppress("DEPRECATION")
             runCatching {
                 audioManager.requestAudioFocus(
-                    null,
+                    listener,
                     legacyStream,
-                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
                 )
             }
             null

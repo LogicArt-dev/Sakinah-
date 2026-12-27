@@ -5,9 +5,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.core.audio.AdhanAudioPolicy
 import com.logicart.sakinah.core.audio.ReminderAudioService
+import com.logicart.sakinah.core.audio.SakinahAudioCoordinator
+import com.logicart.sakinah.core.audio.ShortKind
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.utils.IslamicDateHelper
@@ -36,6 +39,15 @@ class PreparationReminderReceiver : BroadcastReceiver() {
         val extraMinutes = intent.getIntExtra(EXTRA_MINUTES_BEFORE, 0)
         val targetPrayerMs = intent.getLongExtra(EXTRA_TARGET_TIME_MS, 0L)
         val pendingResult = goAsync()
+
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val wakeLock = powerManager?.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            RECEIVER_WAKELOCK_TAG
+        )?.apply {
+            setReferenceCounted(false)
+            runCatching { acquire(RECEIVER_WAKELOCK_TIMEOUT_MS) }
+        }
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
@@ -72,6 +84,11 @@ class PreparationReminderReceiver : BroadcastReceiver() {
                 Timber.w(err, "Error handling PreparationReminderReceiver for %s", prayer)
                 runCatching { settingsRepository.recordAlarmError("Prep $prayer: ${err.message}") }
             } finally {
+                runCatching {
+                    if (wakeLock?.isHeld == true) {
+                        wakeLock.release()
+                    }
+                }
                 runCatching { pendingResult.finish() }
             }
         }
@@ -82,6 +99,8 @@ class PreparationReminderReceiver : BroadcastReceiver() {
         const val EXTRA_MINUTES_BEFORE = "extra_minutes_before"
         const val EXTRA_TARGET_TIME_MS = "extra_target_time_ms"
         private const val DEDUP_WINDOW_MS = 90_000L
+        private const val RECEIVER_WAKELOCK_TAG = "sakinah:prep_receiver"
+        private const val RECEIVER_WAKELOCK_TIMEOUT_MS = 10_000L
 
         suspend fun dispatchPrePrayerReminder(
             context: Context,
@@ -123,9 +142,12 @@ class PreparationReminderReceiver : BroadcastReceiver() {
             } else {
                 now + minutesBefore.coerceAtLeast(1) * 60_000L
             }
+            val linkedNotificationId = PrayerNotifier.prePrayerNotificationId(prayer)
 
-            // Start ReminderAudioService via foreground service (no direct audio inside receiver)
-            if (assetPath != null && !AdhanAudioPolicy.isCallActive(context)) {
+            // 1. Start ReminderAudioService via foreground service FIRST (holds audio WakeLock)
+            val audioAllowed = SakinahAudioCoordinator.getIfInitialized()
+                ?.preCheckShortStart(ShortKind.PRE_PRAYER) ?: true
+            if (audioAllowed && assetPath != null && !AdhanAudioPolicy.isCallActive(context)) {
                 try {
                     ContextCompat.startForegroundService(
                         context,
@@ -136,7 +158,8 @@ class PreparationReminderReceiver : BroadcastReceiver() {
                             body = body,
                             color = color,
                             tag = "prep_$prayer",
-                            suppressAlertNotification = true
+                            suppressAlertNotification = true,
+                            cancelNotificationId = linkedNotificationId
                         )
                     )
                 } catch (err: Exception) {
@@ -151,14 +174,29 @@ class PreparationReminderReceiver : BroadcastReceiver() {
                 }
             }
 
-            // Post HIGH-importance full-screen "Muezzin Electronic" notification
-            prayerNotifier.notifyPrePrayerFullscreen(
+            // 2. Post HIGH-importance full-screen "Muezzin Electronic" alarm notification
+            val fullScreenIntent = prayerNotifier.notifyPrePrayerFullscreen(
                 prayer = prayer,
                 minutesBefore = minutesBefore,
                 targetPrayerTimeMs = effectiveTargetMs,
                 assetPath = assetPath.orEmpty(),
                 isFriday = isFriday
             )
+
+            // 3. When awake/unlocked over other apps (or if full-screen notification intent was not yet granted)
+            //    launch Activity directly where Android permits (overlay permission / pre-Android Q),
+            //    without crashing if BAL is restricted.
+            if (fullScreenIntent != null && FullScreenIntentHelper.canLaunchActivityOverOtherApps(context)) {
+                val shouldLaunchDirectly = !FullScreenIntentHelper.isScreenLockedOrOff(context) ||
+                    !FullScreenIntentHelper.canUseFullScreenIntent(context)
+                if (shouldLaunchDirectly) {
+                    runCatching {
+                        context.startActivity(fullScreenIntent)
+                    }.onFailure { err ->
+                        Timber.w(err, "Direct pre-prayer screen launch blocked; relying on notification intent")
+                    }
+                }
+            }
         }
     }
 }

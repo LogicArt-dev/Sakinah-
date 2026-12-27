@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.Intent
 import com.logicart.sakinah.core.audio.AdhanPlayerService
 import com.logicart.sakinah.core.audio.ReminderAudioService
+import com.logicart.sakinah.core.audio.SakinahAudioCoordinator
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
+import com.logicart.sakinah.core.audio.ShortKind
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerEngine
 import dagger.hilt.android.AndroidEntryPoint
@@ -158,13 +160,16 @@ class EidTakbeerReceiver : BroadcastReceiver() {
                         type = ReminderAudioService.TYPE_TAKBEER,
                         prayer = if (isAdha) "ADHA" else "FITR"
                     )
-                    val adhanPlaying = AdhanPlayerService.playbackState.value.isPlaying
-                    if (!adhanPlaying && assetPath != null && ShortAudioPlayer.hasAsset(context, assetPath)) {
+                    val audioAllowed = SakinahAudioCoordinator.getIfInitialized()
+                        ?.preCheckShortStart(ShortKind.TAKBEER)
+                        ?: !AdhanPlayerService.playbackState.value.isPlaying
+                    if (audioAllowed && assetPath != null && ShortAudioPlayer.hasAsset(context, assetPath)) {
                         val volume = settingsRepository.getAdhanVolume()
                         asyncAudioStarted = ShortAudioPlayer.playShortAudio(
                             context = context,
                             assetPath = assetPath,
                             volume = volume,
+                            shortKind = ShortKind.TAKBEER,
                             onComplete = { finishOnce() }
                         )
                     }

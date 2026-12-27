@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -39,12 +40,18 @@ class QuranPageViewModel @Inject constructor(
     // Survives ViewModel clearing on back navigation so last page writes always complete
     private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    val fontSize: StateFlow<Float> = settingsRepository.quranFontSize
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = SettingsRepository.DEFAULT_QURAN_FONT_SIZE
-        )
+    private val _fontSizeOverride = MutableStateFlow<Float?>(null)
+
+    val fontSize: StateFlow<Float> = combine(
+        settingsRepository.quranFontSize,
+        _fontSizeOverride
+    ) { persisted, override ->
+        override ?: persisted
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = SettingsRepository.DEFAULT_QURAN_FONT_SIZE
+    )
 
     val readingPrefs: StateFlow<QuranReadingPreferences> = settingsRepository.quranReadingPreferences
         .stateIn(
@@ -137,17 +144,31 @@ class QuranPageViewModel @Inject constructor(
     }
 
     fun increaseFontSize() {
-        val next = (fontSize.value + 2f).coerceAtMost(SettingsRepository.MAX_QURAN_FONT_SIZE)
-        viewModelScope.launch {
+        val current = (_fontSizeOverride.value ?: fontSize.value)
+            .coerceIn(MIN_PAGE_FONT_SIZE, MAX_PAGE_FONT_SIZE)
+        val next = (current + PAGE_FONT_STEP).coerceAtMost(MAX_PAGE_FONT_SIZE)
+        if (next == current && _fontSizeOverride.value == next) return
+        _fontSizeOverride.value = next
+        persistenceScope.launch {
             settingsRepository.setQuranFontSize(next)
         }
     }
 
     fun decreaseFontSize() {
-        val next = (fontSize.value - 2f).coerceAtLeast(SettingsRepository.MIN_QURAN_FONT_SIZE)
-        viewModelScope.launch {
+        val current = (_fontSizeOverride.value ?: fontSize.value)
+            .coerceIn(MIN_PAGE_FONT_SIZE, MAX_PAGE_FONT_SIZE)
+        val next = (current - PAGE_FONT_STEP).coerceAtLeast(MIN_PAGE_FONT_SIZE)
+        if (next == current && _fontSizeOverride.value == next) return
+        _fontSizeOverride.value = next
+        persistenceScope.launch {
             settingsRepository.setQuranFontSize(next)
         }
+    }
+
+    companion object {
+        const val MIN_PAGE_FONT_SIZE = SettingsRepository.MIN_QURAN_FONT_SIZE
+        const val MAX_PAGE_FONT_SIZE = 28f
+        const val PAGE_FONT_STEP = 2f
     }
 
     fun toggleBookmark(surahNumber: Int, ayahNumber: Int) {

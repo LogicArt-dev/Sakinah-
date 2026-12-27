@@ -38,7 +38,6 @@ import com.logicart.sakinah.feature.quran.SurahReadingScreen
 import com.logicart.sakinah.feature.ramadan.RamadanImsakiyyaScreen
 import com.logicart.sakinah.feature.settings.FridaySettingsScreen
 import com.logicart.sakinah.feature.settings.PerPrayerSettingsScreen
-import com.logicart.sakinah.feature.settings.RamadanSettingsScreen
 import com.logicart.sakinah.feature.settings.SettingsScreen
 import com.logicart.sakinah.feature.stories.StoriesListScreen
 import com.logicart.sakinah.feature.stories.StoryDetailScreen
@@ -69,7 +68,6 @@ const val ROUTE_HISTORY = "history"
 const val ROUTE_HISTORY_CATEGORY = "history_category/{categoryId}"
 const val ROUTE_HISTORY_ARTICLE = "history_article/{categoryId}/{articleId}"
 const val ROUTE_PRAYER_SETTINGS = "prayer_settings/{prayerName}"
-const val ROUTE_RAMADAN_SETTINGS = "ramadan_settings"
 const val ROUTE_RAMADAN_IMSAKIYYA = "ramadan_imsakiyya"
 const val ROUTE_HADITH_BUKHARI = "hadith_bukhari"
 const val ROUTE_HADITH_MUSLIM = "hadith_muslim"
@@ -198,12 +196,6 @@ fun SakinahNavHost(navController: NavHostController) {
                 onOpenPrayerSettings = { prayer ->
                     navController.navigate("prayer_settings/${prayer.name}")
                 },
-                onOpenRamadanSettings = {
-                    navController.navigate(ROUTE_RAMADAN_SETTINGS)
-                },
-                onOpenImsakiyya = {
-                    navController.navigate(ROUTE_RAMADAN_IMSAKIYYA)
-                },
                 onOpenFridaySettings = {
                     navController.navigate(ROUTE_FRIDAY_SETTINGS)
                 },
@@ -223,12 +215,6 @@ fun SakinahNavHost(navController: NavHostController) {
         composable(ROUTE_FRIDAY_SETTINGS) {
             FridaySettingsScreen(
                 onBack = { navController.popBackStack() }
-            )
-        }
-        composable(ROUTE_RAMADAN_SETTINGS) {
-            RamadanSettingsScreen(
-                onBack = { navController.popBackStack() },
-                onOpenImsakiyya = { navController.navigate(ROUTE_RAMADAN_IMSAKIYYA) }
             )
         }
         composable(ROUTE_RAMADAN_IMSAKIYYA) {

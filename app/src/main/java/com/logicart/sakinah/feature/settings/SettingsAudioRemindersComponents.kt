@@ -63,6 +63,7 @@ import com.logicart.sakinah.BuildConfig
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.notifications.FullScreenIntentHelper
 import com.logicart.sakinah.core.notifications.PowerReliabilityHelper
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -164,14 +165,15 @@ fun BackgroundReliabilityDialog(
 
                 ReliabilityStatusRow(
                     icon = Icons.Outlined.Fullscreen,
-                    title = stringResource(R.string.settings_reliability_fullscreen_title),
+                    title = stringResource(R.string.settings_reliability_auto_show_reminder_title),
+                    subtitle = stringResource(R.string.settings_reliability_auto_show_reminder_subtitle),
                     granted = isFullScreenIntentAllowed,
                     grantedLabel = stringResource(R.string.settings_reliability_status_ok),
                     actionNeededLabel = stringResource(R.string.settings_reliability_status_needed)
                 )
                 if (!isFullScreenIntentAllowed) {
                     Button(
-                        onClick = { PowerReliabilityHelper.openFullScreenIntentSettings(context) },
+                        onClick = { FullScreenIntentHelper.openFullScreenIntentSettings(context) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
@@ -190,7 +192,7 @@ fun BackgroundReliabilityDialog(
                 )
                 if (!isOverlayAllowed) {
                     Button(
-                        onClick = { PowerReliabilityHelper.openOverlaySettings(context) },
+                        onClick = { FullScreenIntentHelper.openOverlaySettings(context) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
@@ -209,12 +211,17 @@ fun BackgroundReliabilityDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.settings_reliability_oem_title),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_reliability_lockscreen_guidance),
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -320,7 +327,8 @@ private fun ReliabilityStatusRow(
     title: String,
     granted: Boolean,
     grantedLabel: String,
-    actionNeededLabel: String
+    actionNeededLabel: String,
+    subtitle: String? = null
 ) {
     val colors = SakinahThemeExt.colors
     val statusColor = if (granted) colors.success else MaterialTheme.colorScheme.error
@@ -349,6 +357,13 @@ private fun ReliabilityStatusRow(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.muted
+                    )
+                }
                 Text(
                     text = if (granted) grantedLabel else actionNeededLabel,
                     style = MaterialTheme.typography.labelMedium,

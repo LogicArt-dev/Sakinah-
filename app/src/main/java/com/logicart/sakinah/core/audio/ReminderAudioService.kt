@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
@@ -48,13 +47,25 @@ class ReminderAudioService : Service() {
     @Inject
     lateinit var settingsRepository: SettingsRepository
 
+    @Inject
+    lateinit var audioCoordinator: SakinahAudioCoordinator
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
-    private var audioFocusRequest: AudioFocusRequest? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var timeoutJob: Job? = null
     private var playbackJob: Job? = null
+    private var linkedCancelNotificationId: Int = -1
     private val isActive = AtomicBoolean(false)
+
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        if (change == AudioManager.AUDIOFOCUS_LOSS ||
+            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+        ) {
+            Timber.i("ReminderAudioService lost audio focus (%d); stopping politely", change)
+            serviceScope.launch { stopAndSelf() }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -66,6 +77,16 @@ class ReminderAudioService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                val explicitNotifId = intent.getIntExtra(EXTRA_CANCEL_NOTIFICATION_ID, -1)
+                val targetNotifId = if (explicitNotifId > 0) explicitNotifId else linkedCancelNotificationId
+                val notifyStop = intent.getBooleanExtra(EXTRA_NOTIFY_PRE_PRAYER_STOP, false) ||
+                    targetNotifId > 0
+                if (targetNotifId > 0) {
+                    runCatching { NotificationManagerCompat.from(this).cancel(targetNotifId) }
+                }
+                if (notifyStop) {
+                    sendBroadcast(Intent(ACTION_PRE_PRAYER_STOP_REQUESTED).setPackage(packageName))
+                }
                 stopAndSelf()
                 return START_NOT_STICKY
             }
@@ -82,6 +103,10 @@ class ReminderAudioService : Service() {
                 val suppressAlert = intent.getBooleanExtra(EXTRA_SUPPRESS_ALERT_NOTIFICATION, false)
                 val timeoutMs = intent.getLongExtra(EXTRA_TIMEOUT_MS, DEFAULT_TIMEOUT_MS)
                 val audioUsage = intent.getIntExtra(EXTRA_AUDIO_USAGE, AudioAttributes.USAGE_ALARM)
+                val cancelNotifId = intent.getIntExtra(EXTRA_CANCEL_NOTIFICATION_ID, -1)
+                if (cancelNotifId > 0) {
+                    linkedCancelNotificationId = cancelNotifId
+                }
 
                 if (!promoteToForeground(title, body, color, tag)) {
                     stopAndSelf()
@@ -174,6 +199,21 @@ class ReminderAudioService : Service() {
             return
         }
 
+        val shortKind = SakinahAudioCoordinator.shortKindForTagOrType(type = type, tag = tag)
+        val decision = audioCoordinator.requestStart(
+            kind = AudioKind.SHORT_REMINDER,
+            shortKind = shortKind,
+            owner = SakinahAudioCoordinator.OWNER_REMINDER_SERVICE
+        )
+        if (decision == StartDecision.SUPPRESS) {
+            Timber.i("ReminderAudioService suppressed (%s / %s) by SakinahAudioCoordinator", tag, shortKind)
+            if (shortKind == ShortKind.PRE_PRAYER && !suppressAlert) {
+                postAlertNotification(title, bodyText, accentColor, tag, type, prayer)
+            }
+            stopAndSelf()
+            return
+        }
+
         acquireWakeLock(timeoutMs.coerceAtLeast(WAKE_LOCK_TIMEOUT_MS))
         if (!suppressAlert) {
             postAlertNotification(title, bodyText, accentColor, tag, type, prayer)
@@ -216,12 +256,19 @@ class ReminderAudioService : Service() {
                     .getOrDefault(DEFAULT_REMINDER_VOLUME)
                     .coerceIn(0f, 1f)
 
-                val audioAttributes = AudioAttributes.Builder()
-                    .setUsage(audioUsage)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
+                val audioAttributes = SakinahAudioCoordinator.buildAudioAttributes(
+                    kind = AudioKind.SHORT_REMINDER,
+                    usageOverride = audioUsage,
+                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH
+                )
 
-                requestAudioFocus(audioAttributes, audioUsage)
+                audioCoordinator.requestAudioFocus(
+                    kind = AudioKind.SHORT_REMINDER,
+                    owner = SakinahAudioCoordinator.OWNER_REMINDER_SERVICE,
+                    usageOverride = audioUsage,
+                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
+                    listener = audioFocusListener
+                )
 
                 player = MediaPlayer().apply {
                     setAudioAttributes(audioAttributes)
@@ -313,49 +360,6 @@ class ReminderAudioService : Service() {
         }
     }
 
-    private fun requestAudioFocus(
-        audioAttributes: AudioAttributes,
-        audioUsage: Int = AudioAttributes.USAGE_ALARM
-    ) {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                .setAudioAttributes(audioAttributes)
-                .setAcceptsDelayedFocusGain(false)
-                .setOnAudioFocusChangeListener { }
-                .build()
-            audioFocusRequest = request
-            runCatching { audioManager.requestAudioFocus(request) }
-        } else {
-            val legacyStream = if (audioUsage == AudioAttributes.USAGE_MEDIA) {
-                AudioManager.STREAM_MUSIC
-            } else {
-                AudioManager.STREAM_ALARM
-            }
-            @Suppress("DEPRECATION")
-            runCatching {
-                audioManager.requestAudioFocus(
-                    null,
-                    legacyStream,
-                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
-                )
-            }
-        }
-    }
-
-    private fun abandonAudioFocus() {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val request = audioFocusRequest
-            audioFocusRequest = null
-            if (request != null) {
-                runCatching { audioManager.abandonAudioFocusRequest(request) }
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            runCatching { audioManager.abandonAudioFocus(null) }
-        }
-    }
 
     private fun postAlertNotification(
         title: String,
@@ -450,6 +454,7 @@ class ReminderAudioService : Service() {
 
     private fun releaseResources() {
         isActive.set(false)
+        linkedCancelNotificationId = -1
         timeoutJob?.cancel()
         timeoutJob = null
         playbackJob?.cancel()
@@ -463,7 +468,10 @@ class ReminderAudioService : Service() {
             runCatching { player.release() }
         }
 
-        abandonAudioFocus()
+        audioCoordinator.onFinished(
+            kind = AudioKind.SHORT_REMINDER,
+            owner = SakinahAudioCoordinator.OWNER_REMINDER_SERVICE
+        )
 
         val lock = wakeLock
         wakeLock = null
@@ -490,6 +498,8 @@ class ReminderAudioService : Service() {
         const val ACTION_PLAY_REMINDER = "com.logicart.sakinah.action.PLAY_REMINDER"
         const val ACTION_PLAY_ASSET = "com.logicart.sakinah.action.PLAY_ASSET"
         const val ACTION_STOP = "com.logicart.sakinah.action.STOP_REMINDER"
+        const val ACTION_PRE_PRAYER_STOP_REQUESTED =
+            "com.logicart.sakinah.action.PRE_PRAYER_STOP_REQUESTED"
 
         const val EXTRA_TYPE = "extra_type"
         const val EXTRA_PRAYER = "extra_prayer"
@@ -501,6 +511,8 @@ class ReminderAudioService : Service() {
         const val EXTRA_TIMEOUT_MS = "extra_timeout_ms"
         const val EXTRA_AUDIO_USAGE = "extra_audio_usage"
         const val EXTRA_SUPPRESS_ALERT_NOTIFICATION = "extra_suppress_alert_notification"
+        const val EXTRA_CANCEL_NOTIFICATION_ID = "extra_cancel_notification_id"
+        const val EXTRA_NOTIFY_PRE_PRAYER_STOP = "extra_notify_pre_prayer_stop"
 
         const val TYPE_SALAWAT = "SALAWAT"
         const val TYPE_PREP = "PREP"
@@ -552,7 +564,8 @@ class ReminderAudioService : Service() {
             tag: String,
             suppressAlertNotification: Boolean = false,
             timeoutMs: Long = DEFAULT_TIMEOUT_MS,
-            audioUsage: Int = AudioAttributes.USAGE_ALARM
+            audioUsage: Int = AudioAttributes.USAGE_ALARM,
+            cancelNotificationId: Int = -1
         ): Intent {
             return Intent(context, ReminderAudioService::class.java).apply {
                 action = ACTION_PLAY_ASSET
@@ -564,12 +577,23 @@ class ReminderAudioService : Service() {
                 putExtra(EXTRA_SUPPRESS_ALERT_NOTIFICATION, suppressAlertNotification)
                 putExtra(EXTRA_TIMEOUT_MS, timeoutMs)
                 putExtra(EXTRA_AUDIO_USAGE, audioUsage)
+                if (cancelNotificationId > 0) {
+                    putExtra(EXTRA_CANCEL_NOTIFICATION_ID, cancelNotificationId)
+                }
             }
         }
 
-        fun stopIntent(context: Context): Intent {
+        fun stopIntent(
+            context: Context,
+            cancelNotificationId: Int = -1,
+            notifyPrePrayerStop: Boolean = false
+        ): Intent {
             return Intent(context, ReminderAudioService::class.java).apply {
                 action = ACTION_STOP
+                if (cancelNotificationId > 0) {
+                    putExtra(EXTRA_CANCEL_NOTIFICATION_ID, cancelNotificationId)
+                }
+                putExtra(EXTRA_NOTIFY_PRE_PRAYER_STOP, notifyPrePrayerStop)
             }
         }
 

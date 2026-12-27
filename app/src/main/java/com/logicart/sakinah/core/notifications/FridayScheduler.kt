@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import com.logicart.sakinah.core.audio.AdhanPlayerService
 import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
+import com.logicart.sakinah.core.audio.ShortKind
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerEngine
@@ -298,6 +299,7 @@ class FridayAlarmReceiver : BroadcastReceiver() {
                                     context = context,
                                     assetPath = KAHF_ASSET_PATH,
                                     volume = volume,
+                                    shortKind = ShortKind.OTHER,
                                     onComplete = { finishOnce() }
                                 )
                             }

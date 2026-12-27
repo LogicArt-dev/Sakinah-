@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.PlaybackParams
@@ -61,10 +60,12 @@ class RuqyahPlayerService : Service() {
     @Inject
     lateinit var settingsRepository: SettingsRepository
 
+    @Inject
+    lateinit var audioCoordinator: SakinahAudioCoordinator
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
     private var mediaSession: MediaSessionCompat? = null
-    private var audioFocusRequest: AudioFocusRequest? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var progressJob: Job? = null
     private var sleepTimerJob: Job? = null
@@ -95,7 +96,7 @@ class RuqyahPlayerService : Service() {
         when (intent?.action ?: ACTION_PLAY) {
             ACTION_STOP -> {
                 savePositionAsync()
-                stopAndSelf()
+                stopAndSelf(userStopped = true)
                 return START_NOT_STICKY
             }
             ACTION_PAUSE -> {
@@ -133,6 +134,15 @@ class RuqyahPlayerService : Service() {
             ACTION_PLAY -> {
                 if (!hasRuqyahAsset(this)) {
                     _state.value = _state.value.copy(assetAvailable = false, isPlaying = false)
+                    stopAndSelf()
+                    return START_NOT_STICKY
+                }
+                val decision = audioCoordinator.requestStart(
+                    kind = AudioKind.RUQYAH,
+                    owner = SakinahAudioCoordinator.OWNER_RUQYAH
+                )
+                if (decision == StartDecision.SUPPRESS) {
+                    Timber.i("Ruqyah ACTION_PLAY blocked because Adhan is active")
                     stopAndSelf()
                     return START_NOT_STICKY
                 }
@@ -188,11 +198,18 @@ class RuqyahPlayerService : Service() {
                     return@launch
                 }
 
-                val attrs = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
-                requestAudioFocus(attrs)
+                val attrs = SakinahAudioCoordinator.buildAudioAttributes(
+                    kind = AudioKind.RUQYAH,
+                    usageOverride = AudioAttributes.USAGE_MEDIA,
+                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH
+                )
+                audioCoordinator.requestAudioFocus(
+                    kind = AudioKind.RUQYAH,
+                    owner = SakinahAudioCoordinator.OWNER_RUQYAH,
+                    usageOverride = AudioAttributes.USAGE_MEDIA,
+                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
+                    listener = audioFocusListener
+                )
 
                 val initialLoop = saved?.loopEnabled ?: _state.value.loopEnabled
                 val initialSpeed = (saved?.playbackSpeed ?: _state.value.speed).coerceIn(0.75f, 1.5f)
@@ -262,12 +279,35 @@ class RuqyahPlayerService : Service() {
             _state.value = _state.value.copy(isPlaying = false, isPaused = true, positionMs = pos)
             savePositionAsync(pos)
             updateSessionAndNotification(isPlaying = false)
+            audioCoordinator.onRuqyahPaused(owner = SakinahAudioCoordinator.OWNER_RUQYAH)
         }
     }
 
     private fun resumeOrStart() {
         val player = mediaPlayer
+        val decision = audioCoordinator.requestStart(
+            kind = AudioKind.RUQYAH,
+            owner = SakinahAudioCoordinator.OWNER_RUQYAH
+        )
+        if (decision == StartDecision.SUPPRESS) {
+            Timber.i("Ruqyah ACTION_RESUME blocked because Adhan is active")
+            if (player != null && _state.value.isPaused) {
+                promoteToForeground(isPlaying = false)
+                return
+            }
+            stopAndSelf()
+            return
+        }
         if (player != null && _state.value.isPaused) {
+            promoteToForeground(isPlaying = true)
+            audioCoordinator.requestAudioFocus(
+                kind = AudioKind.RUQYAH,
+                owner = SakinahAudioCoordinator.OWNER_RUQYAH,
+                usageOverride = AudioAttributes.USAGE_MEDIA,
+                contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
+                listener = audioFocusListener
+            )
+            runCatching { player.setVolume(1.0f, 1.0f) }
             runCatching { player.start() }
             _state.value = _state.value.copy(isPlaying = true, isPaused = false)
             updateSessionAndNotification(isPlaying = true)
@@ -473,35 +513,6 @@ class RuqyahPlayerService : Service() {
         }
     }
 
-    private fun requestAudioFocus(attrs: AudioAttributes) {
-        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(attrs)
-                .setOnAudioFocusChangeListener(audioFocusListener)
-                .build()
-            audioFocusRequest = req
-            runCatching { am.requestAudioFocus(req) }
-        } else {
-            @Suppress("DEPRECATION")
-            runCatching {
-                am.requestAudioFocus(audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
-            }
-        }
-    }
-
-    private fun abandonAudioFocus() {
-        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val req = audioFocusRequest
-            audioFocusRequest = null
-            if (req != null) runCatching { am.abandonAudioFocusRequest(req) }
-        } else {
-            @Suppress("DEPRECATION")
-            runCatching { am.abandonAudioFocus(audioFocusListener) }
-        }
-    }
-
     private fun acquireWakeLock() {
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
         val lock = wakeLock ?: pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sakinah:ruqyah").apply {
@@ -521,12 +532,16 @@ class RuqyahPlayerService : Service() {
         }
     }
 
-    private fun stopAndSelf() {
+    private fun stopAndSelf(userStopped: Boolean = false) {
         progressJob?.cancel()
         sleepTimerJob?.cancel()
         prepareJob?.cancel()
         releasePlayerOnly()
-        abandonAudioFocus()
+        audioCoordinator.onFinished(
+            kind = AudioKind.RUQYAH,
+            owner = SakinahAudioCoordinator.OWNER_RUQYAH,
+            userStopped = userStopped
+        )
         wakeLock?.let { runCatching { if (it.isHeld) it.release() } }
         wakeLock = null
         _state.value = _state.value.copy(
@@ -544,7 +559,10 @@ class RuqyahPlayerService : Service() {
         sleepTimerJob?.cancel()
         prepareJob?.cancel()
         releasePlayerOnly()
-        abandonAudioFocus()
+        audioCoordinator.onFinished(
+            kind = AudioKind.RUQYAH,
+            owner = SakinahAudioCoordinator.OWNER_RUQYAH
+        )
         wakeLock?.let { runCatching { if (it.isHeld) it.release() } }
         wakeLock = null
         mediaSession?.release()

@@ -114,22 +114,18 @@ class HomeViewModel @Inject constructor(
         val next = prayerEngine.nextPrayer(lat, lng, now, method, madhab)
         val todayName = NamesOfAllahLoader.todayName(context, now.dayOfYear)
 
-        val hijriYear = IslamicDateHelper.hijriYear(today, prefs.hijriOffset)
+        val hijriOffset = 0
+        val hijriYear = IslamicDateHelper.hijriYear(today, hijriOffset)
         val occasionState = OccasionEngine.detect(
             date = today,
-            hijriOffset = prefs.hijriOffset,
-            prefs = prefs.occasionPrefs,
-            manualRamadanForce = prefs.ramadanManualForce
+            hijriOffset = hijriOffset,
+            prefs = OccasionPrefs(),
+            manualRamadanForce = false
         )
         val isEid = occasionState.primaryOccasion == Occasion.EID_FITR ||
             occasionState.primaryOccasion == Occasion.EID_ADHA
 
-        val isRamadanActive = !isEid && settingsRepository.isRamadanModeActive(
-            auto = prefs.ramadanAuto,
-            manualForce = prefs.ramadanManualForce,
-            hijriOffset = prefs.hijriOffset,
-            date = today
-        )
+        val isRamadanActive = !isEid && IslamicDateHelper.isRamadan(today, hijriOffset)
 
         var ramadanDay = 1
         var isFastingNow = false
@@ -139,11 +135,7 @@ class HomeViewModel @Inject constructor(
         var imsakRemaining: Duration? = null
 
         if (isRamadanActive) {
-            ramadanDay = if (IslamicDateHelper.isRamadan(today, prefs.hijriOffset)) {
-                IslamicDateHelper.hijriDayOfMonth(today, prefs.hijriOffset)
-            } else {
-                1
-            }
+            ramadanDay = IslamicDateHelper.hijriDayOfMonth(today, hijriOffset)
             val tomorrowTimes = prayerEngine.calculate(lat, lng, today.plusDays(1), method, madhab)
             val todayImsak = times.fajr.minusMinutes(prefs.imsakMinutesBefore.toLong())
             val tomorrowImsak = tomorrowTimes.fajr.minusMinutes(prefs.imsakMinutesBefore.toLong())
@@ -162,11 +154,11 @@ class HomeViewModel @Inject constructor(
             now = now,
             todayName = todayName,
             locationName = locName,
-            hijriDayOffset = prefs.hijriOffset,
+            hijriDayOffset = hijriOffset,
             hijriYear = hijriYear,
-            showCalendarOnHome = prefs.showCalendarOnHome,
+            showCalendarOnHome = true,
             occasionState = occasionState,
-            seasonalAnimationsEnabled = prefs.occasionPrefs.animationsEnabled,
+            seasonalAnimationsEnabled = true,
             isRamadanActive = isRamadanActive,
             ramadanDayNumber = ramadanDay,
             isFastingNow = isFastingNow,

@@ -9,7 +9,9 @@ import androidx.core.content.ContextCompat
 import com.logicart.sakinah.core.audio.AdhanPlayerService
 import com.logicart.sakinah.core.audio.AdhanPostActionHandler
 import com.logicart.sakinah.core.audio.ReminderAudioService
+import com.logicart.sakinah.core.audio.SakinahAudioCoordinator
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
+import com.logicart.sakinah.core.audio.ShortKind
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -97,6 +99,7 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                         context = context,
                                         assetPath = asset,
                                         volume = volume,
+                                        shortKind = ShortKind.OTHER,
                                         onComplete = { finishOnce() }
                                     )
                                 }
@@ -108,23 +111,29 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                 prayerNotifier.notifyRamadanIftar()
                             }
                             if (settingsRepository.isRamadanIftarCannonEnabled()) {
-                                val startedService = startLongAudioServiceSafe(
-                                    context = context,
-                                    type = ReminderAudioService.TYPE_CANNON,
-                                    prayer = "IFTAR"
-                                )
-                                if (!startedService) {
-                                    val asset = ReminderAudioService.resolveAssetPath(
+                                val audioAllowed = SakinahAudioCoordinator.getIfInitialized()
+                                    ?.preCheckShortStart(ShortKind.OTHER)
+                                    ?: !AdhanPlayerService.playbackState.value.isPlaying
+                                if (audioAllowed) {
+                                    val startedService = startLongAudioServiceSafe(
+                                        context = context,
                                         type = ReminderAudioService.TYPE_CANNON,
                                         prayer = "IFTAR"
                                     )
-                                    if (asset != null) {
-                                        asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
-                                            context = context,
-                                            assetPath = asset,
-                                            volume = volume,
-                                            onComplete = { finishOnce() }
+                                    if (!startedService) {
+                                        val asset = ReminderAudioService.resolveAssetPath(
+                                            type = ReminderAudioService.TYPE_CANNON,
+                                            prayer = "IFTAR"
                                         )
+                                        if (asset != null) {
+                                            asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
+                                                context = context,
+                                                assetPath = asset,
+                                                volume = volume,
+                                                shortKind = ShortKind.OTHER,
+                                                onComplete = { finishOnce() }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -132,8 +141,10 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
 
                         RamadanScheduler.RamadanEventType.IFTAR_DUA -> {
                             val todayIso = LocalDate.now().toString()
-                            val adhanPlaying = AdhanPlayerService.playbackState.value.isPlaying
-                            if (!adhanPlaying &&
+                            val audioAllowed = SakinahAudioCoordinator.getIfInitialized()
+                                ?.preCheckShortStart(ShortKind.OTHER)
+                                ?: !AdhanPlayerService.playbackState.value.isPlaying
+                            if (audioAllowed &&
                                 settingsRepository.isRamadanIftarDuaEnabled() &&
                                 settingsRepository.getRamadanIftarDuaPlayedDate() != todayIso
                             ) {
@@ -150,6 +161,7 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                         context = context,
                                         assetPath = asset,
                                         volume = volume,
+                                        shortKind = ShortKind.OTHER,
                                         onComplete = { finishOnce() }
                                     )
                                 }
@@ -168,6 +180,7 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                         context = context,
                                         assetPath = asset,
                                         volume = volume,
+                                        shortKind = ShortKind.OTHER,
                                         onComplete = { finishOnce() }
                                     )
                                 }
@@ -208,17 +221,19 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                         }
 
                         RamadanScheduler.RamadanEventType.TAWASHIH_FAJR -> {
-                            if (settingsRepository.isRamadanTawashihFajrEnabled() &&
-                                !AdhanPlayerService.playbackState.value.isPlaying
-                            ) {
+                            val audioAllowed = SakinahAudioCoordinator.getIfInitialized()
+                                ?.preCheckShortStart(ShortKind.OTHER)
+                                ?: !AdhanPlayerService.playbackState.value.isPlaying
+                            if (settingsRepository.isRamadanTawashihFajrEnabled() && audioAllowed) {
                                 adhanPostActionHandler.startTawashihService("FAJR")
                             }
                         }
 
                         RamadanScheduler.RamadanEventType.TAWASHIH_MAGHRIB -> {
-                            if (settingsRepository.isRamadanTawashihMaghribEnabled() &&
-                                !AdhanPlayerService.playbackState.value.isPlaying
-                            ) {
+                            val audioAllowed = SakinahAudioCoordinator.getIfInitialized()
+                                ?.preCheckShortStart(ShortKind.OTHER)
+                                ?: !AdhanPlayerService.playbackState.value.isPlaying
+                            if (settingsRepository.isRamadanTawashihMaghribEnabled() && audioAllowed) {
                                 adhanPostActionHandler.startTawashihService("MAGHRIB")
                             }
                         }
