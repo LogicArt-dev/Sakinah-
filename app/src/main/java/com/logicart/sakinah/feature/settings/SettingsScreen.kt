@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.AlarmOn
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Info
@@ -109,7 +108,6 @@ import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.core.location.CitiesLoader
 import com.logicart.sakinah.core.notifications.ExactAlarmHelper
-import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.PowerReliabilityHelper
 import com.logicart.sakinah.core.notifications.PrayerColors
 import com.logicart.sakinah.core.prayer.PrayerName
@@ -155,8 +153,6 @@ fun SettingsScreen(
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
     val adhanVolume by viewModel.adhanVolume.collectAsStateWithLifecycle()
     val allPerPrayerSettings by viewModel.allPerPrayerSettings.collectAsStateWithLifecycle()
-    val focusModeEnabled by viewModel.focusModeEnabled.collectAsStateWithLifecycle()
-    val focusModeDurationMinutes by viewModel.focusModeDurationMinutes.collectAsStateWithLifecycle()
     val dailyDhikrEnabled by viewModel.dailyDhikrEnabled.collectAsStateWithLifecycle()
     val dailyDhikrHour by viewModel.dailyDhikrHour.collectAsStateWithLifecycle()
     val dailyDhikrMinute by viewModel.dailyDhikrMinute.collectAsStateWithLifecycle()
@@ -189,8 +185,6 @@ fun SettingsScreen(
     val isArabic = isArabicLocale()
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showVolumeSheet by remember { mutableStateOf(false) }
-    var showFocusPermissionDialog by remember { mutableStateOf(false) }
-    var showFocusDurationSheet by remember { mutableStateOf(false) }
     var showDhikrTimeDialog by remember { mutableStateOf(false) }
     var showReliabilityDialog by remember { mutableStateOf(false) }
     var showSalawatIntervalSheet by remember { mutableStateOf(false) }
@@ -922,46 +916,6 @@ fun SettingsScreen(
                 )
             }
 
-            // Item A: Focus Mode
-            item {
-                SettingsSwitchRow(
-                    icon = Icons.Outlined.DoNotDisturbOn,
-                    accent = tokens.accentSuccess,
-                    title = stringResource(R.string.settings_focus_mode),
-                    subtitle = stringResource(R.string.settings_focus_mode_subtitle),
-                    checked = focusModeEnabled,
-                    enabled = true,
-                    showComingSoonBadge = false,
-                    testTag = "settings_focus_mode_item",
-                    switchTestTag = "settings_focus_mode_switch",
-                    onCheckedChange = { wantEnabled ->
-                        if (!wantEnabled) {
-                            viewModel.setFocusModeEnabled(false)
-                        } else if (!FocusModeHelper.hasPermission(context)) {
-                            showFocusPermissionDialog = true
-                        } else {
-                            viewModel.setFocusModeEnabled(true)
-                        }
-                    }
-                )
-            }
-            // Item B: Focus Mode Duration
-            if (focusModeEnabled) {
-                item {
-                    SettingsItemRow(
-                        icon = Icons.Outlined.Timer,
-                        accent = tokens.accentSuccess,
-                        title = stringResource(R.string.settings_focus_mode_duration),
-                        trailingText = stringResource(
-                            R.string.settings_focus_mode_duration_value,
-                            focusModeDurationMinutes
-                        ),
-                        showChevron = true,
-                        testTag = "settings_focus_mode_duration_item",
-                        onClick = { showFocusDurationSheet = true }
-                    )
-                }
-            }
             // Item D: Daily Dhikr
             item {
                 SettingsSwitchRow(
@@ -1220,21 +1174,6 @@ fun SettingsScreen(
             currentVolume = adhanVolume,
             onConfirm = { viewModel.setAdhanVolume(it) },
             onDismiss = { showVolumeSheet = false }
-        )
-    }
-
-    if (showFocusPermissionDialog) {
-        FocusModePermissionDialog(
-            onOpenSettings = { FocusModeHelper.openPermissionSettings(context) },
-            onDismiss = { showFocusPermissionDialog = false }
-        )
-    }
-
-    if (showFocusDurationSheet) {
-        FocusModeDurationBottomSheet(
-            selectedMinutes = focusModeDurationMinutes,
-            onSelect = { viewModel.setFocusModeDuration(it) },
-            onDismiss = { showFocusDurationSheet = false }
         )
     }
 

@@ -172,4 +172,7 @@ object PreferenceKeys {
     val DIAG_LAST_PREP_PRAYER = stringPreferencesKey("diag_last_prep_prayer")
     val DIAG_LAST_SALAWAT_TRIGGER_MS = longPreferencesKey("diag_last_salawat_trigger_ms")
     val DIAG_LAST_ALARM_ERROR = stringPreferencesKey("diag_last_alarm_error")
+
+    // Phase 38: Pre-Prayer non-repeating content rotation indices
+    val PRE_PRAYER_LAST_INDICES_JSON = stringPreferencesKey("pre_prayer_last_indices_json")
 }

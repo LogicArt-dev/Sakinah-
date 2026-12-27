@@ -1274,4 +1274,60 @@ class SettingsRepository @Inject constructor(
             prefs[PreferenceKeys.DIAG_LAST_ALARM_ERROR] = message.take(240)
         }
     }
+
+    // Phase 38: Persisted non-repeating rotation per prayer per category
+    suspend fun nextPrePrayerSelection(
+        prayerKey: String,
+        entry: com.logicart.sakinah.core.notifications.PrePrayerEntry,
+        randomSeed: Int = (System.currentTimeMillis() and 0xFFFF).toInt()
+    ): com.logicart.sakinah.core.notifications.PrePrayerSelection {
+        val loader = com.logicart.sakinah.core.notifications.PrePrayerContentLoader
+        val verseCount = entry.effectiveVerses().size
+        val hadithCount = entry.effectiveHadiths().size
+        val duaCount = entry.effectiveDuas().size
+        val dhikrCount = entry.effectiveAdhkar().size
+        val nudgeCount = entry.effectiveNudges().size
+
+        var result = com.logicart.sakinah.core.notifications.PrePrayerSelection()
+        dataStore.edit { prefs ->
+            val raw = prefs[PreferenceKeys.PRE_PRAYER_LAST_INDICES_JSON].orEmpty()
+            val map = runCatching {
+                json.decodeFromString<Map<String, Int>>(raw).toMutableMap()
+            }.getOrElse { mutableMapOf() }
+
+            val vKey = "$prayerKey:verse"
+            val hKey = "$prayerKey:hadith"
+            val dKey = "$prayerKey:dua"
+            val zKey = "$prayerKey:dhikr"
+            val nKey = "$prayerKey:nudge"
+
+            val nextV = loader.nextRotatedIndex(map[vKey] ?: -1, verseCount, stepOffset = 1 + (randomSeed and 3))
+            val nextH = loader.nextRotatedIndex(map[hKey] ?: -1, hadithCount, stepOffset = 1 + ((randomSeed shr 2) and 3))
+            val nextD = loader.nextRotatedIndex(map[dKey] ?: -1, duaCount, stepOffset = 1 + ((randomSeed shr 4) and 2))
+            val nextZ = loader.nextRotatedIndex(map[zKey] ?: -1, dhikrCount, stepOffset = 1)
+            val nextN = loader.nextRotatedIndex(map[nKey] ?: -1, nudgeCount, stepOffset = 1)
+
+            map[vKey] = nextV
+            map[hKey] = nextH
+            map[dKey] = nextD
+            map[zKey] = nextZ
+            map[nKey] = nextN
+
+            prefs[PreferenceKeys.PRE_PRAYER_LAST_INDICES_JSON] = json.encodeToString(
+                kotlinx.serialization.builtins.MapSerializer(
+                    kotlinx.serialization.serializer<String>(),
+                    kotlinx.serialization.serializer<Int>()
+                ),
+                map
+            )
+            result = com.logicart.sakinah.core.notifications.PrePrayerSelection(
+                verseIndex = nextV,
+                hadithIndex = nextH,
+                duaIndex = nextD,
+                dhikrIndex = nextZ,
+                nudgeIndex = nextN
+            )
+        }
+        return result
+    }
 }

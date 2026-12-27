@@ -114,12 +114,6 @@ class SettingsViewModel @Inject constructor(
                 PerPrayerSettings.CONFIGURABLE_PRAYERS.associateWith { PerPrayerSettings() }
             )
 
-    val focusModeEnabled: StateFlow<Boolean> = settingsRepository.focusModeEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    val focusModeDurationMinutes: StateFlow<Int> = settingsRepository.focusModeDurationMinutes
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 15)
-
     val dailyDhikrEnabled: StateFlow<Boolean> = settingsRepository.dailyDhikrEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
@@ -311,20 +305,6 @@ class SettingsViewModel @Inject constructor(
     fun setAdhanVolume(volume: Float) {
         viewModelScope.launch {
             settingsRepository.setAdhanVolume(volume.coerceIn(0f, 1f))
-        }
-    }
-
-    fun setFocusModeEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setFocusModeEnabled(enabled)
-            focusModeScheduler.rescheduleAll()
-        }
-    }
-
-    fun setFocusModeDuration(minutes: Int) {
-        viewModelScope.launch {
-            settingsRepository.setFocusModeDurationMinutes(minutes)
-            focusModeScheduler.rescheduleAll()
         }
     }
 

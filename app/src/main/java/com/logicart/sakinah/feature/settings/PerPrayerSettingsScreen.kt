@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MusicNote
@@ -57,6 +58,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,18 +69,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.audio.AdhanAudioPolicy
 import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.PrayerColors
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.ui.SakinahCard
@@ -105,9 +112,24 @@ fun PerPrayerSettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val importErrorText = stringResource(R.string.per_prayer_custom_import_error)
 
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var hasDndPermission by remember { mutableStateOf(FocusModeHelper.hasPermission(context)) }
     var showPreMinutesSheet by remember { mutableStateOf(false) }
     var showDuaDelaySheet by remember { mutableStateOf(false) }
     var showIqamahMinutesSheet by remember { mutableStateOf(false) }
+    var showFocusPermissionDialog by remember { mutableStateOf(false) }
+    var showFocusDurationSheet by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasDndPermission = FocusModeHelper.hasPermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val customAudioLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -953,6 +975,155 @@ fun PerPrayerSettingsScreen(
                         }
                     }
                 }
+
+                // ═══ CARD 6: FOCUS MODE (DO NOT DISTURB) ═══
+                item {
+                    SakinahCard(
+                        showPattern = false,
+                        accentBorderColor = prayerColor.copy(alpha = 0.36f)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SakinahIconBadge(
+                                    icon = Icons.Outlined.DoNotDisturbOn,
+                                    tint = prayerColor,
+                                    size = 40.dp,
+                                    iconSize = 20.dp
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.per_prayer_focus_mode_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.textPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.per_prayer_focus_mode_subtitle, prayerLabel),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = tokens.textSecondary
+                                    )
+                                }
+                                Switch(
+                                    checked = settings.focusModeEnabled && hasDndPermission,
+                                    onCheckedChange = { wantEnabled ->
+                                        if (!wantEnabled) {
+                                            viewModel.setFocusModeEnabled(false)
+                                        } else if (!FocusModeHelper.hasPermission(context)) {
+                                            hasDndPermission = false
+                                            viewModel.setFocusModeEnabled(false)
+                                            showFocusPermissionDialog = true
+                                        } else {
+                                            hasDndPermission = true
+                                            viewModel.setFocusModeEnabled(true)
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("per_prayer_focus_mode_switch")
+                                )
+                            }
+
+                            AnimatedVisibility(visible = settings.focusModeEnabled) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    HorizontalDivider(color = tokens.cardBorder)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { showFocusDurationSheet = true }
+                                            .padding(horizontal = 4.dp, vertical = 6.dp)
+                                            .testTag("per_prayer_focus_duration_item"),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Timer,
+                                            contentDescription = null,
+                                            tint = prayerColor,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = stringResource(R.string.settings_focus_mode_duration),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = tokens.textPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = prayerColor.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, prayerColor.copy(alpha = 0.4f))
+                                        ) {
+                                            Text(
+                                                text = stringResource(
+                                                    R.string.settings_focus_mode_duration_value,
+                                                    settings.focusModeDurationMinutes
+                                                ),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = prayerColor,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (hasDndPermission) {
+                                            prayerColor.copy(alpha = 0.08f)
+                                        } else {
+                                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                                        },
+                                        border = BorderStroke(
+                                            0.75.dp,
+                                            if (hasDndPermission) prayerColor.copy(alpha = 0.28f)
+                                            else MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .then(
+                                                if (!hasDndPermission) {
+                                                    Modifier.clickable { showFocusPermissionDialog = true }
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Info,
+                                                contentDescription = null,
+                                                tint = if (hasDndPermission) prayerColor else MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(
+                                                    if (hasDndPermission) R.string.per_prayer_focus_mode_note
+                                                    else R.string.per_prayer_focus_mode_permission_missing
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = tokens.textPrimary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -988,6 +1159,21 @@ fun PerPrayerSettingsScreen(
             onSelect = { viewModel.setDuaAfterDelayMinutes(it) },
             onDismiss = { showDuaDelaySheet = false },
             zeroLabel = stringResource(R.string.post_prayer_dua_delay_immediate)
+        )
+    }
+
+    if (showFocusPermissionDialog) {
+        FocusModePermissionDialog(
+            onOpenSettings = { FocusModeHelper.openPermissionSettings(context) },
+            onDismiss = { showFocusPermissionDialog = false }
+        )
+    }
+
+    if (showFocusDurationSheet) {
+        FocusModeDurationBottomSheet(
+            selectedMinutes = settings.focusModeDurationMinutes,
+            onSelect = { viewModel.setFocusModeDurationMinutes(it) },
+            onDismiss = { showFocusDurationSheet = false }
         )
     }
 }

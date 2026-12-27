@@ -44,9 +44,14 @@ class FocusModeScheduler @Inject constructor(
 
             cancelAllLocked(manager, cancelEndAlarm)
 
-            val enabled = settingsRepository.isFocusModeEnabled()
-            if (!enabled) return@withLock
-            if (!FocusModeHelper.hasPermission(context)) return@withLock
+            val perPrayerConfigs = basePrayerCodes.keys.associateWith { prayer ->
+                settingsRepository.getPerPrayerSettings(prayer)
+            }
+            if (perPrayerConfigs.values.none { it.focusModeEnabled }) return@withLock
+            if (!FocusModeHelper.hasPermission(context)) {
+                Timber.i("Focus Mode enabled for one or more prayers, but DND policy access is not granted")
+                return@withLock
+            }
 
             val method = settingsRepository.getCurrentMethod()
             val madhab = settingsRepository.getCurrentMadhab()
@@ -58,8 +63,8 @@ class FocusModeScheduler @Inject constructor(
             val today = now.toLocalDate()
 
             var scheduled = 0
-            for (dayOffset in 0L..1L) {
-                val date = today.plusDays(dayOffset)
+            for (dayOffset in 0 until SCHEDULE_DAYS_AHEAD) {
+                val date = today.plusDays(dayOffset.toLong())
                 val times = prayerEngine.calculate(lat, lng, date, method, madhab)
                 val prayers = listOf(
                     PrayerName.FAJR to times.fajr,
@@ -69,12 +74,15 @@ class FocusModeScheduler @Inject constructor(
                     PrayerName.ISHA to times.isha
                 )
                 for ((prayer, time) in prayers) {
+                    val config = perPrayerConfigs[prayer] ?: continue
+                    if (!config.focusModeEnabled) continue
                     if (!time.isAfter(now)) continue
-                    scheduleStart(manager, prayer, time, dayOffset.toInt())
+                    val durationMinutes = config.focusModeDurationMinutes.coerceIn(5, 60)
+                    scheduleStart(manager, prayer, time, dayOffset, durationMinutes)
                     scheduled++
                 }
             }
-            Timber.d("Scheduled %d Focus Mode start alarms", scheduled)
+            Timber.d("Scheduled %d per-prayer Focus Mode start alarms", scheduled)
         }
     }
 
@@ -82,15 +90,16 @@ class FocusModeScheduler @Inject constructor(
         manager: AlarmManager,
         prayer: PrayerName,
         time: LocalDateTime,
-        dayOffset: Int
+        dayOffset: Int,
+        durationMinutes: Int
     ) {
         val baseCode = basePrayerCodes[prayer] ?: return
-        // Use distinct request codes per day (today: 4001..4005, tomorrow: 4011..4015)
-        // so tomorrow's alarm does not overwrite today's pending alarm.
+        // Distinct request codes per prayer & day (4001..4065) so future days never overwrite earlier alarms.
         val requestCode = baseCode + (dayOffset * 10)
         val millis = time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val intent = Intent(context, FocusModeStartReceiver::class.java).apply {
             putExtra(FocusModeStartReceiver.EXTRA_PRAYER_NAME, prayer.name)
+            putExtra(FocusModeStartReceiver.EXTRA_DURATION_MINUTES, durationMinutes)
         }
         val pi = PendingIntent.getBroadcast(
             context,
@@ -107,7 +116,7 @@ class FocusModeScheduler @Inject constructor(
     }
 
     private fun cancelAllLocked(manager: AlarmManager, cancelEndAlarm: Boolean) {
-        for (dayOffset in 0..1) {
+        for (dayOffset in 0 until SCHEDULE_DAYS_AHEAD) {
             for (baseCode in basePrayerCodes.values) {
                 val requestCode = baseCode + (dayOffset * 10)
                 val intent = Intent(context, FocusModeStartReceiver::class.java)
@@ -144,7 +153,7 @@ class FocusModeScheduler @Inject constructor(
      */
     fun scheduleEnd(durationMinutes: Int) {
         val manager = alarmManager ?: return
-        val endTime = LocalDateTime.now().plusMinutes(durationMinutes.toLong())
+        val endTime = LocalDateTime.now().plusMinutes(durationMinutes.coerceAtLeast(1).toLong())
         val millis = endTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val intent = Intent(context, FocusModeEndReceiver::class.java)
         val pi = PendingIntent.getBroadcast(
@@ -172,6 +181,7 @@ class FocusModeScheduler @Inject constructor(
     }
 
     companion object {
+        const val SCHEDULE_DAYS_AHEAD = 7
         private const val END_REQUEST_CODE = 4100
         private const val SHOW_INTENT_REQUEST_CODE = 4199
     }

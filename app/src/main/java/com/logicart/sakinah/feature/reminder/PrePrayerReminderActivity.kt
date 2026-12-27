@@ -11,9 +11,24 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,18 +50,23 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -60,10 +80,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -92,10 +116,12 @@ import com.logicart.sakinah.core.design.PureWhite
 import com.logicart.sakinah.core.design.QuranFontFamily
 import com.logicart.sakinah.core.design.SakinahGold
 import com.logicart.sakinah.core.design.SakinahTheme
+import com.logicart.sakinah.core.design.SignalLime
 import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.core.notifications.PrayerNotifier
 import com.logicart.sakinah.core.notifications.PrePrayerContentLoader
 import com.logicart.sakinah.core.notifications.PrePrayerEntry
+import com.logicart.sakinah.core.notifications.PrePrayerSelection
 import com.logicart.sakinah.core.ui.isArabicLocale
 import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
@@ -141,6 +167,13 @@ class PrePrayerReminderActivity : AppCompatActivity() {
             val entry = remember(args.prayerName, args.isFriday) {
                 PrePrayerContentLoader.getEntry(this, args.prayerName, args.isFriday)
             }
+            var selection by remember(args.prayerName, args.isFriday, args.targetPrayerTimeMs) {
+                mutableStateOf<PrePrayerSelection?>(null)
+            }
+            LaunchedEffect(args.prayerName, args.isFriday, args.targetPrayerTimeMs) {
+                selection = settingsRepository.nextPrePrayerSelection(entry.prayerKey, entry)
+            }
+
             val themeMode by settingsRepository.themeMode.collectAsStateWithLifecycle(
                 initialValue = ThemeMode.ART
             )
@@ -160,8 +193,10 @@ class PrePrayerReminderActivity : AppCompatActivity() {
                     PrePrayerReminderScreen(
                         themeMode = themeMode,
                         entry = entry,
+                        selection = selection ?: PrePrayerSelection(),
                         prayerName = args.prayerName,
                         isFriday = args.isFriday,
+                        minutesBefore = args.minutesBefore,
                         targetPrayerTimeMs = args.targetPrayerTimeMs,
                         accentColor = if (args.accentColorArgb != 0) Color(args.accentColorArgb) else SakinahGold,
                         dailyIstighfarCount = dailyIstighfarCount,
@@ -333,8 +368,10 @@ class PrePrayerReminderActivity : AppCompatActivity() {
 private fun PrePrayerReminderScreen(
     themeMode: ThemeMode,
     entry: PrePrayerEntry,
+    selection: PrePrayerSelection,
     prayerName: String,
     isFriday: Boolean,
+    minutesBefore: Int,
     targetPrayerTimeMs: Long,
     accentColor: Color,
     dailyIstighfarCount: Int,
@@ -345,13 +382,56 @@ private fun PrePrayerReminderScreen(
 ) {
     val view = LocalView.current
     val isArabic = isArabicLocale()
+
+    val verses = remember(entry) { entry.effectiveVerses() }
+    val hadiths = remember(entry) { entry.effectiveHadiths() }
+    val duas = remember(entry) { entry.effectiveDuas() }
+    val adhkar = remember(entry) { entry.effectiveAdhkar() }
+    val nudges = remember(entry) { entry.effectiveNudges() }
+
+    val activeVerse = verses.getOrNull(selection.verseIndex % verses.size.coerceAtLeast(1))
+    val activeHadith = hadiths.getOrNull(selection.hadithIndex % hadiths.size.coerceAtLeast(1))
+    val activeDua = duas.getOrNull(selection.duaIndex % duas.size.coerceAtLeast(1))
+
+    var dhikrIndex by remember(selection.dhikrIndex, adhkar.size) {
+        mutableIntStateOf(if (adhkar.isNotEmpty()) selection.dhikrIndex % adhkar.size else 0)
+    }
+    val activeDhikr = adhkar.getOrNull(dhikrIndex)
+
+    var sessionDhikrCount by remember(dhikrIndex) { mutableIntStateOf(0) }
+    var selectedTarget by remember(activeDhikr) {
+        mutableIntStateOf((activeDhikr?.count ?: entry.defaultTarget).coerceAtLeast(1))
+    }
+
+    var nudgeIndex by remember(selection.nudgeIndex, nudges.size) {
+        mutableIntStateOf(if (nudges.isNotEmpty()) selection.nudgeIndex % nudges.size else 0)
+    }
+
     var remainingMs by remember(targetPrayerTimeMs) {
         mutableLongStateOf((targetPrayerTimeMs - System.currentTimeMillis()).coerceAtLeast(0L))
     }
-    var selectedTarget by remember(entry.defaultTarget) {
-        mutableIntStateOf(entry.defaultTarget)
+    var showCountdownRing by remember { mutableStateOf(false) }
+
+    // Staggered card reveal
+    var revealStep by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        for (step in 1..5) {
+            revealStep = step
+            delay(95L)
+        }
     }
 
+    // Rotate subtle nudge line every 9 seconds
+    LaunchedEffect(nudges.size) {
+        if (nudges.size > 1) {
+            while (true) {
+                delay(9_000L)
+                nudgeIndex = (nudgeIndex + 1) % nudges.size
+            }
+        }
+    }
+
+    // Live 1-second countdown
     LaunchedEffect(targetPrayerTimeMs) {
         while (true) {
             val nextRemaining = (targetPrayerTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
@@ -365,6 +445,27 @@ private fun PrePrayerReminderScreen(
         }
     }
 
+    // Ambient calm breathing & twinkling animations
+    val infiniteTransition = rememberInfiniteTransition(label = "pre_prayer_ambient")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 0.98f,
+        targetValue = 1.02f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2_800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "countdown_pulse"
+    )
+    val twinklePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 6_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ambient_twinkle"
+    )
+
     val backgroundBrush = if (themeMode == ThemeMode.ART) {
         Brush.verticalGradient(
             colors = listOf(ArtMagenta, CreativeViolet, LogicBlack)
@@ -375,17 +476,47 @@ private fun PrePrayerReminderScreen(
         )
     }
     val ornamentTint = if (themeMode == ThemeMode.ART) PureWhite else LogicCyan
+    val brandAccent = if (themeMode == ThemeMode.ART) SakinahGold else LogicCyan
 
     val titleText = when {
         prayerName.equals("DHUHR", ignoreCase = true) && isFriday ->
             stringResource(R.string.pre_prayer_title_jumuah)
         prayerName.equals("QIYAM", ignoreCase = true) ->
-            stringResource(R.string.settings_prep_qiyam)
+            entry.resolvedTitle(isArabic)
         else ->
-            stringResource(R.string.pre_prayer_title, entry.prayerAr)
+            entry.resolvedTitle(isArabic)
     }
-    val (hoursLeft, minutesLeft) = PrePrayerContentLoader.formatCountdown(remainingMs)
+
+    val (hoursLeft, minutesLeft, secondsLeft) = PrePrayerContentLoader.formatCountdownFull(remainingMs)
     val isTimeNow = remainingMs <= 0L
+    val totalWindowMs = (minutesBefore.coerceAtLeast(1) * 60_000L).toFloat()
+    val countdownProgress = (1f - (remainingMs / totalWindowMs)).coerceIn(0f, 1f)
+    val animatedRingProgress by animateFloatAsState(
+        targetValue = countdownProgress,
+        animationSpec = tween(durationMillis = 600),
+        label = "ring_progress"
+    )
+
+    val dhikrReached = sessionDhikrCount >= selectedTarget
+    val dhikrProgress = (sessionDhikrCount.toFloat() / selectedTarget.toFloat()).coerceIn(0f, 1f)
+    val animatedDhikrProgress by animateFloatAsState(
+        targetValue = dhikrProgress,
+        animationSpec = tween(durationMillis = 250),
+        label = "dhikr_progress"
+    )
+
+    val countdownText = when {
+        isTimeNow -> stringResource(R.string.pre_prayer_time_now)
+        hoursLeft > 0L -> String.format(Locale.US, "%02d:%02d:%02d", hoursLeft, minutesLeft, secondsLeft)
+        else -> String.format(Locale.US, "%02d:%02d", minutesLeft, secondsLeft)
+    }
+
+    val activeNudge = nudges.getOrNull(nudgeIndex)
+    val nudgeText = if (isArabic) {
+        activeNudge?.textAr.orEmpty()
+    } else {
+        activeNudge?.textEn?.ifBlank { activeNudge.textAr }.orEmpty()
+    }
 
     Box(
         modifier = Modifier
@@ -393,37 +524,59 @@ private fun PrePrayerReminderScreen(
             .background(backgroundBrush)
             .testTag("pre_prayer_screen")
     ) {
-        // Subtle geometric Islamic ornaments
+        // Subtle ambient Islamic geometry & twinkling stars
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
+            val alphaA = 0.05f + 0.05f * twinklePhase
+            val alphaB = 0.09f - 0.04f * twinklePhase
+
             drawStarOutline(
-                center = Offset(w * 0.14f, h * 0.16f),
-                outerRadius = w * 0.11f,
-                innerRadius = w * 0.055f,
-                color = ornamentTint.copy(alpha = 0.08f)
+                center = Offset(w * 0.14f, h * 0.14f),
+                outerRadius = w * 0.10f,
+                innerRadius = w * 0.05f,
+                color = ornamentTint.copy(alpha = alphaA)
             )
             drawStarOutline(
-                center = Offset(w * 0.88f, h * 0.24f),
-                outerRadius = w * 0.14f,
-                innerRadius = w * 0.07f,
-                color = ornamentTint.copy(alpha = 0.07f)
+                center = Offset(w * 0.87f, h * 0.22f),
+                outerRadius = w * 0.13f,
+                innerRadius = w * 0.065f,
+                color = ornamentTint.copy(alpha = alphaB)
             )
             drawStarOutline(
-                center = Offset(w * 0.50f, h * 0.88f),
+                center = Offset(w * 0.50f, h * 0.90f),
                 outerRadius = w * 0.22f,
                 innerRadius = w * 0.11f,
-                color = accentColor.copy(alpha = 0.06f)
+                color = accentColor.copy(alpha = 0.05f)
             )
             val archPath = Path().apply {
-                moveTo(0f, h * 0.30f)
-                quadraticTo(w * 0.5f, h * 0.14f, w, h * 0.30f)
+                moveTo(0f, h * 0.28f)
+                quadraticTo(w * 0.5f, h * 0.12f, w, h * 0.28f)
             }
             drawPath(
                 path = archPath,
-                color = ornamentTint.copy(alpha = 0.09f),
+                color = ornamentTint.copy(alpha = 0.08f),
                 style = Stroke(width = 2.dp.toPx())
             )
+            // Soft twinkling star dots
+            val stars = listOf(
+                Triple(0.18f, 0.08f, 2.2f),
+                Triple(0.76f, 0.10f, 1.8f),
+                Triple(0.32f, 0.19f, 1.6f),
+                Triple(0.65f, 0.16f, 2.4f),
+                Triple(0.10f, 0.36f, 1.8f),
+                Triple(0.92f, 0.44f, 2.0f),
+                Triple(0.22f, 0.72f, 1.5f),
+                Triple(0.82f, 0.80f, 2.1f)
+            )
+            stars.forEachIndexed { idx, (fx, fy, radius) ->
+                val a = if (idx % 2 == 0) 0.12f + 0.18f * twinklePhase else 0.28f - 0.16f * twinklePhase
+                drawCircle(
+                    color = PureWhite.copy(alpha = a),
+                    radius = radius.dp.toPx(),
+                    center = Offset(w * fx, h * fy)
+                )
+            }
         }
 
         Column(
@@ -435,7 +588,7 @@ private fun PrePrayerReminderScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top bar with Close & Stop Audio
+            // Top bar: Close & Stop Audio
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -443,7 +596,7 @@ private fun PrePrayerReminderScreen(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = LogicBlack.copy(alpha = 0.32f),
+                    color = LogicBlack.copy(alpha = 0.34f),
                     border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.18f))
                 ) {
                     IconButton(
@@ -459,9 +612,27 @@ private fun PrePrayerReminderScreen(
                     }
                 }
 
+                // Sakinah Wordmark pill
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(R.string.pre_prayer_brand_name),
+                        fontFamily = CairoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = brandAccent
+                    )
+                    Text(
+                        text = stringResource(R.string.pre_prayer_brand_slogan),
+                        fontFamily = CairoFamily,
+                        fontSize = 11.sp,
+                        color = PureWhite.copy(alpha = 0.78f),
+                        textAlign = TextAlign.Center
+                    )
+                }
+
                 Surface(
                     shape = CircleShape,
-                    color = LogicBlack.copy(alpha = 0.32f),
+                    color = LogicBlack.copy(alpha = 0.34f),
                     border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.18f))
                 ) {
                     IconButton(
@@ -480,65 +651,137 @@ private fun PrePrayerReminderScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Main Title (Cairo Bold 32sp white)
+            // Main Title
             Text(
                 text = titleText,
                 fontFamily = CairoFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 32.sp,
-                lineHeight = 42.sp,
+                fontSize = 27.sp,
+                lineHeight = 36.sp,
                 color = PureWhite,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.testTag("pre_prayer_title")
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Countdown Pill
+            // Interactive Breathing Countdown Pill (tap toggles circular progress ring)
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = LogicBlack.copy(alpha = 0.42f),
+                color = LogicBlack.copy(alpha = 0.44f),
                 border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.85f)),
-                modifier = Modifier.testTag("pre_prayer_countdown_pill")
+                modifier = Modifier
+                    .scale(if (isTimeNow) 1f else pulseScale)
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        showCountdownRing = !showCountdownRing
+                    }
+                    .heightIn(min = 48.dp)
+                    .testTag("pre_prayer_countdown_pill")
             ) {
-                Text(
-                    text = if (isTimeNow) {
-                        stringResource(R.string.pre_prayer_time_now)
-                    } else {
-                        String.format(
-                            Locale.US,
-                            "%02d %s : %02d %s",
-                            hoursLeft,
-                            stringResource(R.string.pre_prayer_countdown_h),
-                            minutesLeft,
-                            stringResource(R.string.pre_prayer_countdown_m)
+                Row(
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = countdownText,
+                        fontFamily = CairoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 22.sp,
+                        color = if (isTimeNow) SignalLime else PureWhite
+                    )
+                    if (!isTimeNow) {
+                        Text(
+                            text = stringResource(R.string.pre_prayer_until_adhan, entry.prayerAr),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = PureWhite.copy(alpha = 0.78f)
                         )
-                    },
-                    fontFamily = CairoFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    color = if (isTimeNow) SakinahGold else PureWhite,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp)
-                )
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
-
-            // Card 1: Previous prayer check + authentic verse + authentic hadith
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = CyberNavy.copy(alpha = 0.86f),
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("pre_prayer_check_card")
-            ) {
+            AnimatedVisibility(visible = showCountdownRing && !isTimeNow) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(top = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(96.dp)
+                            .testTag("pre_prayer_countdown_ring"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val stroke = 6.dp.toPx()
+                            drawArc(
+                                color = PureWhite.copy(alpha = 0.16f),
+                                startAngle = -90f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = Offset(stroke / 2f, stroke / 2f),
+                                size = Size(size.width - stroke, size.height - stroke),
+                                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                            )
+                            drawArc(
+                                color = accentColor,
+                                startAngle = -90f,
+                                sweepAngle = 360f * animatedRingProgress,
+                                useCenter = false,
+                                topLeft = Offset(stroke / 2f, stroke / 2f),
+                                size = Size(size.width - stroke, size.height - stroke),
+                                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                            )
+                        }
+                        Text(
+                            text = "${(animatedRingProgress * 100f).toInt()}%",
+                            fontFamily = CairoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = PureWhite
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.pre_prayer_ring_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PureWhite.copy(alpha = 0.7f),
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Auto-rotating warm nudge line
+            if (nudgeText.isNotBlank()) {
+                AnimatedContent(
+                    targetState = nudgeText,
+                    transitionSpec = { fadeIn(tween(500)) togetherWith fadeOut(tween(500)) },
+                    label = "nudge_rotation"
+                ) { text ->
+                    Text(
+                        text = text,
+                        fontFamily = CairoFamily,
+                        fontSize = 14.sp,
+                        lineHeight = 22.sp,
+                        color = PureWhite.copy(alpha = 0.86f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                            .testTag("pre_prayer_nudge_line")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Card 1: Previous prayer check-in question
+            StaggeredCard(visible = revealStep >= 1) {
+                PrePrayerGlassCard(
+                    borderColor = accentColor.copy(alpha = 0.42f),
+                    testTag = "pre_prayer_check_card"
                 ) {
                     Text(
                         text = entry.resolvedQuestion(isArabic),
@@ -548,79 +791,169 @@ private fun PrePrayerReminderScreen(
                         color = accentColor,
                         textAlign = TextAlign.Center
                     )
-                    Text(
-                        text = entry.verseText,
-                        fontFamily = QuranFontFamily,
-                        fontSize = 20.sp,
-                        lineHeight = 36.sp,
-                        color = PureWhite,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = entry.verseRef,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = PureWhite.copy(alpha = 0.72f),
-                        textAlign = TextAlign.Center
-                    )
-                    HorizontalDivider(
-                        color = PureWhite.copy(alpha = 0.14f),
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
-                    Text(
-                        text = entry.hadithText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        lineHeight = 24.sp,
-                        color = PureWhite.copy(alpha = 0.94f),
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = entry.hadithRef,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accentColor.copy(alpha = 0.9f),
-                        textAlign = TextAlign.Center
-                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Card 2: Istighfar reminder + interactive counter
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = CyberNavy.copy(alpha = 0.86f),
-                border = BorderStroke(1.dp, SakinahGold.copy(alpha = 0.35f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("pre_prayer_istighfar_card")
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+            // Card 2: Verse from Quran
+            if (activeVerse != null) {
+                StaggeredCard(visible = revealStep >= 2) {
+                    PrePrayerGlassCard(
+                        borderColor = ornamentTint.copy(alpha = 0.30f),
+                        testTag = "pre_prayer_verse_card"
+                    ) {
+                        SectionPill(
+                            label = stringResource(R.string.pre_prayer_section_verse),
+                            color = brandAccent
+                        )
+                        Text(
+                            text = activeVerse.textAr,
+                            fontFamily = QuranFontFamily,
+                            fontSize = 21.sp,
+                            lineHeight = 38.sp,
+                            color = PureWhite,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = if (isArabic) activeVerse.refAr else activeVerse.refEn.ifBlank { activeVerse.refAr },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = PureWhite.copy(alpha = 0.72f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Card 3: Prophetic Hadith with narrator & source
+            if (activeHadith != null) {
+                StaggeredCard(visible = revealStep >= 3) {
+                    PrePrayerGlassCard(
+                        borderColor = accentColor.copy(alpha = 0.32f),
+                        testTag = "pre_prayer_hadith_card"
+                    ) {
+                        SectionPill(
+                            label = stringResource(R.string.pre_prayer_section_hadith),
+                            color = accentColor
+                        )
+                        Text(
+                            text = activeHadith.textAr,
+                            style = MaterialTheme.typography.bodyLarge,
+                            lineHeight = 27.sp,
+                            color = PureWhite.copy(alpha = 0.95f),
+                            textAlign = TextAlign.Center
+                        )
+                        if (activeHadith.narratorAr.isNotBlank()) {
+                            Text(
+                                text = stringResource(R.string.pre_prayer_narrator_prefix, activeHadith.narratorAr),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PureWhite.copy(alpha = 0.85f),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        Text(
+                            text = activeHadith.refAr,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = accentColor.copy(alpha = 0.92f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Card 4: Authentic Dua
+            if (activeDua != null) {
+                StaggeredCard(visible = revealStep >= 4) {
+                    PrePrayerGlassCard(
+                        borderColor = SignalLime.copy(alpha = 0.30f),
+                        testTag = "pre_prayer_dua_card"
+                    ) {
+                        SectionPill(
+                            label = stringResource(R.string.pre_prayer_section_dua),
+                            color = SignalLime
+                        )
+                        Text(
+                            text = activeDua.textAr,
+                            fontFamily = CairoFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 17.sp,
+                            lineHeight = 28.sp,
+                            color = PureWhite,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = activeDua.refAr,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = PureWhite.copy(alpha = 0.72f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Card 5: Interactive Dhikr Counter
+            StaggeredCard(visible = revealStep >= 5) {
+                PrePrayerGlassCard(
+                    borderColor = if (dhikrReached) SignalLime.copy(alpha = 0.72f) else SakinahGold.copy(alpha = 0.38f),
+                    testTag = "pre_prayer_istighfar_card"
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SectionPill(
+                            label = stringResource(R.string.pre_prayer_section_dhikr),
+                            color = if (dhikrReached) SignalLime else SakinahGold
+                        )
+                        if (adhkar.size > 1) {
+                            TextButton(
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    dhikrIndex = (dhikrIndex + 1) % adhkar.size
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("pre_prayer_next_dhikr_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = null,
+                                    tint = PureWhite.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.pre_prayer_next_dhikr),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = PureWhite.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                    }
+
                     Text(
-                        text = stringResource(R.string.pre_prayer_istighfar_header),
+                        text = activeDhikr?.textAr ?: entry.dhikrText,
                         fontFamily = CairoFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                        color = SakinahGold,
+                        fontSize = 19.sp,
+                        lineHeight = 29.sp,
+                        color = PureWhite,
                         textAlign = TextAlign.Center
                     )
-                    Text(
-                        text = entry.istighfarHadithText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        lineHeight = 24.sp,
-                        color = PureWhite.copy(alpha = 0.92f),
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = entry.istighfarHadithRef,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = PureWhite.copy(alpha = 0.72f),
-                        textAlign = TextAlign.Center
-                    )
+
+                    if (!activeDhikr?.refAr.isNullOrBlank()) {
+                        Text(
+                            text = activeDhikr?.refAr.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PureWhite.copy(alpha = 0.70f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -630,7 +963,10 @@ private fun PrePrayerReminderScreen(
                             val selected = selectedTarget == target
                             FilterChip(
                                 selected = selected,
-                                onClick = { selectedTarget = target },
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    selectedTarget = target
+                                },
                                 label = { Text(text = target.toString()) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = SakinahGold.copy(alpha = 0.25f),
@@ -644,13 +980,24 @@ private fun PrePrayerReminderScreen(
                         }
                     }
 
+                    LinearProgressIndicator(
+                        progress = { animatedDhikrProgress },
+                        color = if (dhikrReached) SignalLime else SakinahGold,
+                        trackColor = PureWhite.copy(alpha = 0.16f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                    )
+
                     Button(
                         onClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            sessionDhikrCount++
                             onIncrementIstighfar()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = SakinahGold,
+                            containerColor = if (dhikrReached) SignalLime else SakinahGold,
                             contentColor = LogicBlack
                         ),
                         shape = RoundedCornerShape(14.dp),
@@ -659,13 +1006,32 @@ private fun PrePrayerReminderScreen(
                             .heightIn(min = 54.dp)
                             .testTag("pre_prayer_istighfar_button")
                     ) {
+                        if (dhikrReached) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = stringResource(R.string.pre_prayer_dhikr_done),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
                         Text(
-                            text = "${entry.dhikrText} ($dailyIstighfarCount / $selectedTarget)",
+                            text = if (dhikrReached) {
+                                stringResource(R.string.pre_prayer_dhikr_completed, sessionDhikrCount, selectedTarget)
+                            } else {
+                                "$sessionDhikrCount / $selectedTarget"
+                            },
                             fontFamily = CairoFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp
                         )
                     }
+
+                    Text(
+                        text = stringResource(R.string.pre_prayer_daily_total, dailyIstighfarCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PureWhite.copy(alpha = 0.68f),
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
 
@@ -713,7 +1079,84 @@ private fun PrePrayerReminderScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Text(
+                text = stringResource(R.string.pre_prayer_brand_footer),
+                style = MaterialTheme.typography.labelSmall,
+                color = PureWhite.copy(alpha = 0.56f),
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun StaggeredCard(
+    visible: Boolean,
+    content: @Composable () -> Unit
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(animationSpec = tween(350)) +
+            slideInVertically(animationSpec = tween(350)) { it / 5 }
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun PrePrayerGlassCard(
+    borderColor: Color,
+    testTag: String,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = CyberNavy.copy(alpha = 0.86f),
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SectionPill(label: String, color: Color) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = color.copy(alpha = 0.16f),
+        border = BorderStroke(0.75.dp, color.copy(alpha = 0.45f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = if (color == SignalLime) Icons.Outlined.AutoAwesome else Icons.Outlined.MenuBook,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(13.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = color
+            )
         }
     }
 }

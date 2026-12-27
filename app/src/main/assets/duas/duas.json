@@ -287,6 +287,46 @@
           "translation_en": "Creator of the heavens and earth, You are my guardian in this world and the next. Let me die as a Muslim and join me with the righteous.",
           "reference_ar": "سورة يوسف: 101",
           "reference_en": "Surah Yusuf 12:101"
+        },
+        {
+          "id": "dua_q_musa_khayr",
+          "title_ar": "دعاء موسى عند الحاجة",
+          "title_en": "Dua of Musa for Goodness",
+          "arabic": "رَبِّ إِنِّي لِمَا أَنزَلْتَ إِلَيَّ مِنْ خَيْرٍ فَقِيرٌ",
+          "transliteration": "Rabbi inni lima anzalta ilayya min khayrin faqir",
+          "translation_en": "My Lord, indeed I am, for whatever good You would send down to me, in need.",
+          "reference_ar": "سورة القصص: 24",
+          "reference_en": "Surah Al-Qasas: 24"
+        },
+        {
+          "id": "dua_q_rabbi_zidni_ilma",
+          "title_ar": "دعاء طلب العلم النافع",
+          "title_en": "Dua for Increase in Knowledge",
+          "arabic": "رَّبِّ زِدْنِي عِلْمًا",
+          "transliteration": "Rabbi zidni 'ilma",
+          "translation_en": "My Lord, increase me in knowledge.",
+          "reference_ar": "سورة طه: 114",
+          "reference_en": "Surah Taha: 114"
+        },
+        {
+          "id": "dua_q_rabbi_hukman",
+          "title_ar": "دعاء إبراهيم بالحكمة والصلاح",
+          "title_en": "Dua of Ibrahim for Wisdom",
+          "arabic": "رَبِّ هَبْ لِي حُكْمًا وَأَلْحِقْنِي بِالصَّالِحِينَ",
+          "transliteration": "Rabbi hab li hukman wa alhiqni bis-salihin",
+          "translation_en": "My Lord, grant me authority and join me with the righteous.",
+          "reference_ar": "سورة الشعراء: 83",
+          "reference_en": "Surah Ash-Shu'ara: 83"
+        },
+        {
+          "id": "dua_q_awzini",
+          "title_ar": "دعاء شكر النعمة",
+          "title_en": "Dua of Gratitude",
+          "arabic": "رَبِّ أَوْزِعْنِي أَنْ أَشْكُرَ نِعْمَتَكَ الَّتِي أَنْعَمْتَ عَلَيَّ وَعَلَىٰ وَالِدَيَّ وَأَنْ أَعْمَلَ صَالِحًا تَرْضَاهُ",
+          "transliteration": "Rabbi awzi'ni an ashkura ni'matakal-lati an'amta 'alayya wa 'ala walidayya wa an a'mala salihan tardah",
+          "translation_en": "My Lord, enable me to be grateful for Your favor which You have bestowed upon me and upon my parents and to do righteousness of which You approve.",
+          "reference_ar": "سورة الأحقاف: 15",
+          "reference_en": "Surah Al-Ahqaf: 15"
         }
       ]
     },
@@ -437,6 +477,26 @@
           "translation_en": "There is no true deity but Allah alone without partner; His is the rule and praise, and He holds power over all things.",
           "reference_ar": "صحيح البخاري: 3293",
           "reference_en": "Sahih al-Bukhari 3293"
+        },
+        {
+          "id": "dua_me_bismillah_la_yadurru",
+          "title_ar": "الحفظ من كل ضرر",
+          "title_en": "Protection from Harm",
+          "arabic": "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
+          "transliteration": "Bismillahil-ladhi la yadurru ma'as-mihi shay'un fil-ardi wa la fis-sama'i wa Huwas-Sami'ul-'Alim",
+          "translation_en": "In the name of Allah, with whose name nothing can cause harm in the earth nor in the heavens, and He is the All-Hearing, All-Knowing.",
+          "reference_ar": "سنن أبي داود (5088)",
+          "reference_en": "Sunan Abi Dawud (5088)"
+        },
+        {
+          "id": "dua_me_ya_hayyu_ya_qayyum",
+          "title_ar": "الاستغاثة بالحي القيوم",
+          "title_en": "Seeking Help from the Ever-Living",
+          "arabic": "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ أَصْلِحْ لِي شَأْنِي كُلَّهُ وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ",
+          "transliteration": "Ya Hayyu ya Qayyum birahmatika astaghith, aslih li sha'ni kullahu wa la takilni ila nafsi tarfata 'ayn",
+          "translation_en": "O Ever-Living, O Sustainer, in Your mercy I seek relief; rectify for me all of my affairs and do not leave me to myself even for the blink of an eye.",
+          "reference_ar": "السنن الكبرى للنسائي (10405)",
+          "reference_en": "Al-Sunan al-Kubra of An-Nasa'i (10405)"
         }
       ]
     },
@@ -517,6 +577,26 @@
           "translation_en": "None has the right to be worshipped but Allah, the One, the Dominant, Lord of the skies and earth and all between them, the Mighty, the Ever-Forgiving.",
           "reference_ar": "مستدرك الحاكم: 1980",
           "reference_en": "Al-Mustadrak 1980 (Sahih)"
+        },
+        {
+          "id": "dua_sw_qini_adhabak",
+          "title_ar": "دعاء قبل النوم",
+          "title_en": "Bedtime Protection Dua",
+          "arabic": "اللَّهُمَّ قِنِي عَذَابَكَ يَوْمَ تَبْعَثُ عِبَادَكَ",
+          "transliteration": "Allahumma qini 'adhabaka yawma tab'athu 'ibadak",
+          "translation_en": "O Allah, protect me from Your punishment on the Day You resurrect Your servants.",
+          "reference_ar": "سنن أبي داود (5045)",
+          "reference_en": "Sunan Abi Dawud (5045)"
+        },
+        {
+          "id": "dua_sw_aslamtu_nafsi",
+          "title_ar": "تسليم النفس عند النوم",
+          "title_en": "Entrusting the Soul at Sleep",
+          "arabic": "اللَّهُمَّ أَسْلَمْتُ وَجْهِي إِلَيْكَ، وَفَوَّضْتُ أَمْرِي إِلَيْكَ، وَأَلْجَأْتُ ظَهْرِي إِلَيْكَ، رَغْبَةً وَرَهْبَةً إِلَيْكَ",
+          "transliteration": "Allahumma aslamtu wajhi ilayk, wa fawwadtu amri ilayk, wa alja'tu zahri ilayk, raghbatan wa rahbatan ilayk",
+          "translation_en": "O Allah, I submit myself to You, entrust my affairs to You, and rely upon You, out of hope and awe of You.",
+          "reference_ar": "صحيح البخاري (247)",
+          "reference_en": "Sahih al-Bukhari (247)"
         }
       ]
     },
@@ -597,6 +677,16 @@
           "translation_en": "O Allah, Lord of the seven skies and all they shade, grant me the goodness of this place and its people, and shield me from its harm and the harm within it.",
           "reference_ar": "السنن الكبرى للنسائي: 8775",
           "reference_en": "An-Nasa'i al-Kubra 8775 (Sahih)"
+        },
+        {
+          "id": "dua_tr_sahib_fis_safar",
+          "title_ar": "الرفقة والأمان في السفر",
+          "title_en": "Companionship on the Journey",
+          "arabic": "اللَّهُمَّ أَنْتَ الصَّاحِبُ فِي السَّفَرِ، وَالْخَلِيفَةُ فِي الْأَهْلِ",
+          "transliteration": "Allahumma antas-sahibu fis-safar, wal-khalifatu fil-ahl",
+          "translation_en": "O Allah, You are the Companion on the journey and the Guardian over the family.",
+          "reference_ar": "صحيح مسلم (1342)",
+          "reference_en": "Sahih Muslim (1342)"
         }
       ]
     },
@@ -697,6 +787,26 @@
           "translation_en": "Allah is enough for us, and how excellent a disposer of affairs He is.",
           "reference_ar": "سورة آل عمران: 173 / صحيح البخاري: 4563",
           "reference_en": "Quran 3:173 / Sahih al-Bukhari 4563"
+        },
+        {
+          "id": "dua_ag_la_ilaha_illallah_alim",
+          "title_ar": "دعاء الكرب الشديد",
+          "title_en": "Dua in Severe Distress",
+          "arabic": "لَا إِلَهَ إِلَّا اللَّهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ الْعَرْشِ الْعَظِيمِ",
+          "transliteration": "La ilaha illallahul-'Azimul-Halim, la ilaha illallahu Rabbul-'Arshil-'Azim",
+          "translation_en": "There is no deity worthy of worship except Allah, the Magnificent, the Forbearing; there is no deity worthy of worship except Allah, Lord of the Mighty Throne.",
+          "reference_ar": "صحيح البخاري (6346)",
+          "reference_en": "Sahih al-Bukhari (6346)"
+        },
+        {
+          "id": "dua_ag_rahmata_arju",
+          "title_ar": "دعاء المكروب",
+          "title_en": "Dua of the Distressed",
+          "arabic": "اللَّهُمَّ رَحْمَتَكَ أَرْجُو، فَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ، وَأَصْلِحْ لِي شَأْنِي كُلَّهُ",
+          "transliteration": "Allahumma rahmataka arju, fala takilni ila nafsi tarfata 'ayn, wa aslih li sha'ni kullah",
+          "translation_en": "O Allah, Your mercy I hope for; do not leave me to myself even for a blink of an eye, and set right all my affairs.",
+          "reference_ar": "سنن أبي داود (5090)",
+          "reference_en": "Sunan Abi Dawud (5090)"
         }
       ]
     },
@@ -777,6 +887,26 @@
           "translation_en": "I entrust you to the protection of Allah's perfect words against every devil, harmful creature, and ill-intentioned gaze.",
           "reference_ar": "صحيح البخاري: 3371",
           "reference_en": "Sahih al-Bukhari 3371"
+        },
+        {
+          "id": "dua_hi_audhu_bi_izzatillah",
+          "title_ar": "الرقية عند الألم",
+          "title_en": "Seeking Relief from Pain",
+          "arabic": "أَعُوذُ بِاللَّهِ وَقُدْرَتِهِ مِنْ شَرِّ مَا أَجِدُ وَأُحَاذِرُ",
+          "transliteration": "A'udhu billahi wa qudratihi min sharri ma ajidu wa uhadhir",
+          "translation_en": "I seek refuge in Allah and His power from the evil of what I find and fear.",
+          "reference_ar": "صحيح مسلم (2202)",
+          "reference_en": "Sahih Muslim (2202)"
+        },
+        {
+          "id": "dua_hi_afini_fi_badani",
+          "title_ar": "دعاء العافية التامة",
+          "title_en": "Dua for Well-Being",
+          "arabic": "اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ",
+          "transliteration": "Allahumma 'afini fi badani, Allahumma 'afini fi sam'i, Allahumma 'afini fi basari, la ilaha illa Ant",
+          "translation_en": "O Allah, grant me health in my body, hearing, and sight; there is no deity worthy of worship except You.",
+          "reference_ar": "سنن أبي داود (5090)",
+          "reference_en": "Sunan Abi Dawud (5090)"
         }
       ]
     },
@@ -847,6 +977,26 @@
           "translation_en": "O Allah, increase my wealth and children, and place blessing in all that You give me.",
           "reference_ar": "صحيح البخاري: 6334",
           "reference_en": "Sahih al-Bukhari 6334"
+        },
+        {
+          "id": "dua_pb_ikfini_bihalalika",
+          "title_ar": "دعاء الغنى بالحلال",
+          "title_en": "Dua for Lawful Sufficiency",
+          "arabic": "اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ",
+          "transliteration": "Allahummakfini bihalalika 'an haramika, wa aghnini bifadlika 'amman siwak",
+          "translation_en": "O Allah, suffice me with what You have made lawful over what You have made unlawful, and enrich me by Your bounty from needing anyone besides You.",
+          "reference_ar": "سنن الترمذي (3563)",
+          "reference_en": "Jami' at-Tirmidhi (3563)"
+        },
+        {
+          "id": "dua_pb_ilman_nafia",
+          "title_ar": "دعاء بعد الفجر",
+          "title_en": "Morning Dua for Knowledge & Provision",
+          "arabic": "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا",
+          "transliteration": "Allahumma inni as'aluka 'ilman nafi'an, wa rizqan tayyiban, wa 'amalan mutaqabbala",
+          "translation_en": "O Allah, I ask You for beneficial knowledge, pure provision, and deeds that are accepted.",
+          "reference_ar": "سنن ابن ماجه (925)",
+          "reference_en": "Sunan Ibn Majah (925)"
         }
       ]
     },
@@ -937,6 +1087,26 @@
           "translation_en": "Glory and praise be to You, O Allah. I testify no deity exists except You; I seek Your forgiveness and repent to You.",
           "reference_ar": "سنن أبي داود: 4858",
           "reference_en": "Sunan Abi Dawud 4858 (Sahih)"
+        },
+        {
+          "id": "dua_fr_ighfir_li_khatiati",
+          "title_ar": "الاعتراف والمغفرة",
+          "title_en": "Dua for Forgiveness of Faults",
+          "arabic": "اللَّهُمَّ إِنِّي ظَلَمْتُ نَفْسِي ظُلْمًا كَثِيرًا، وَلَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ، فَاغْفِرْ لِي مَغْفِرَةً مِنْ عِنْدِكَ وَارْحَمْنِي",
+          "transliteration": "Allahumma inni zalamtu nafsi zulman kathiran, wa la yaghfirudh-dhunuba illa Ant, faghfir li maghfiratan min 'indika warhamni",
+          "translation_en": "O Allah, I have greatly wronged myself, and none forgives sins except You; so grant me forgiveness from Yourself and have mercy on me.",
+          "reference_ar": "صحيح البخاري (834)",
+          "reference_en": "Sahih al-Bukhari (834)"
+        },
+        {
+          "id": "dua_fr_innaka_afuwwun",
+          "title_ar": "دعاء العفو",
+          "title_en": "Dua for Pardon",
+          "arabic": "اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي",
+          "transliteration": "Allahumma innaka 'Afuwwun tuhibbul-'afwa fa'fu 'anni",
+          "translation_en": "O Allah, You are Most Pardoning and You love pardon, so pardon me.",
+          "reference_ar": "سنن الترمذي (3513)",
+          "reference_en": "Jami' at-Tirmidhi (3513)"
         }
       ]
     },
@@ -1117,6 +1287,36 @@
           "translation_en": "O Allah, I ask You for Paradise and seek Your protection from the Fire.",
           "reference_ar": "سنن أبي داود: 792",
           "reference_en": "Sunan Abi Dawud 792 (Sahih)"
+        },
+        {
+          "id": "dua_var_ya_muqallib",
+          "title_ar": "الثبات على الدين",
+          "title_en": "Dua for Steadfastness of Heart",
+          "arabic": "يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ",
+          "transliteration": "Ya Muqallibal-qulub thabbit qalbi 'ala dinik",
+          "translation_en": "O Turner of hearts, keep my heart firm upon Your religion.",
+          "reference_ar": "سنن الترمذي (2140)",
+          "reference_en": "Jami' at-Tirmidhi (2140)"
+        },
+        {
+          "id": "dua_var_musarrif_qulub",
+          "title_ar": "تصريف القلوب على الطاعة",
+          "title_en": "Dua for Hearts Turned to Obedience",
+          "arabic": "اللَّهُمَّ مُصَرِّفَ الْقُلُوبِ صَرِّفْ قُلُوبَنَا عَلَى طَاعَتِكَ",
+          "transliteration": "Allahumma Musarrifal-qulub sarrif qulubana 'ala ta'atik",
+          "translation_en": "O Director of hearts, direct our hearts toward Your obedience.",
+          "reference_ar": "صحيح مسلم (2654)",
+          "reference_en": "Sahih Muslim (2654)"
+        },
+        {
+          "id": "dua_var_qalbi_nura",
+          "title_ar": "دعاء النور",
+          "title_en": "Dua for Light in the Heart",
+          "arabic": "اللَّهُمَّ اجْعَلْ فِي قَلْبِي نُورًا، وَفِي بَصَرِي نُورًا، وَفِي سَمْعِي نُورًا",
+          "transliteration": "Allahummaj'al fi qalbi nuran, wa fi basari nuran, wa fi sam'i nuran",
+          "translation_en": "O Allah, place light in my heart, light in my sight, and light in my hearing.",
+          "reference_ar": "صحيح البخاري (6316)",
+          "reference_en": "Sahih al-Bukhari (6316)"
         }
       ]
     }

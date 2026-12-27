@@ -127,7 +127,6 @@
     <string name="settings_adhan_volume_confirm">موافق</string>
     <string name="settings_adhan_volume_cancel">إلغاء</string>
     <string name="settings_focus_mode">الوضع المركز</string>
-    <string name="settings_focus_mode_subtitle">تشغيل عدم الإزعاج تلقائياً وقت الصلاة</string>
     <string name="settings_focus_mode_duration">مدة الوضع المركز</string>
     <string name="settings_focus_mode_duration_value">%1$d دقيقة</string>
     <string name="settings_focus_mode_permission_title">صلاحية الوضع المركز</string>
@@ -261,6 +260,7 @@
     <string name="stories_search_hint">ابحث في القصص</string>
     <string name="stories_no_results">لا توجد قصص مطابقة</string>
     <string name="stories_section_prophets">الأنبياء والرسل</string>
+    <string name="stories_section_companions">الصحابة الكرام</string>
     <string name="stories_section_quranic">قصص قرآنية</string>
     <string name="islamic_info_categories_header">الأقسام</string>
     <string name="islamic_info_article_count">%1$d مقالات</string>
@@ -662,4 +662,22 @@
     <string name="settings_reliability_auto_show_reminder_title">عرض شاشة الاستعداد تلقائياً</string>
     <string name="settings_reliability_auto_show_reminder_subtitle">فتح شاشة التذكير بملء الشاشة تلقائياً فوق شاشة القفل</string>
     <string name="settings_reliability_lockscreen_guidance">لضمان الظهور فوق شاشة القفل، اسمح بالإشعارات، التوقيت الدقيق، إلغاء تحسين البطارية، والظهور فوق التطبيقات إن لزم.</string>
+    <string name="per_prayer_focus_mode_title">الوضع المركز (عدم الإزعاج)</string>
+    <string name="per_prayer_focus_mode_subtitle">تشغيل عدم الإزعاج تلقائياً عند دخول وقت %1$s</string>
+    <string name="per_prayer_focus_mode_note">سيتم تشغيل عدم الإزعاج تلقائيًا عند دخول وقت هذه الصلاة وللمدة المحددة.</string>
+    <string name="per_prayer_focus_mode_permission_missing">يتطلب إذن الوصول إلى عدم الإزعاج. اضغط هنا لمنح الإذن.</string>
+    <string name="pre_prayer_brand_name">سَكينة</string>
+    <string name="pre_prayer_brand_slogan">سَكينة — حيث يلتقي السكون بالتقنية.</string>
+    <string name="pre_prayer_brand_footer">سَكينة · LogicArt</string>
+    <string name="pre_prayer_until_adhan">حتى %1$s</string>
+    <string name="pre_prayer_ring_hint">اضغط على المؤقت لإخفاء الحلقة</string>
+    <string name="pre_prayer_section_verse">آية من القرآن</string>
+    <string name="pre_prayer_section_hadith">حديث نبوي</string>
+    <string name="pre_prayer_narrator_prefix">عن: %1$s</string>
+    <string name="pre_prayer_section_dua">دعاء</string>
+    <string name="pre_prayer_section_dhikr">داوم على الذكر</string>
+    <string name="pre_prayer_next_dhikr">التالي</string>
+    <string name="pre_prayer_dhikr_done">اكتمل الهدف</string>
+    <string name="pre_prayer_dhikr_completed">أتممت %1$d / %2$d</string>
+    <string name="pre_prayer_daily_total">مجموع اليوم: %1$d</string>
 </resources>

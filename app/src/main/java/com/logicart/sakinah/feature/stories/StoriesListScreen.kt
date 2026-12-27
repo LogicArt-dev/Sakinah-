@@ -111,8 +111,11 @@ fun StoriesListScreen(
     val prophetStories = remember(filteredStories) {
         filteredStories.filter { it.category == "prophet" }
     }
+    val companionStories = remember(filteredStories) {
+        filteredStories.filter { it.category == "companion" }
+    }
     val quranicStories = remember(filteredStories) {
-        filteredStories.filter { it.category != "prophet" }
+        filteredStories.filter { it.category != "prophet" && it.category != "companion" }
     }
 
     Scaffold(
@@ -262,6 +265,31 @@ fun StoriesListScreen(
                             }
                         }
 
+                        if (companionStories.isNotEmpty()) {
+                            item(key = "companions_section_header") {
+                                Column(modifier = Modifier.padding(top = 12.dp)) {
+                                    Text(
+                                        text = "${stringResource(R.string.stories_section_companions)} (${companionStories.size})",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.accentCyan
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    SakinahSectionDivider(color = tokens.accentCyan, alpha = 0.45f)
+                                }
+                            }
+                            itemsIndexed(companionStories, key = { _, it -> it.id }) { index, story ->
+                                StaggeredFadeIn(index = index.coerceAtMost(8)) {
+                                    StoryListCard(
+                                        story = story,
+                                        accent = storyAccent(index + 1, tokens),
+                                        isArabic = isArabic,
+                                        onClick = { onOpenStory(story.id) }
+                                    )
+                                }
+                            }
+                        }
+
                         if (quranicStories.isNotEmpty()) {
                             item(key = "quranic_section_header") {
                                 Column(modifier = Modifier.padding(top = 12.dp)) {
@@ -403,5 +431,15 @@ internal fun storyIcon(storyId: String): ImageVector = when (storyId) {
     "luqman" -> Icons.Outlined.Psychology
     "mumin_firon" -> Icons.Outlined.VolunteerActivism
     "samiri" -> Icons.Outlined.Gavel
+    "abu_hurayrah" -> Icons.Outlined.Pets
+    "abu_bakr" -> Icons.Outlined.StarOutline
+    "umar_ibn_khattab" -> Icons.Outlined.Gavel
+    "uthman_ibn_affan" -> Icons.Outlined.VolunteerActivism
+    "ali_ibn_abi_talib" -> Icons.Outlined.Shield
+    "salman_al_farisi" -> Icons.Outlined.Psychology
+    "bilal_ibn_rabah" -> Icons.Outlined.Mosque
+    "khadijah" -> Icons.Outlined.Favorite
+    "aishah" -> Icons.Outlined.AutoAwesome
+    "fatimah" -> Icons.Outlined.Eco
     else -> Icons.Outlined.StarOutline
 }

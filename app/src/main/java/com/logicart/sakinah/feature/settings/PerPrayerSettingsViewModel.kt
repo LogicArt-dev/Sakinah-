@@ -14,6 +14,7 @@ import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.PostPrayerDuaReceiver
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
@@ -39,7 +40,8 @@ class PerPrayerSettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val settingsRepository: SettingsRepository,
     private val alarmScheduler: PrayerAlarmScheduler,
-    private val preparationReminderScheduler: PreparationReminderScheduler
+    private val preparationReminderScheduler: PreparationReminderScheduler,
+    private val focusModeScheduler: FocusModeScheduler
 ) : ViewModel() {
 
     val prayer: PrayerName = savedStateHandle.get<String>("prayerName")
@@ -222,6 +224,14 @@ class PerPrayerSettingsViewModel @Inject constructor(
         updateSettings { it.copy(iqamahMinutes = minutes.coerceIn(1, 30)) }
     }
 
+    fun setFocusModeEnabled(enabled: Boolean) {
+        updateSettings { it.copy(focusModeEnabled = enabled) }
+    }
+
+    fun setFocusModeDurationMinutes(minutes: Int) {
+        updateSettings { it.copy(focusModeDurationMinutes = minutes.coerceIn(5, 60)) }
+    }
+
     override fun onCleared() {
         if (playbackState.value.isPlaying && playbackState.value.isPreview) {
             stopMuezzinPlayback()
@@ -236,6 +246,7 @@ class PerPrayerSettingsViewModel @Inject constructor(
             settingsRepository.setPerPrayerSettings(prayer, updated)
             alarmScheduler.rescheduleAll()
             preparationReminderScheduler.rescheduleAll()
+            focusModeScheduler.rescheduleAll(cancelEndAlarm = false)
             NextPrayerWidgetProvider.requestUpdate(appContext)
         }
     }

@@ -127,7 +127,6 @@
     <string name="settings_adhan_volume_confirm">OK</string>
     <string name="settings_adhan_volume_cancel">Cancel</string>
     <string name="settings_focus_mode">Focus Mode</string>
-    <string name="settings_focus_mode_subtitle">Auto-enable DND at prayer time</string>
     <string name="settings_focus_mode_duration">Focus Mode Duration</string>
     <string name="settings_focus_mode_duration_value">%1$d minutes</string>
     <string name="settings_focus_mode_permission_title">Focus Mode Permission</string>
@@ -261,6 +260,7 @@
     <string name="stories_search_hint">Search stories</string>
     <string name="stories_no_results">No matching stories</string>
     <string name="stories_section_prophets">Prophets &amp; Messengers</string>
+    <string name="stories_section_companions">Companions of the Prophet</string>
     <string name="stories_section_quranic">Quranic Stories</string>
     <string name="islamic_info_categories_header">Categories</string>
     <string name="islamic_info_article_count">%1$d articles</string>
@@ -662,4 +662,22 @@
     <string name="settings_reliability_auto_show_reminder_title">Auto-show reminder screen</string>
     <string name="settings_reliability_auto_show_reminder_subtitle">Show full-screen pre-prayer &amp; Adhan alerts automatically over lockscreen</string>
     <string name="settings_reliability_lockscreen_guidance">To appear automatically over the lockscreen and other apps, allow Notifications, Exact Alarms, Unrestricted Battery, Full-Screen Alerts, and Display Over Other Apps if needed.</string>
+    <string name="per_prayer_focus_mode_title">Focus Mode (Do Not Disturb)</string>
+    <string name="per_prayer_focus_mode_subtitle">Auto-enable DND when %1$s arrives</string>
+    <string name="per_prayer_focus_mode_note">Do Not Disturb will turn on automatically at this prayer time for the selected duration.</string>
+    <string name="per_prayer_focus_mode_permission_missing">DND access permission is required. Tap here to grant it.</string>
+    <string name="pre_prayer_brand_name">Sakinah</string>
+    <string name="pre_prayer_brand_slogan">Sakinah — where stillness meets technology.</string>
+    <string name="pre_prayer_brand_footer">Sakinah · LogicArt</string>
+    <string name="pre_prayer_until_adhan">until %1$s</string>
+    <string name="pre_prayer_ring_hint">Tap pill to hide progress ring</string>
+    <string name="pre_prayer_section_verse">A Verse from the Quran</string>
+    <string name="pre_prayer_section_hadith">Prophetic Hadith</string>
+    <string name="pre_prayer_narrator_prefix">Narrated by: %1$s</string>
+    <string name="pre_prayer_section_dua">Supplication</string>
+    <string name="pre_prayer_section_dhikr">Keep in Remembrance</string>
+    <string name="pre_prayer_next_dhikr">Next</string>
+    <string name="pre_prayer_dhikr_done">Target completed</string>
+    <string name="pre_prayer_dhikr_completed">Completed %1$d / %2$d</string>
+    <string name="pre_prayer_daily_total">Today\'s total: %1$d</string>
 </resources>

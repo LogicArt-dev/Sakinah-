@@ -29,7 +29,11 @@ data class PerPrayerSettings(
     @SerialName("iqamah_enabled")
     val iqamahEnabled: Boolean = false,
     @SerialName("iqamah_minutes")
-    val iqamahMinutes: Int = DEFAULT_IQAMAH_MINUTES
+    val iqamahMinutes: Int = DEFAULT_IQAMAH_MINUTES,
+    @SerialName("focus_mode_enabled")
+    val focusModeEnabled: Boolean = false,
+    @SerialName("focus_mode_duration_minutes")
+    val focusModeDurationMinutes: Int = DEFAULT_FOCUS_MODE_DURATION_MINUTES
 ) {
     companion object {
         const val SOURCE_BUNDLED = "BUNDLED"
@@ -38,6 +42,7 @@ data class PerPrayerSettings(
         const val DEFAULT_PRE_REMINDER_MINUTES = 15
         const val DEFAULT_DUA_AFTER_DELAY_MINUTES = 5
         const val DEFAULT_IQAMAH_MINUTES = 5
+        const val DEFAULT_FOCUS_MODE_DURATION_MINUTES = 15
 
         val CONFIGURABLE_PRAYERS: List<PrayerName> = listOf(
             PrayerName.FAJR,
@@ -50,5 +55,6 @@ data class PerPrayerSettings(
         val PRE_REMINDER_MINUTE_OPTIONS: List<Int> = listOf(5, 10, 15, 20, 30, 45, 60)
         val DUA_AFTER_DELAY_OPTIONS: List<Int> = listOf(0, 2, 5, 10, 15)
         val IQAMAH_MINUTE_OPTIONS: List<Int> = listOf(1, 2, 3, 5, 7, 10, 15, 20, 30)
+        val FOCUS_MODE_DURATION_OPTIONS: List<Int> = listOf(5, 10, 15, 20, 30, 45, 60)
     }
 }

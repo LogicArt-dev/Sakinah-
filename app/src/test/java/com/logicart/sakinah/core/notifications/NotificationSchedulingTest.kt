@@ -138,7 +138,10 @@ class NotificationSchedulingTest {
             val repo = createRepository(this)
             val scheduler = FocusModeScheduler(context, repo, PrayerEngine())
 
-            repo.setFocusModeEnabled(true)
+            for (prayer in com.logicart.sakinah.core.data.prefs.PerPrayerSettings.CONFIGURABLE_PRAYERS) {
+                val existing = repo.getPerPrayerSettings(prayer)
+                repo.setPerPrayerSettings(prayer, existing.copy(focusModeEnabled = true, focusModeDurationMinutes = 20))
+            }
             shadowNm.setNotificationPolicyAccessGranted(false)
             assertFalse(FocusModeHelper.hasPermission(context))
 
