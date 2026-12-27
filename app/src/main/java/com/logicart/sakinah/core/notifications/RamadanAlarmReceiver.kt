@@ -222,20 +222,6 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                 adhanPostActionHandler.startTawashihService("MAGHRIB")
                             }
                         }
-
-                        RamadanScheduler.RamadanEventType.RADIO_FAJR -> {
-                            val radio = settingsRepository.getRadioSettings()
-                            if (radio.ramadanFajrEnabled && !AdhanPlayerService.playbackState.value.isPlaying) {
-                                adhanPostActionHandler.startRamadanRadio(radio.ramadanDurationMinutes)
-                            }
-                        }
-
-                        RamadanScheduler.RamadanEventType.RADIO_MAGHRIB -> {
-                            val radio = settingsRepository.getRadioSettings()
-                            if (radio.ramadanMaghribEnabled && !AdhanPlayerService.playbackState.value.isPlaying) {
-                                adhanPostActionHandler.startRamadanRadio(radio.ramadanDurationMinutes)
-                            }
-                        }
                     }
                 }
             } catch (err: Exception) {

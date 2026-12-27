@@ -7,6 +7,31 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Sakinah / LogicArt Brand Tokens for Notification & Widget XML -->
+    <color name="sakinah_black">#0B0F14</color>
+    <color name="sakinah_navy">#111827</color>
+    <color name="sakinah_circuit_gray">#1F2937</color>
+    <color name="sakinah_cyan">#00E5FF</color>
+    <color name="sakinah_magenta">#FF2DAA</color>
+    <color name="sakinah_violet">#7C3AED</color>
+    <color name="sakinah_gold">#FCD34D</color>
+    <color name="sakinah_white">#F9FAFB</color>
+    <color name="sakinah_surface_light">#F3F4F6</color>
+    <color name="sakinah_muted_art">#9CA3AF</color>
+    <color name="sakinah_muted_logic">#6B7280</color>
+
+    <color name="sakinah_border_art">#4DFF2DAA</color>
+    <color name="sakinah_border_logic">#6600E5FF</color>
+    <color name="sakinah_highlight_fill_art">#26FF2DAA</color>
+    <color name="sakinah_highlight_stroke_art">#73FF2DAA</color>
+    <color name="sakinah_highlight_fill_logic">#2400E5FF</color>
+    <color name="sakinah_highlight_stroke_logic">#7300E5FF</color>
+    <color name="sakinah_chip_idle_art">#241F2937</color>
+    <color name="sakinah_chip_idle_logic">#120B0F14</color>
+    <color name="sakinah_divider_art">#4DFCD34D</color>
+    <color name="sakinah_divider_logic">#4D00E5FF</color>
+
     <color name="widget_accent_art">#FF2DAA</color>
     <color name="widget_accent_logic">#00E5FF</color>
     <color name="widget_bg_art">#0B0F14</color>

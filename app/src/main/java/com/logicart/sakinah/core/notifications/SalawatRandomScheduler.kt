@@ -5,12 +5,13 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
-import com.logicart.sakinah.main.MainActivity
+import com.logicart.sakinah.core.prayer.PrayerEngine
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,7 +19,8 @@ import javax.inject.Singleton
 @Singleton
 class SalawatRandomScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val prayerEngine: PrayerEngine
 ) {
     private val mutex = Mutex()
     private val alarmManager: AlarmManager?
@@ -34,17 +36,37 @@ class SalawatRandomScheduler @Inject constructor(
         }
 
         val intervalMinutes = settingsRepository.getSalawatIntervalMinutes()
+        val mode = settingsRepository.getSalawatStartMode()
         val (startHour, endHour) = settingsRepository.getSalawatHours()
         val zone = ZoneId.systemDefault()
         val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
 
-        val nextTriggerMillis = findNextTriggerMillis(
-            nowMillis = nowMillis,
-            zone = zone,
-            intervalMinutes = intervalMinutes,
-            startHour = startHour,
-            endHour = endHour
-        )
+        val nextTriggerMillis = if (mode == SettingsRepository.SALAWAT_MODE_BEFORE_FAJR_30) {
+            val loc = settingsRepository.getCurrentLocation()
+            val lat = loc?.latitude ?: CAIRO_LAT
+            val lng = loc?.longitude ?: CAIRO_LNG
+            val method = settingsRepository.getCurrentMethod()
+            val madhab = settingsRepository.getCurrentMadhab()
+            val todayFajr = prayerEngine.calculate(lat, lng, today, method, madhab).fajr
+            val tomorrowFajr = prayerEngine.calculate(lat, lng, today.plusDays(1), method, madhab).fajr
+            findNextTriggerMillisForWindow(
+                nowMillis = nowMillis,
+                zone = zone,
+                intervalMinutes = intervalMinutes,
+                todayStart = todayFajr.minusMinutes(BEFORE_FAJR_OFFSET_MINUTES).toLocalTime(),
+                tomorrowStart = tomorrowFajr.minusMinutes(BEFORE_FAJR_OFFSET_MINUTES).toLocalTime(),
+                endHour = endHour
+            )
+        } else {
+            findNextTriggerMillis(
+                nowMillis = nowMillis,
+                zone = zone,
+                intervalMinutes = intervalMinutes,
+                startHour = startHour,
+                endHour = endHour
+            )
+        }
 
         val pending = createPendingIntent()
         AlarmSchedulingUtils.scheduleReliableAlarm(
@@ -56,8 +78,9 @@ class SalawatRandomScheduler @Inject constructor(
             tag = "Salawat"
         )
         Timber.d(
-            "Scheduled next Salawat reminder at %d (intervalMinutes=%d, window=%d..%d)",
+            "Scheduled next Salawat reminder at %d (mode=%s, intervalMinutes=%d, window=%d..%d)",
             nextTriggerMillis,
+            mode,
             intervalMinutes,
             startHour,
             endHour
@@ -95,6 +118,9 @@ class SalawatRandomScheduler @Inject constructor(
     companion object {
         private const val REQUEST_CODE = 6000
         private const val SHOW_INTENT_REQUEST_CODE = 6099
+        const val BEFORE_FAJR_OFFSET_MINUTES = 30L
+        private const val CAIRO_LAT = 30.0444
+        private const val CAIRO_LNG = 31.2357
 
         fun findNextTriggerMillis(
             nowMillis: Long,
@@ -105,26 +131,47 @@ class SalawatRandomScheduler @Inject constructor(
         ): Long {
             val safeStart = startHour.coerceIn(0, 22)
             val safeEnd = endHour.coerceIn(safeStart + 1, 23)
+            val startTime = LocalTime.of(safeStart, 0)
+            return findNextTriggerMillisForWindow(
+                nowMillis = nowMillis,
+                zone = zone,
+                intervalMinutes = intervalMinutes,
+                todayStart = startTime,
+                tomorrowStart = startTime,
+                endHour = safeEnd
+            )
+        }
+
+        fun findNextTriggerMillisForWindow(
+            nowMillis: Long,
+            zone: ZoneId,
+            intervalMinutes: Int,
+            todayStart: LocalTime,
+            tomorrowStart: LocalTime,
+            endHour: Int
+        ): Long {
+            val safeEnd = endHour.coerceIn(1, 23)
             val safeInterval = intervalMinutes.coerceIn(3, 60).toLong()
 
             val nowZdt = Instant.ofEpochMilli(nowMillis).atZone(zone)
             val today = nowZdt.toLocalDate()
-            val windowStart = today.atTime(safeStart, 0).atZone(zone)
+            val windowStart = today.atTime(todayStart).atZone(zone)
             val windowEnd = today.atTime(safeEnd, 0).atZone(zone)
+            val nextDayStart = today.plusDays(1).atTime(tomorrowStart).atZone(zone)
 
             if (nowZdt.isBefore(windowStart)) {
                 return windowStart.toInstant().toEpochMilli()
             }
 
             if (!nowZdt.isBefore(windowEnd)) {
-                return today.plusDays(1).atTime(safeStart, 0).atZone(zone).toInstant().toEpochMilli()
+                return nextDayStart.toInstant().toEpochMilli()
             }
 
             val candidate = nowZdt.plusMinutes(safeInterval)
             return if (!candidate.isAfter(windowEnd)) {
                 candidate.toInstant().toEpochMilli()
             } else {
-                today.plusDays(1).atTime(safeStart, 0).atZone(zone).toInstant().toEpochMilli()
+                nextDayStart.toInstant().toEpochMilli()
             }
         }
     }

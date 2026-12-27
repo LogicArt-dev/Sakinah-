@@ -13,7 +13,6 @@ import com.logicart.sakinah.core.notifications.NotificationChannels
 import com.logicart.sakinah.core.notifications.OngoingPrayersNotifier
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
-import com.logicart.sakinah.core.notifications.QuranRandomScheduler
 import com.logicart.sakinah.core.notifications.RamadanScheduler
 import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
 import com.logicart.sakinah.core.notifications.VoluntaryFastingScheduler
@@ -59,9 +58,6 @@ class SakinahApplication : Application() {
 
     @Inject
     lateinit var voluntaryFastingScheduler: VoluntaryFastingScheduler
-
-    @Inject
-    lateinit var quranRandomScheduler: QuranRandomScheduler
 
     @Inject
     lateinit var ongoingPrayersNotifier: OngoingPrayersNotifier
@@ -142,11 +138,6 @@ class SakinahApplication : Application() {
                 voluntaryFastingScheduler.rescheduleAll()
             }.onFailure { err ->
                 Timber.w(err, "Failed to reschedule Voluntary Fasting alarms on app launch")
-            }
-            runCatching {
-                quranRandomScheduler.rescheduleAll()
-            }.onFailure { err ->
-                Timber.w(err, "Failed to reschedule Random Quran alarms on app launch")
             }
             runCatching {
                 ongoingPrayersNotifier.refreshOrCancel()

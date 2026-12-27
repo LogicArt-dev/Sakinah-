@@ -116,11 +116,6 @@
             android:foregroundServiceType="mediaPlayback" />
 
         <service
-            android:name=".core.audio.RadioPlayerService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
-
-        <service
             android:name=".core.audio.RuqyahPlayerService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
@@ -175,10 +170,6 @@
 
         <receiver
             android:name=".core.notifications.VoluntaryFastingReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name=".core.notifications.QuranRandomReceiver"
             android:exported="false" />
 
         <receiver

@@ -27,7 +27,12 @@ val PlusJakartaSansFamily = FontFamily(
     Font(R.font.plus_jakarta_sans_medium, weight = FontWeight.Medium)
 )
 
-// Quran font (preserved from Phase 3A)
+// Quran font for Ayah View & general Quran text (preserved)
 val QuranFontFamily = FontFamily(
     Font(R.font.amiri_quran, weight = FontWeight.Normal)
+)
+
+// KFGQPC Uthmanic Script HAFS font for authentic 15-line Mushaf Page View
+val MushafFontFamily = FontFamily(
+    Font(R.font.kfgqpc_uthmanic_hafs, weight = FontWeight.Normal)
 )

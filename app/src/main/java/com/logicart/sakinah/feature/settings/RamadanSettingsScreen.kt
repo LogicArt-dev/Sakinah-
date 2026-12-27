@@ -58,7 +58,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.ui.platform.LocalContext
@@ -97,7 +96,6 @@ fun RamadanSettingsScreen(
     val eidFitrTakbeer by viewModel.eidFitrTakbeerEnabled.collectAsStateWithLifecycle()
     val eidAdhaTakbeer by viewModel.eidAdhaTakbeerEnabled.collectAsStateWithLifecycle()
     val eidAdhaFreq by viewModel.eidAdhaTakbeerFrequency.collectAsStateWithLifecycle()
-    val radioSettings by viewModel.radioSettings.collectAsStateWithLifecycle()
     val hijriOffset by viewModel.hijriDayOffset.collectAsStateWithLifecycle()
     val showCalendar by viewModel.showCalendarOnHome.collectAsStateWithLifecycle()
     val isActiveNow by viewModel.isRamadanActiveNow.collectAsStateWithLifecycle()
@@ -111,7 +109,6 @@ fun RamadanSettingsScreen(
     var showQiyamSheet by remember { mutableStateOf(false) }
     var showQiyamDndOffsetSheet by remember { mutableStateOf(false) }
     var showQiyamDndDurationSheet by remember { mutableStateOf(false) }
-    var showRadioDurationSheet by remember { mutableStateOf(false) }
     var showFocusPermissionDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -621,90 +618,6 @@ fun RamadanSettingsScreen(
                     }
                 }
 
-                // ═══ CARD 5D: AUTO-PLAY QURAN RADIO IN RAMADAN ═══
-                item {
-                    SakinahCard(accentBorderColor = tokens.accentCyan.copy(alpha = 0.38f)) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                SakinahIconBadge(
-                                    icon = Icons.Outlined.Radio,
-                                    tint = tokens.accentCyan,
-                                    size = 38.dp,
-                                    iconSize = 20.dp
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.radio_ramadan_section_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = tokens.textPrimary
-                                    )
-                                    if (!viewModel.hasRadioTracks) {
-                                        Text(
-                                            text = stringResource(R.string.radio_empty_state),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = tokens.textSecondary
-                                        )
-                                    }
-                                }
-                            }
-                            RamadanToggleRow(
-                                title = stringResource(R.string.radio_ramadan_fajr_title),
-                                subtitle = stringResource(R.string.radio_ramadan_fajr_subtitle),
-                                checked = radioSettings.ramadanFajrEnabled,
-                                testTag = "ramadan_radio_fajr_switch",
-                                onCheckedChange = { viewModel.setRadioRamadanFajrEnabled(it) }
-                            )
-                            HorizontalDivider(color = tokens.cardBorder)
-                            RamadanToggleRow(
-                                title = stringResource(R.string.radio_ramadan_maghrib_title),
-                                subtitle = stringResource(R.string.radio_ramadan_maghrib_subtitle),
-                                checked = radioSettings.ramadanMaghribEnabled,
-                                testTag = "ramadan_radio_maghrib_switch",
-                                onCheckedChange = { viewModel.setRadioRamadanMaghribEnabled(it) }
-                            )
-                            AnimatedVisibility(visible = radioSettings.ramadanFajrEnabled || radioSettings.ramadanMaghribEnabled) {
-                                Column {
-                                    HorizontalDivider(color = tokens.cardBorder)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 52.dp)
-                                            .clickable { showRadioDurationSheet = true }
-                                            .padding(vertical = 8.dp)
-                                            .testTag("ramadan_radio_duration_item"),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.radio_ramadan_duration_label),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = tokens.textPrimary,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Text(
-                                            text = stringResource(
-                                                R.string.settings_pre_adhan_minutes_value,
-                                                radioSettings.ramadanDurationMinutes
-                                            ),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = tokens.accentCyan
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
                 // ═══ CARD 6: HIJRI CALENDAR & SIGHTING ADJUSTMENT ═══
                 item {
                     val previewHijri = IslamicDateHelper.formatHijri(
@@ -860,17 +773,6 @@ fun RamadanSettingsScreen(
             testTagPrefix = "ramadan_qiyam_dnd_duration_option",
             onSelect = { viewModel.setRamadanQiyamDndDurationMinutes(it) },
             onDismiss = { showQiyamDndDurationSheet = false }
-        )
-    }
-
-    if (showRadioDurationSheet) {
-        PrepLeadMinutesBottomSheet(
-            title = stringResource(R.string.radio_ramadan_duration_label),
-            selectedMinutes = radioSettings.ramadanDurationMinutes,
-            options = SettingsRepository.RADIO_SLEEP_TIMER_OPTIONS,
-            testTagPrefix = "ramadan_radio_duration_option",
-            onSelect = { viewModel.setRadioRamadanDurationMinutes(it) },
-            onDismiss = { showRadioDurationSheet = false }
         )
     }
 

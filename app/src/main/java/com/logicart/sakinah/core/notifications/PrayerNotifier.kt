@@ -621,28 +621,6 @@ class PrayerNotifier @Inject constructor(
         postSafely(NOTIFICATION_ID_VOLUNTARY_FAST, notification)
     }
 
-    fun notifyQuranRandom(title: String, ayahText: String) {
-        if (!hasNotificationPermission()) return
-        val accentColor = PrayerColors.argbForSalawat()
-        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "quran_random", accentColor)
-        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_AUDIO_REMINDERS)
-            .setSmallIcon(R.drawable.ic_notification_sakinah)
-            .setLargeIcon(largeIcon)
-            .setColor(accentColor)
-            .setColorized(true)
-            .setContentTitle(title)
-            .setContentText(ayahText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(ayahText))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setAutoCancel(true)
-            .setSilent(true)
-            .setVibrate(longArrayOf(0L, 140L))
-            .setContentIntent(createLaunchPendingIntent())
-            .build()
-        postSafely(NOTIFICATION_ID_QURAN_RANDOM, notification)
-    }
-
     private fun postSafely(id: Int, notification: android.app.Notification) {
         try {
             manager.notify(id, notification)
@@ -707,7 +685,6 @@ class PrayerNotifier @Inject constructor(
         private const val NOTIFICATION_ID_EID_FITR_TAKBEER = 2401
         private const val NOTIFICATION_ID_EID_ADHA_TAKBEER = 2402
         private const val NOTIFICATION_ID_VOLUNTARY_FAST = 2403
-        private const val NOTIFICATION_ID_QURAN_RANDOM = 2404
         private const val FULLSCREEN_REQUEST_CODE_BASE = 3000
         private const val STOP_FULLSCREEN_REQUEST_CODE_BASE = 3100
         private const val NOTIFICATION_ID_PRE_PRAYER_FULLSCREEN_BASE = 3200

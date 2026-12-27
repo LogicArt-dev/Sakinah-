@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.test.core.app.ApplicationProvider
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.prayer.PrayerEngine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -48,7 +49,7 @@ class SalawatReliabilityTest {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val shadowAlarm = shadowOf(alarmManager)
             val repo = createRepository(this)
-            val scheduler = SalawatRandomScheduler(context, repo)
+            val scheduler = SalawatRandomScheduler(context, repo, PrayerEngine())
 
             scheduler.rescheduleAll()
             assertEquals(0, shadowAlarm.scheduledAlarms.size)

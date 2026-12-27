@@ -46,9 +46,6 @@ class BootReceiver : BroadcastReceiver() {
     lateinit var voluntaryFastingScheduler: VoluntaryFastingScheduler
 
     @Inject
-    lateinit var quranRandomScheduler: QuranRandomScheduler
-
-    @Inject
     lateinit var ongoingPrayersNotifier: OngoingPrayersNotifier
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -85,8 +82,6 @@ class BootReceiver : BroadcastReceiver() {
                     .onFailure { Timber.w(it, "Failed to reschedule Eid Takbeer alarms on %s", action) }
                 runCatching { voluntaryFastingScheduler.rescheduleAll() }
                     .onFailure { Timber.w(it, "Failed to reschedule Voluntary Fasting alarms on %s", action) }
-                runCatching { quranRandomScheduler.rescheduleAll() }
-                    .onFailure { Timber.w(it, "Failed to reschedule Random Quran alarms on %s", action) }
                 runCatching { ongoingPrayersNotifier.refreshOrCancel() }
                     .onFailure { Timber.w(it, "Failed to refresh ongoing prayers notification on %s", action) }
                 runCatching { NextPrayerWidgetProvider.requestUpdate(context) }

@@ -1,112 +1,14 @@
 package com.logicart.sakinah
 
-import com.logicart.sakinah.core.audio.QuranRandomRepository
-import com.logicart.sakinah.core.data.prefs.QuranRandomSettings
-import com.logicart.sakinah.core.notifications.QuranRandomScheduler
 import com.logicart.sakinah.core.quran.MushafPageFitLogic
 import com.logicart.sakinah.core.quran.PageTurnDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.ZoneId
 import kotlin.math.ceil
-import kotlin.random.Random
 
 class Phase27FeaturesTest {
-
-    @Test
-    fun `quran random repository parses both integer and string surah fields`() {
-        val raw = """
-            [
-              {"file":"clip1.mp3","surah":2,"ayah":255,"text_ar":"اللَّهُ لَا إِلَهَ إِلَّا هُوَ","text_en":"Allah - there is no deity except Him"},
-              {"file":"clip2.mp3","surah":"Al-Ikhlas","ayah":1,"text_ar":"قُلْ هُوَ اللَّهُ أَحَدٌ","reciter":"Minshawi","category":"Tawheed"},
-              {"file":"clip3.mp3","surah":null,"ayah":0,"text_ar":"الْحَمْدُ لِلَّهِ"}
-            ]
-        """.trimIndent()
-
-        val clips = QuranRandomRepository.parseIndexJson(raw)
-        assertEquals(3, clips.size)
-        assertEquals("2", clips[0].surah)
-        assertEquals(255, clips[0].ayah)
-        assertEquals("Al-Ikhlas", clips[1].surah)
-        assertEquals("Minshawi", clips[1].reciter)
-        assertEquals("", clips[2].surah)
-
-        val tags = QuranRandomRepository.availableFilterTags(clips)
-        assertEquals(listOf("Minshawi", "Tawheed"), tags)
-        assertEquals(1, QuranRandomRepository.filterClips(clips, setOf("Tawheed")).size)
-        assertNotNull(QuranRandomRepository.pickRandomClip(clips, setOf("Minshawi"), Random(7)))
-        assertNull(QuranRandomRepository.pickRandomClip(emptyList()))
-    }
-
-    @Test
-    fun `quran random repository safely handles malformed or empty json`() {
-        assertTrue(QuranRandomRepository.parseIndexJson("").isEmpty())
-        assertTrue(QuranRandomRepository.parseIndexJson("{broken").isEmpty())
-        assertTrue(QuranRandomRepository.parseIndexJson("""[{"file":""}]""").isEmpty())
-    }
-
-    @Test
-    fun `quran random scheduler uses exact deterministic interval and wraps next day`() {
-        val zone = ZoneId.of("UTC")
-        assertEquals(6500, QuranRandomScheduler.REQUEST_CODE)
-
-        val beforeWindow = LocalDate.of(2026, 6, 1).atTime(6, 30).atZone(zone)
-        val fromBefore = QuranRandomScheduler.findNextTriggerMillis(
-            nowMillis = beforeWindow.toInstant().toEpochMilli(),
-            zone = zone,
-            intervalMinutes = 15,
-            startHour = 8,
-            endHour = 22
-        )
-        assertEquals(
-            LocalDate.of(2026, 6, 1).atTime(8, 0).atZone(zone).toInstant().toEpochMilli(),
-            fromBefore
-        )
-
-        val inside = LocalDate.of(2026, 6, 1).atTime(14, 10).atZone(zone)
-        val nextInside = QuranRandomScheduler.findNextTriggerMillis(
-            nowMillis = inside.toInstant().toEpochMilli(),
-            zone = zone,
-            intervalMinutes = 15,
-            startHour = 8,
-            endHour = 22
-        )
-        assertEquals(
-            LocalDate.of(2026, 6, 1).atTime(14, 25).atZone(zone).toInstant().toEpochMilli(),
-            nextInside
-        )
-
-        val nearEnd = LocalDate.of(2026, 6, 1).atTime(21, 50).atZone(zone)
-        val wrapped = QuranRandomScheduler.findNextTriggerMillis(
-            nowMillis = nearEnd.toInstant().toEpochMilli(),
-            zone = zone,
-            intervalMinutes = 30,
-            startHour = 8,
-            endHour = 22
-        )
-        assertEquals(
-            LocalDate.of(2026, 6, 2).atTime(8, 0).atZone(zone).toInstant().toEpochMilli(),
-            wrapped
-        )
-
-        val afterWindow = LocalDate.of(2026, 6, 1).atTime(23, 0).atZone(zone)
-        val fromAfter = QuranRandomScheduler.findNextTriggerMillis(
-            nowMillis = afterWindow.toInstant().toEpochMilli(),
-            zone = zone,
-            intervalMinutes = 10,
-            startHour = 8,
-            endHour = 22
-        )
-        assertEquals(
-            LocalDate.of(2026, 6, 2).atTime(8, 0).atZone(zone).toInstant().toEpochMilli(),
-            fromAfter
-        )
-    }
 
     @Test
     fun `mushaf page fit logic clamps user font offset and distributed line height`() {
@@ -180,11 +82,7 @@ class Phase27FeaturesTest {
     }
 
     @Test
-    fun `quran random default settings and page turn direction values remain valid`() {
-        val defaults = QuranRandomSettings()
-        assertFalse(defaults.enabled)
-        assertEquals(8, defaults.startHour)
-        assertEquals(22, defaults.endHour)
+    fun `page turn direction values remain valid`() {
         assertTrue(PageTurnDirection.entries.contains(PageTurnDirection.HORIZONTAL))
         assertTrue(PageTurnDirection.entries.contains(PageTurnDirection.VERTICAL))
     }

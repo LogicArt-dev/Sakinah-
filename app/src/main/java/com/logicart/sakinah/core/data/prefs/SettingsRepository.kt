@@ -76,27 +76,10 @@ data class VoluntaryFastingSettings(
     val reminderMinute: Int = SettingsRepository.DEFAULT_FAST_REMINDER_MINUTE
 )
 
-data class RadioSettings(
-    val loopEnabled: Boolean = true,
-    val shuffleEnabled: Boolean = false,
-    val volume: Float = 0.85f,
-    val ramadanFajrEnabled: Boolean = false,
-    val ramadanMaghribEnabled: Boolean = false,
-    val ramadanDurationMinutes: Int = SettingsRepository.DEFAULT_RADIO_RAMADAN_DURATION_MINUTES
-)
-
 data class RuqyahSettings(
     val lastPositionMs: Long = 0L,
     val loopEnabled: Boolean = false,
     val playbackSpeed: Float = 1.0f
-)
-
-data class QuranRandomSettings(
-    val enabled: Boolean = false,
-    val intervalMinutes: Int = SettingsRepository.DEFAULT_SALAWAT_INTERVAL_MINUTES,
-    val startHour: Int = SettingsRepository.DEFAULT_SALAWAT_START_HOUR,
-    val endHour: Int = SettingsRepository.DEFAULT_SALAWAT_END_HOUR,
-    val selectedFilters: Set<String> = emptySet()
 )
 
 @Singleton
@@ -132,6 +115,8 @@ class SettingsRepository @Inject constructor(
 
     val onboardingCompleted: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.ONBOARDING_COMPLETED] ?: false }
+    val introCompleted: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.INTRO_COMPLETED] ?: false }
     val biometricEnabled: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.BIOMETRIC_ENABLED] ?: false }
     val language: Flow<String> =
@@ -172,6 +157,11 @@ class SettingsRepository @Inject constructor(
             }
         }
     }
+    val salawatStartMode: Flow<String> =
+        dataStore.data.map { prefs ->
+            val raw = prefs[PreferenceKeys.SALAWAT_START_MODE]
+            if (raw == SALAWAT_MODE_FIXED) SALAWAT_MODE_FIXED else SALAWAT_MODE_BEFORE_FAJR_30
+        }
     val salawatStartHour: Flow<Int> =
         dataStore.data.map { (it[PreferenceKeys.SALAWAT_START_HOUR] ?: DEFAULT_SALAWAT_START_HOUR).coerceIn(0, 22) }
     val salawatEndHour: Flow<Int> =
@@ -293,43 +283,12 @@ class SettingsRepository @Inject constructor(
         )
     }
 
-    // Phase 24: Offline Quran Radio
-    val radioSettings: Flow<RadioSettings> = dataStore.data.map { prefs ->
-        RadioSettings(
-            loopEnabled = prefs[PreferenceKeys.RADIO_LOOP_ENABLED] ?: true,
-            shuffleEnabled = prefs[PreferenceKeys.RADIO_SHUFFLE_ENABLED] ?: false,
-            volume = (prefs[PreferenceKeys.RADIO_VOLUME] ?: 0.85f).coerceIn(0f, 1f),
-            ramadanFajrEnabled = prefs[PreferenceKeys.RADIO_RAMADAN_FAJR_ENABLED] ?: false,
-            ramadanMaghribEnabled = prefs[PreferenceKeys.RADIO_RAMADAN_MAGHRIB_ENABLED] ?: false,
-            ramadanDurationMinutes = (prefs[PreferenceKeys.RADIO_RAMADAN_DURATION_MINUTES] ?: DEFAULT_RADIO_RAMADAN_DURATION_MINUTES).coerceIn(10, 60)
-        )
-    }
-
     // Phase 24: Ruqyah Maher
     val ruqyahSettings: Flow<RuqyahSettings> = dataStore.data.map { prefs ->
         RuqyahSettings(
             lastPositionMs = (prefs[PreferenceKeys.RUQYAH_LAST_POSITION_MS] ?: 0L).coerceAtLeast(0L),
             loopEnabled = prefs[PreferenceKeys.RUQYAH_LOOP_ENABLED] ?: false,
             playbackSpeed = (prefs[PreferenceKeys.RUQYAH_PLAYBACK_SPEED] ?: 1.0f).coerceIn(0.75f, 1.5f)
-        )
-    }
-
-    // Phase 24: Random Quran Audio Notifications
-    val quranRandomSettings: Flow<QuranRandomSettings> = dataStore.data.map { prefs ->
-        val start = (prefs[PreferenceKeys.QURAN_RANDOM_START_HOUR] ?: DEFAULT_SALAWAT_START_HOUR).coerceIn(0, 22)
-        val end = (prefs[PreferenceKeys.QURAN_RANDOM_END_HOUR] ?: DEFAULT_SALAWAT_END_HOUR).coerceIn(start + 1, 23)
-        val rawFilters = prefs[PreferenceKeys.QURAN_RANDOM_FILTER_CATEGORIES].orEmpty()
-        val parsedFilters = if (rawFilters.isBlank()) {
-            emptySet()
-        } else {
-            rawFilters.split('|').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        }
-        QuranRandomSettings(
-            enabled = prefs[PreferenceKeys.QURAN_RANDOM_ENABLED] ?: false,
-            intervalMinutes = (prefs[PreferenceKeys.QURAN_RANDOM_INTERVAL_MINUTES] ?: DEFAULT_SALAWAT_INTERVAL_MINUTES).coerceIn(3, 60),
-            startHour = start,
-            endHour = end,
-            selectedFilters = parsedFilters
         )
     }
 
@@ -487,6 +446,13 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[PreferenceKeys.ONBOARDING_COMPLETED] = completed }
     }
 
+    suspend fun setIntroCompleted(completed: Boolean) {
+        dataStore.edit { it[PreferenceKeys.INTRO_COMPLETED] = completed }
+    }
+
+    suspend fun isIntroCompleted(): Boolean =
+        dataStore.data.first()[PreferenceKeys.INTRO_COMPLETED] ?: false
+
     suspend fun setBiometricEnabled(enabled: Boolean) {
         dataStore.edit { it[PreferenceKeys.BIOMETRIC_ENABLED] = enabled }
     }
@@ -551,6 +517,25 @@ class SettingsRepository @Inject constructor(
         val safeStart = startHour.coerceIn(0, 22)
         val safeEnd = endHour.coerceIn(safeStart + 1, 23)
         dataStore.edit { prefs ->
+            prefs[PreferenceKeys.SALAWAT_START_MODE] = SALAWAT_MODE_FIXED
+            prefs[PreferenceKeys.SALAWAT_START_HOUR] = safeStart
+            prefs[PreferenceKeys.SALAWAT_END_HOUR] = safeEnd
+        }
+    }
+
+    suspend fun setSalawatStartMode(mode: String) {
+        val safeMode = if (mode == SALAWAT_MODE_FIXED) SALAWAT_MODE_FIXED else SALAWAT_MODE_BEFORE_FAJR_30
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.SALAWAT_START_MODE] = safeMode
+        }
+    }
+
+    suspend fun setSalawatSchedule(mode: String, startHour: Int, endHour: Int) {
+        val safeMode = if (mode == SALAWAT_MODE_FIXED) SALAWAT_MODE_FIXED else SALAWAT_MODE_BEFORE_FAJR_30
+        val safeStart = startHour.coerceIn(0, 22)
+        val safeEnd = endHour.coerceIn(safeStart + 1, 23)
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.SALAWAT_START_MODE] = safeMode
             prefs[PreferenceKeys.SALAWAT_START_HOUR] = safeStart
             prefs[PreferenceKeys.SALAWAT_END_HOUR] = safeEnd
         }
@@ -794,6 +779,7 @@ class SettingsRepository @Inject constructor(
 
     suspend fun isSalawatRemindersEnabled(): Boolean = salawatRemindersEnabled.first()
     suspend fun getSalawatIntervalMinutes(): Int = salawatIntervalMinutes.first()
+    suspend fun getSalawatStartMode(): String = salawatStartMode.first()
     suspend fun getSalawatHours(): Pair<Int, Int> = salawatStartHour.first() to salawatEndHour.first()
 
     suspend fun isRamadanModeAuto(): Boolean = ramadanModeAuto.first()
@@ -900,26 +886,6 @@ class SettingsRepository @Inject constructor(
         }
     }
 
-    suspend fun getRadioSettings(): RadioSettings = radioSettings.first()
-    suspend fun setRadioLoopEnabled(enabled: Boolean) {
-        dataStore.edit { it[PreferenceKeys.RADIO_LOOP_ENABLED] = enabled }
-    }
-    suspend fun setRadioShuffleEnabled(enabled: Boolean) {
-        dataStore.edit { it[PreferenceKeys.RADIO_SHUFFLE_ENABLED] = enabled }
-    }
-    suspend fun setRadioVolume(volume: Float) {
-        dataStore.edit { it[PreferenceKeys.RADIO_VOLUME] = volume.coerceIn(0f, 1f) }
-    }
-    suspend fun setRadioRamadanFajrEnabled(enabled: Boolean) {
-        dataStore.edit { it[PreferenceKeys.RADIO_RAMADAN_FAJR_ENABLED] = enabled }
-    }
-    suspend fun setRadioRamadanMaghribEnabled(enabled: Boolean) {
-        dataStore.edit { it[PreferenceKeys.RADIO_RAMADAN_MAGHRIB_ENABLED] = enabled }
-    }
-    suspend fun setRadioRamadanDurationMinutes(minutes: Int) {
-        dataStore.edit { it[PreferenceKeys.RADIO_RAMADAN_DURATION_MINUTES] = minutes.coerceIn(10, 60) }
-    }
-
     suspend fun getRuqyahSettings(): RuqyahSettings = ruqyahSettings.first()
     suspend fun setRuqyahLastPositionMs(posMs: Long) {
         dataStore.edit { it[PreferenceKeys.RUQYAH_LAST_POSITION_MS] = posMs.coerceAtLeast(0L) }
@@ -929,26 +895,6 @@ class SettingsRepository @Inject constructor(
     }
     suspend fun setRuqyahPlaybackSpeed(speed: Float) {
         dataStore.edit { it[PreferenceKeys.RUQYAH_PLAYBACK_SPEED] = speed.coerceIn(0.75f, 1.5f) }
-    }
-
-    suspend fun getQuranRandomSettings(): QuranRandomSettings = quranRandomSettings.first()
-    suspend fun setQuranRandomEnabled(enabled: Boolean) {
-        dataStore.edit { it[PreferenceKeys.QURAN_RANDOM_ENABLED] = enabled }
-    }
-    suspend fun setQuranRandomIntervalMinutes(minutes: Int) {
-        dataStore.edit { it[PreferenceKeys.QURAN_RANDOM_INTERVAL_MINUTES] = minutes.coerceIn(3, 60) }
-    }
-    suspend fun setQuranRandomHours(startHour: Int, endHour: Int) {
-        val safeStart = startHour.coerceIn(0, 22)
-        val safeEnd = endHour.coerceIn(safeStart + 1, 23)
-        dataStore.edit { prefs ->
-            prefs[PreferenceKeys.QURAN_RANDOM_START_HOUR] = safeStart
-            prefs[PreferenceKeys.QURAN_RANDOM_END_HOUR] = safeEnd
-        }
-    }
-    suspend fun setQuranRandomFilters(filters: Set<String>) {
-        val encoded = filters.map { it.trim() }.filter { it.isNotEmpty() }.sorted().joinToString("|")
-        dataStore.edit { it[PreferenceKeys.QURAN_RANDOM_FILTER_CATEGORIES] = encoded }
     }
 
     suspend fun isRamadanModeActiveNow(date: LocalDate = LocalDate.now()): Boolean {
@@ -1212,6 +1158,9 @@ class SettingsRepository @Inject constructor(
         const val DEFAULT_ADHAN_VOLUME = 0.9f
         const val DEFAULT_SALAWAT_INTERVAL_MINUTES = 15
         val SALAWAT_INTERVAL_OPTIONS = listOf(3, 5, 10, 15, 30, 60)
+        const val SALAWAT_MODE_BEFORE_FAJR_30 = "BEFORE_FAJR_30"
+        const val SALAWAT_MODE_FIXED = "FIXED"
+        const val DEFAULT_SALAWAT_START_MODE = SALAWAT_MODE_BEFORE_FAJR_30
         const val DEFAULT_SALAWAT_START_HOUR = 8
         const val DEFAULT_SALAWAT_END_HOUR = 22
         const val DEFAULT_PREP_LEAD_MINUTES = 15
@@ -1239,8 +1188,6 @@ class SettingsRepository @Inject constructor(
         val RAMADAN_QIYAM_DND_DURATION_OPTIONS = listOf(30, 60, 90, 120)
         const val DEFAULT_FAST_REMINDER_HOUR = 20
         const val DEFAULT_FAST_REMINDER_MINUTE = 0
-        const val DEFAULT_RADIO_RAMADAN_DURATION_MINUTES = 30
-        val RADIO_SLEEP_TIMER_OPTIONS = listOf(10, 20, 30, 60)
         val RUQYAH_SLEEP_TIMER_OPTIONS = listOf(15, 30, 60)
         val RUQYAH_SPEED_OPTIONS = listOf(0.75f, 1.0f, 1.25f, 1.5f)
     }

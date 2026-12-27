@@ -52,14 +52,9 @@ class RamadanScheduler @Inject constructor(
         val tawashihAfterAdhan = settingsRepository.isRamadanTawashihAfterAdhan()
         val fajrAdhanOn = settingsRepository.getPerPrayerSettings(com.logicart.sakinah.core.prayer.PrayerName.FAJR).adhanEnabled
         val maghribAdhanOn = settingsRepository.getPerPrayerSettings(com.logicart.sakinah.core.prayer.PrayerName.MAGHRIB).adhanEnabled
-        val radioSettings = settingsRepository.getRadioSettings()
-        val hasRadioTracks = com.logicart.sakinah.core.audio.RadioAssetScanner.scanTracks(context).isNotEmpty()
-        val radioFajrDirect = radioSettings.ramadanFajrEnabled && hasRadioTracks && !fajrAdhanOn
-        val radioMaghribDirect = radioSettings.ramadanMaghribEnabled && hasRadioTracks && !maghribAdhanOn
 
         if (!imsakEnabled && !iftarEnabled && !iftarDuaEnabled && !qiyamEnabled &&
-            !qiyamDndEnabled && !tawashihFajrEnabled && !tawashihMaghribEnabled &&
-            !radioFajrDirect && !radioMaghribDirect
+            !qiyamDndEnabled && !tawashihFajrEnabled && !tawashihMaghribEnabled
         ) {
             Timber.d("All Ramadan events disabled; skipping Ramadan alarm scheduling")
             return@withLock
@@ -93,9 +88,7 @@ class RamadanScheduler @Inject constructor(
             qiyamDndOffsetMinutes = qiyamDndOffsetMinutes,
             tawashihFajrEnabled = tawashihFajrEnabled,
             tawashihMaghribEnabled = tawashihMaghribEnabled,
-            tawashihAfterAdhan = tawashihAfterAdhan,
-            radioFajrDirect = radioFajrDirect,
-            radioMaghribDirect = radioMaghribDirect
+            tawashihAfterAdhan = tawashihAfterAdhan
         )
 
         val triggers = computeTriggers(
@@ -204,9 +197,7 @@ class RamadanScheduler @Inject constructor(
         IFTAR_DUA(3),
         QIYAM_DND_START(4),
         TAWASHIH_FAJR(5),
-        TAWASHIH_MAGHRIB(6),
-        RADIO_FAJR(7),
-        RADIO_MAGHRIB(8)
+        TAWASHIH_MAGHRIB(6)
     }
 
     data class RamadanScheduleConfig(
@@ -226,9 +217,7 @@ class RamadanScheduler @Inject constructor(
         val qiyamDndOffsetMinutes: Int = 30,
         val tawashihFajrEnabled: Boolean = false,
         val tawashihMaghribEnabled: Boolean = false,
-        val tawashihAfterAdhan: Boolean = true,
-        val radioFajrDirect: Boolean = false,
-        val radioMaghribDirect: Boolean = false
+        val tawashihAfterAdhan: Boolean = true
     )
 
     data class ScheduledRamadanTrigger(
@@ -279,9 +268,7 @@ class RamadanScheduler @Inject constructor(
                 RamadanEventType.IFTAR_DUA to times.maghrib.plusSeconds(iftarDuaDelaySec),
                 RamadanEventType.QIYAM_DND_START to times.isha.plusMinutes(qiyamDndOffsetMinutes.coerceIn(15, 60).toLong()),
                 RamadanEventType.TAWASHIH_FAJR to tawashihFajrTime,
-                RamadanEventType.TAWASHIH_MAGHRIB to tawashihMaghribTime,
-                RamadanEventType.RADIO_FAJR to times.fajr.plusSeconds(if (fajrAdhanEnabled) 240L else 5L),
-                RamadanEventType.RADIO_MAGHRIB to times.maghrib.plusSeconds(if (iftarDuaEnabled) 15L else 5L)
+                RamadanEventType.TAWASHIH_MAGHRIB to tawashihMaghribTime
             )
         }
 
@@ -323,9 +310,7 @@ class RamadanScheduler @Inject constructor(
                     RamadanEventType.IFTAR_DUA to config.iftarDuaEnabled,
                     RamadanEventType.QIYAM_DND_START to config.qiyamDndEnabled,
                     RamadanEventType.TAWASHIH_FAJR to scheduleTawashihFajr,
-                    RamadanEventType.TAWASHIH_MAGHRIB to scheduleTawashihMaghrib,
-                    RamadanEventType.RADIO_FAJR to config.radioFajrDirect,
-                    RamadanEventType.RADIO_MAGHRIB to config.radioMaghribDirect
+                    RamadanEventType.TAWASHIH_MAGHRIB to scheduleTawashihMaghrib
                 )
                 for ((eventType, enabled) in checks) {
                     val triggerTime = eventTimes[eventType] ?: continue

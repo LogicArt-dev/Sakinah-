@@ -1,5 +1,6 @@
 package com.logicart.sakinah.feature.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,10 +47,12 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -425,15 +428,23 @@ fun SalawatIntervalBottomSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SalawatHoursBottomSheet(
+    startMode: String,
     startHour: Int,
     endHour: Int,
-    onSelect: (Int, Int) -> Unit,
+    onSelect: (mode: String, startHour: Int, endHour: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val colors = SakinahThemeExt.colors
+    var draftMode by remember(startMode) { mutableStateOf(startMode) }
     var draftStart by remember(startHour) { mutableIntStateOf(startHour.coerceIn(0, 22)) }
     var draftEnd by remember(endHour) { mutableIntStateOf(endHour.coerceIn(draftStart + 1, 23)) }
+    var showCustom by remember(startMode, startHour, endHour) {
+        mutableStateOf(
+            startMode == SettingsRepository.SALAWAT_MODE_FIXED &&
+                (startHour to endHour) !in listOf(6 to 22, 8 to 22, 9 to 23)
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -445,8 +456,8 @@ fun SalawatHoursBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 8.dp)
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
                 text = stringResource(R.string.settings_salawat_hours),
@@ -454,54 +465,78 @@ fun SalawatHoursBottomSheet(
                 color = colors.primaryAccent
             )
 
-            HourStepperRow(
-                label = stringResource(R.string.settings_salawat_start_hour),
-                hour = draftStart,
-                canDecrease = draftStart > 0,
-                canIncrease = draftStart < 22 && draftStart + 1 < draftEnd,
-                onDecrease = { draftStart = (draftStart - 1).coerceAtLeast(0) },
-                onIncrease = { draftStart = (draftStart + 1).coerceAtMost(draftEnd - 1) },
-                testTagPrefix = "salawat_start_hour"
-            )
-
-            HorizontalDivider(color = colors.card)
-
-            HourStepperRow(
-                label = stringResource(R.string.settings_salawat_end_hour),
-                hour = draftEnd,
-                canDecrease = draftEnd > draftStart + 1,
-                canIncrease = draftEnd < 23,
-                onDecrease = { draftEnd = (draftEnd - 1).coerceAtLeast(draftStart + 1) },
-                onIncrease = { draftEnd = (draftEnd + 1).coerceAtMost(23) },
-                testTagPrefix = "salawat_end_hour"
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(6 to 22, 8 to 22, 9 to 23).forEach { (s, e) ->
-                    OutlinedButton(
-                        onClick = {
-                            draftStart = s
-                            draftEnd = e
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("salawat_hours_${s}_${e}")
-                    ) {
-                        Text(
-                            text = "${s}:00-${e}:00",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
+            // Preset 1: Default dynamic Fajr - 30 min -> 10:00 PM
+            val isFajrPresetSelected = draftMode == SettingsRepository.SALAWAT_MODE_BEFORE_FAJR_30 && !showCustom
+            SalawatPresetRow(
+                label = stringResource(R.string.settings_salawat_hours_before_fajr_preset),
+                selected = isFajrPresetSelected,
+                testTag = "salawat_hours_before_fajr_30",
+                onClick = {
+                    draftMode = SettingsRepository.SALAWAT_MODE_BEFORE_FAJR_30
+                    draftEnd = SettingsRepository.DEFAULT_SALAWAT_END_HOUR
+                    showCustom = false
                 }
+            )
+
+            // Presets 2-4: Fixed windows
+            val fixedPresets = listOf(
+                Triple(6, 22, R.string.settings_salawat_hours_6_22),
+                Triple(8, 22, R.string.settings_salawat_hours_8_22),
+                Triple(9, 23, R.string.settings_salawat_hours_9_23)
+            )
+            fixedPresets.forEach { (s, e, labelRes) ->
+                val isSelected = draftMode == SettingsRepository.SALAWAT_MODE_FIXED &&
+                    !showCustom && draftStart == s && draftEnd == e
+                SalawatPresetRow(
+                    label = stringResource(labelRes),
+                    selected = isSelected,
+                    testTag = "salawat_hours_${s}_${e}",
+                    onClick = {
+                        draftMode = SettingsRepository.SALAWAT_MODE_FIXED
+                        draftStart = s
+                        draftEnd = e
+                        showCustom = false
+                    }
+                )
+            }
+
+            // Preset 5: Custom fixed range
+            SalawatPresetRow(
+                label = stringResource(R.string.settings_salawat_hours_custom),
+                selected = showCustom,
+                testTag = "salawat_hours_custom",
+                onClick = {
+                    draftMode = SettingsRepository.SALAWAT_MODE_FIXED
+                    showCustom = true
+                }
+            )
+
+            if (showCustom) {
+                HorizontalDivider(color = colors.card)
+                HourStepperRow(
+                    label = stringResource(R.string.settings_salawat_start_hour),
+                    hour = draftStart,
+                    canDecrease = draftStart > 0,
+                    canIncrease = draftStart < 22 && draftStart + 1 < draftEnd,
+                    onDecrease = { draftStart = (draftStart - 1).coerceAtLeast(0) },
+                    onIncrease = { draftStart = (draftStart + 1).coerceAtMost(draftEnd - 1) },
+                    testTagPrefix = "salawat_start_hour"
+                )
+                HorizontalDivider(color = colors.card)
+                HourStepperRow(
+                    label = stringResource(R.string.settings_salawat_end_hour),
+                    hour = draftEnd,
+                    canDecrease = draftEnd > draftStart + 1,
+                    canIncrease = draftEnd < 23,
+                    onDecrease = { draftEnd = (draftEnd - 1).coerceAtLeast(draftStart + 1) },
+                    onIncrease = { draftEnd = (draftEnd + 1).coerceAtMost(23) },
+                    testTagPrefix = "salawat_end_hour"
+                )
             }
 
             Button(
                 onClick = {
-                    onSelect(draftStart, draftEnd)
+                    onSelect(draftMode, draftStart, draftEnd)
                     onDismiss()
                 },
                 modifier = Modifier
@@ -512,6 +547,42 @@ fun SalawatHoursBottomSheet(
                 Text(stringResource(R.string.mushaf_jump_go))
             }
         }
+    }
+}
+
+@Composable
+private fun SalawatPresetRow(
+    label: String,
+    selected: Boolean,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    val colors = SakinahThemeExt.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) colors.primaryAccent.copy(alpha = 0.14f) else colors.card.copy(alpha = 0.5f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = colors.primaryAccent,
+                unselectedColor = colors.muted
+            )
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (selected) colors.primaryAccent else MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 

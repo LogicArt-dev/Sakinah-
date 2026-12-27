@@ -180,4 +180,64 @@ object MushafPageFitLogic {
             fillRatio = fillRatio
         )
     }
+
+    /**
+     * Exact slot height for a printed Mushaf page with [lineCount] lines (typically 15).
+     */
+    fun computeLineSlotHeightDp(availableHeightDp: Float, lineCount: Int): Float {
+        if (availableHeightDp <= 0f || lineCount <= 0) return 0f
+        return availableHeightDp / lineCount.toFloat()
+    }
+
+    /**
+     * Splits a pre-laid Arabic Mushaf line into whitespace-delimited tokens for edge-to-edge
+     * justified rendering across a fixed-width single line.
+     */
+    fun splitArabicWords(lineText: String): List<String> {
+        return lineText.trim().split(' ').filter { it.isNotEmpty() }
+    }
+
+    /**
+     * Finds the largest uniform font size (in sp) such that ALL lines on the page fit inside
+     * [availableWidthPx] without wrapping or clipping, and stays bounded vertically inside
+     * each equal line slot height.
+     */
+    fun solveUniformSingleLineFontSizeSp(
+        lineCount: Int,
+        availableWidthPx: Float,
+        slotHeightPx: Float,
+        scaledDensity: Float,
+        maxFontSp: Float = 28f,
+        minFontSp: Float = 10f,
+        stepSp: Float = 0.5f,
+        widthSafetyRatio: Float = 0.975f,
+        measureWidestLinePx: (fontSizeSp: Float) -> Float
+    ): Float {
+        val safeDensity = scaledDensity.coerceAtLeast(0.5f)
+        if (lineCount <= 0 || availableWidthPx <= 0f || slotHeightPx <= 0f) {
+            return minFontSp
+        }
+        // Keep ascenders/descenders/tashkeel comfortably inside the fixed line slot height.
+        val heightBoundSp = (slotHeightPx / safeDensity) * 0.66f
+        val effectiveMax = minOf(maxFontSp, heightBoundSp).coerceAtLeast(minFontSp)
+        val targetWidthPx = availableWidthPx * widthSafetyRatio
+
+        var candidate = effectiveMax
+        while (candidate >= minFontSp - 0.001f) {
+            val widest = measureWidestLinePx(candidate)
+            if (widest <= targetWidthPx) {
+                return candidate
+            }
+            candidate -= stepSp
+        }
+        return minFontSp
+    }
+
+    /**
+     * Identifies whether a character index range belongs to an ornate U+06DD + Arabic-Indic
+     * ayah-end marker token (used for accent-coloring medallions).
+     */
+    fun isAyahMarkerToken(token: String): Boolean {
+        return token.contains('\u06DD')
+    }
 }

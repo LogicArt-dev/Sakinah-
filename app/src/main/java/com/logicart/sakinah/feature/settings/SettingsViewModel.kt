@@ -3,27 +3,21 @@ package com.logicart.sakinah.feature.settings
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.logicart.sakinah.core.audio.QuranRandomClip
-import com.logicart.sakinah.core.audio.QuranRandomRepository
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
-import com.logicart.sakinah.core.data.prefs.QuranRandomSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.location.City
 import com.logicart.sakinah.core.location.LocationProvider
-import com.logicart.sakinah.core.notifications.DailyDhikrNotifier
 import com.logicart.sakinah.core.notifications.DailyDhikrScheduler
 import com.logicart.sakinah.core.notifications.DuhaReminderScheduler
 import com.logicart.sakinah.core.notifications.EidTakbeerScheduler
-import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.FridayScheduler
 import com.logicart.sakinah.core.notifications.OngoingPrayersNotifier
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
-import com.logicart.sakinah.core.notifications.QuranRandomScheduler
 import com.logicart.sakinah.core.notifications.RamadanScheduler
 import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
 import com.logicart.sakinah.core.notifications.VoluntaryFastingScheduler
@@ -41,7 +35,6 @@ import com.logicart.sakinah.core.utils.SakinahLocaleManager
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,9 +58,7 @@ class SettingsViewModel @Inject constructor(
     private val fridayScheduler: FridayScheduler,
     private val eidTakbeerScheduler: EidTakbeerScheduler,
     private val voluntaryFastingScheduler: VoluntaryFastingScheduler,
-    private val quranRandomScheduler: QuranRandomScheduler,
     private val ongoingPrayersNotifier: OngoingPrayersNotifier,
-    private val dailyDhikrNotifier: DailyDhikrNotifier,
     private val biometricAuthManager: BiometricAuthManager,
     private val appLockState: AppLockState,
     private val locationProvider: LocationProvider
@@ -146,6 +137,9 @@ class SettingsViewModel @Inject constructor(
     val salawatIntervalMinutes: StateFlow<Int> = settingsRepository.salawatIntervalMinutes
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_SALAWAT_INTERVAL_MINUTES)
 
+    val salawatStartMode: StateFlow<String> = settingsRepository.salawatStartMode
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_SALAWAT_START_MODE)
+
     val salawatStartHour: StateFlow<Int> = settingsRepository.salawatStartHour
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_SALAWAT_START_HOUR)
 
@@ -179,13 +173,6 @@ class SettingsViewModel @Inject constructor(
     // Ongoing Prayer Times Notification
     val ongoingPrayersEnabled: StateFlow<Boolean> = settingsRepository.ongoingPrayersNotificationEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    // Random Quran Audio Notifications
-    val quranRandomSettings: StateFlow<QuranRandomSettings> = settingsRepository.quranRandomSettings
-        .stateIn(viewModelScope, SharingStarted.Eagerly, QuranRandomSettings())
-
-    val quranRandomClips: List<QuranRandomClip> = QuranRandomRepository.loadClips(appContext)
-    val quranRandomFilterTags: List<String> = QuranRandomRepository.availableFilterTags(quranRandomClips)
 
     // Quran Reading Settings
     val quranReadingPrefs: StateFlow<QuranReadingPreferences> = settingsRepository.quranReadingPreferences
@@ -355,17 +342,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun testFocusModeNow(): Boolean {
-        if (!FocusModeHelper.hasPermission(appContext)) return false
-        val activated = FocusModeHelper.activateDnd(appContext)
-        if (!activated) return false
-        viewModelScope.launch {
-            delay(10_000L)
-            FocusModeHelper.deactivateDnd(appContext)
-        }
-        return true
-    }
-
     fun setDailyDhikrEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setDailyDhikrEnabled(enabled)
@@ -377,12 +353,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setDailyDhikrTime(hour, minute)
             dailyDhikrScheduler.rescheduleAll()
-        }
-    }
-
-    fun testDailyDhikrNotification() {
-        viewModelScope.launch {
-            dailyDhikrNotifier.sendNotification()
         }
     }
 
@@ -401,9 +371,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setSalawatHours(startHour: Int, endHour: Int) {
+    fun setSalawatSchedule(mode: String, startHour: Int, endHour: Int) {
         viewModelScope.launch {
-            settingsRepository.setSalawatHours(startHour, endHour)
+            settingsRepository.setSalawatSchedule(mode, startHour, endHour)
             salawatRandomScheduler.rescheduleAll()
         }
     }
@@ -453,37 +423,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setDuhaReminderEnabled(enabled)
             duhaReminderScheduler.rescheduleAll()
-        }
-    }
-
-    // Random Quran Audio Notifications controls
-    fun setQuranRandomEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setQuranRandomEnabled(enabled)
-            quranRandomScheduler.rescheduleAll()
-        }
-    }
-
-    fun setQuranRandomIntervalMinutes(minutes: Int) {
-        viewModelScope.launch {
-            settingsRepository.setQuranRandomIntervalMinutes(minutes)
-            quranRandomScheduler.rescheduleAll()
-        }
-    }
-
-    fun setQuranRandomHours(startHour: Int, endHour: Int) {
-        viewModelScope.launch {
-            settingsRepository.setQuranRandomHours(startHour, endHour)
-            quranRandomScheduler.rescheduleAll()
-        }
-    }
-
-    fun toggleQuranRandomFilter(tag: String) {
-        viewModelScope.launch {
-            val cur = quranRandomSettings.value.selectedFilters
-            val next = if (tag in cur) cur - tag else cur + tag
-            settingsRepository.setQuranRandomFilters(next)
-            quranRandomScheduler.rescheduleAll()
         }
     }
 

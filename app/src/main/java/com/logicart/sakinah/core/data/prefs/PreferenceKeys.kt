@@ -11,6 +11,7 @@ object PreferenceKeys {
     val THEME_MODE = stringPreferencesKey("theme_mode")                  // "LOGIC" | "ART"
     val LANGUAGE = stringPreferencesKey("language")                      // "SYSTEM" | "AR" | "EN"
     val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+    val INTRO_COMPLETED = booleanPreferencesKey("intro_completed")
     val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
     val CALCULATION_METHOD = stringPreferencesKey("calculation_method")  // enum name
     val ASR_MADHAB = stringPreferencesKey("asr_madhab")                  // "SHAFI" | "HANAFI"
@@ -42,6 +43,7 @@ object PreferenceKeys {
     val SALAWAT_REMINDERS_ENABLED = booleanPreferencesKey("salawat_reminders_enabled")
     val SALAWAT_INTENSITY = stringPreferencesKey("salawat_intensity")     // legacy key kept for migration
     val SALAWAT_INTERVAL_MINUTES = intPreferencesKey("salawat_interval_minutes") // default 15
+    val SALAWAT_START_MODE = stringPreferencesKey("salawat_start_mode")     // "BEFORE_FAJR_30" (default) | "FIXED"
     val SALAWAT_START_HOUR = intPreferencesKey("salawat_start_hour")       // default 8
     val SALAWAT_END_HOUR = intPreferencesKey("salawat_end_hour")           // default 22
 
@@ -141,25 +143,10 @@ object PreferenceKeys {
     val FAST_REMINDER_HOUR = intPreferencesKey("fast_reminder_hour")
     val FAST_REMINDER_MINUTE = intPreferencesKey("fast_reminder_minute")
 
-    // Phase 24: Offline Quran Radio
-    val RADIO_LOOP_ENABLED = booleanPreferencesKey("radio_loop_enabled")
-    val RADIO_SHUFFLE_ENABLED = booleanPreferencesKey("radio_shuffle_enabled")
-    val RADIO_VOLUME = floatPreferencesKey("radio_volume")
-    val RADIO_RAMADAN_FAJR_ENABLED = booleanPreferencesKey("radio_ramadan_fajr_enabled")
-    val RADIO_RAMADAN_MAGHRIB_ENABLED = booleanPreferencesKey("radio_ramadan_maghrib_enabled")
-    val RADIO_RAMADAN_DURATION_MINUTES = intPreferencesKey("radio_ramadan_duration_minutes")
-
     // Phase 24: Ruqyah Maher Player
     val RUQYAH_LAST_POSITION_MS = longPreferencesKey("ruqyah_last_position_ms")
     val RUQYAH_LOOP_ENABLED = booleanPreferencesKey("ruqyah_loop_enabled")
     val RUQYAH_PLAYBACK_SPEED = floatPreferencesKey("ruqyah_playback_speed")
-
-    // Phase 24: Random Quran Audio Notifications
-    val QURAN_RANDOM_ENABLED = booleanPreferencesKey("quran_random_enabled")
-    val QURAN_RANDOM_INTERVAL_MINUTES = intPreferencesKey("quran_random_interval_minutes")
-    val QURAN_RANDOM_START_HOUR = intPreferencesKey("quran_random_start_hour")
-    val QURAN_RANDOM_END_HOUR = intPreferencesKey("quran_random_end_hour")
-    val QURAN_RANDOM_FILTER_CATEGORIES = stringPreferencesKey("quran_random_filter_categories")
 
     // Phase 25: Quran Reading Modes & Reader Controls
     val QURAN_READING_MODE = stringPreferencesKey("quran_reading_mode")

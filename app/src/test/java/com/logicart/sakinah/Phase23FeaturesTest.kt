@@ -6,9 +6,10 @@ import com.logicart.sakinah.core.audio.AdhanMediaChoice
 import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.notifications.FridayScheduler
-import com.logicart.sakinah.core.notifications.OngoingPrayersNotifier
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
-import com.logicart.sakinah.core.notifications.PrayerLabelSet
+import com.logicart.sakinah.core.prayer.PrayerDisplayFormatter
+import com.logicart.sakinah.core.prayer.PrayerLabelSet
+import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.prayer.PrayerTimesData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +20,7 @@ import org.junit.rules.TemporaryFolder
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 class Phase23FeaturesTest {
 
@@ -116,26 +118,39 @@ class Phase23FeaturesTest {
             isha = saturday.atTime(19, 46)
         )
 
-        val beforeJumuah = OngoingPrayersNotifier.buildContent(
+        val zone = ZoneId.of("UTC")
+        val beforeJumuah = PrayerDisplayFormatter.resolveSchedule(
             now = friday.atTime(10, 30),
+            zone = zone,
             todayTimes = fridayTimes,
             tomorrowTimes = saturdayTimes,
+            hijriOffset = 0,
             labels = labels,
-            isArabic = false
-        ) { next, countdown -> "Next: $next in $countdown" }
+            isArabic = false,
+            nextLabelPrefix = "Next"
+        )
 
-        assertEquals("Next: Jumu'ah in 01:30", beforeJumuah.summaryLine)
-        assertTrue(beforeJumuah.expandedBody.contains("Jumu'ah:"))
-        assertFalse(beforeJumuah.expandedBody.contains("Dhuhr:"))
+        assertEquals(PrayerName.DHUHR, beforeJumuah.nextPrayer)
+        assertEquals("Jumu'ah", beforeJumuah.nextPrayerLabel)
+        assertEquals("01:30:00", beforeJumuah.countdownText)
+        assertEquals("Next: Jumu'ah • 12:00 PM", beforeJumuah.heroSingleLine)
+        assertTrue(beforeJumuah.prayers.any { it.prayer == PrayerName.DHUHR && it.label == "Jumu'ah" && it.isNext })
+        assertFalse(beforeJumuah.prayers.any { it.label == "Dhuhr" })
 
-        val afterIsha = OngoingPrayersNotifier.buildContent(
+        val afterIsha = PrayerDisplayFormatter.resolveSchedule(
             now = friday.atTime(22, 9),
+            zone = zone,
             todayTimes = fridayTimes,
             tomorrowTimes = saturdayTimes,
+            hijriOffset = 0,
             labels = labels,
-            isArabic = false
-        ) { next, countdown -> "Next: $next in $countdown" }
-        assertEquals("Next: Fajr in 06:00", afterIsha.summaryLine)
+            isArabic = false,
+            nextLabelPrefix = "Next"
+        )
+        assertEquals(PrayerName.FAJR, afterIsha.nextPrayer)
+        assertEquals("Fajr", afterIsha.nextPrayerLabel)
+        assertEquals("06:00:00", afterIsha.countdownText)
+        assertEquals("Next: Fajr • 4:09 AM", afterIsha.heroSingleLine)
     }
 
     @Test

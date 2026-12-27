@@ -1,6 +1,7 @@
 package com.logicart.sakinah.core.utils
 
 import android.content.Context
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -10,7 +11,9 @@ data class AllahName(
     val arabic: String,
     val transliteration: String,
     val meaning_ar: String,
-    val meaning_en: String
+    val meaning_en: String,
+    @SerialName("description_ar") val descriptionAr: String = "",
+    @SerialName("description_en") val descriptionEn: String = ""
 )
 
 object NamesOfAllahLoader {

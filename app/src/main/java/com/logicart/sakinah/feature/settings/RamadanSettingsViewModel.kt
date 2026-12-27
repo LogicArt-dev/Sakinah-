@@ -3,14 +3,14 @@ package com.logicart.sakinah.feature.settings
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.logicart.sakinah.core.audio.RadioAssetScanner
 import com.logicart.sakinah.core.audio.ReminderAudioService
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
 import com.logicart.sakinah.core.data.prefs.EidAdhaTakbeerFrequency
-import com.logicart.sakinah.core.data.prefs.RadioSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.notifications.EidTakbeerScheduler
+import com.logicart.sakinah.core.notifications.OngoingPrayersNotifier
 import com.logicart.sakinah.core.notifications.RamadanScheduler
+import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,7 +25,8 @@ class RamadanSettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val settingsRepository: SettingsRepository,
     private val ramadanScheduler: RamadanScheduler,
-    private val eidTakbeerScheduler: EidTakbeerScheduler
+    private val eidTakbeerScheduler: EidTakbeerScheduler,
+    private val ongoingPrayersNotifier: OngoingPrayersNotifier
 ) : ViewModel() {
 
     val ramadanModeAuto: StateFlow<Boolean> = settingsRepository.ramadanModeAuto
@@ -82,9 +83,6 @@ class RamadanSettingsViewModel @Inject constructor(
     val eidAdhaTakbeerFrequency: StateFlow<EidAdhaTakbeerFrequency> = settingsRepository.eidAdhaTakbeerFrequency
         .stateIn(viewModelScope, SharingStarted.Eagerly, EidAdhaTakbeerFrequency.AFTER_EACH_PRAYER)
 
-    val radioSettings: StateFlow<RadioSettings> = settingsRepository.radioSettings
-        .stateIn(viewModelScope, SharingStarted.Eagerly, RadioSettings())
-
     val hijriDayOffset: StateFlow<Int> = settingsRepository.hijriDayOffset
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
@@ -108,8 +106,6 @@ class RamadanSettingsViewModel @Inject constructor(
         type = ReminderAudioService.TYPE_TAWASHIH,
         prayer = "MAGHRIB"
     )?.let { ShortAudioPlayer.hasAsset(appContext, it) } ?: false
-
-    val hasRadioTracks: Boolean = RadioAssetScanner.scanTracks(appContext).isNotEmpty()
 
     fun setRamadanModeAuto(enabled: Boolean) {
         viewModelScope.launch {
@@ -237,32 +233,13 @@ class RamadanSettingsViewModel @Inject constructor(
         }
     }
 
-    fun setRadioRamadanFajrEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setRadioRamadanFajrEnabled(enabled)
-            ramadanScheduler.rescheduleAll()
-        }
-    }
-
-    fun setRadioRamadanMaghribEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setRadioRamadanMaghribEnabled(enabled)
-            ramadanScheduler.rescheduleAll()
-        }
-    }
-
-    fun setRadioRamadanDurationMinutes(minutes: Int) {
-        viewModelScope.launch {
-            settingsRepository.setRadioRamadanDurationMinutes(minutes)
-            ramadanScheduler.rescheduleAll()
-        }
-    }
-
     fun setHijriDayOffset(offset: Int) {
         viewModelScope.launch {
             settingsRepository.setHijriDayOffset(offset)
             ramadanScheduler.rescheduleAll()
             eidTakbeerScheduler.rescheduleAll()
+            ongoingPrayersNotifier.refreshOrCancel()
+            NextPrayerWidgetProvider.requestUpdate(appContext)
         }
     }
 

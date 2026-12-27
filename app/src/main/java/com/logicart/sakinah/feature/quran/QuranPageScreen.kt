@@ -87,6 +87,8 @@ import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.quran.AutoPageTurnLogic
 import com.logicart.sakinah.core.quran.JuzData
 import com.logicart.sakinah.core.quran.MemorizationProgressLogic
+import com.logicart.sakinah.core.quran.Mushaf15LineLoader
+import com.logicart.sakinah.core.quran.Mushaf15LinePage
 import com.logicart.sakinah.core.quran.MushafPage
 import com.logicart.sakinah.core.quran.MushafPageFitLogic
 import com.logicart.sakinah.core.quran.NightModeHelper
@@ -135,13 +137,19 @@ fun QuranPageScreen(
     KeepScreenOnEffect(enabled = readingPrefs.keepScreenOn)
     MushafOrientationEffect(allowRotation = readingPrefs.allowRotation)
 
-    val pagesState by produceState<List<MushafPage>?>(initialValue = null, context) {
+    val pagesBundleState by produceState<Pair<List<MushafPage>, Map<Int, Mushaf15LinePage>>?>(
+        initialValue = null,
+        context
+    ) {
         value = withContext(Dispatchers.IO) {
-            PageMetadataLoader.getPages(context)
+            val meta = PageMetadataLoader.getPages(context)
+            val lines = Mushaf15LineLoader.ensureLoaded(context)
+            meta to lines
         }
     }
 
-    val pages = pagesState
+    val pages = pagesBundleState?.first
+    val linePagesMap = pagesBundleState?.second.orEmpty()
     val clampedInitial = initialPage.coerceIn(1, PageMetadataLoader.getTotalPages())
 
     LaunchedEffect(clampedInitial) {
@@ -582,6 +590,7 @@ fun QuranPageScreen(
                                         juzInfo = juzInfo,
                                         fontSize = effectiveFontSize,
                                         isFullscreen = isFullscreen,
+                                        linePage = linePagesMap[page.pageNumber],
                                         hideTextForMemo = readingPrefs.readingMode == QuranReadingMode.MEMORIZATION && memoHideText,
                                         highlightedAyahKey = highlightedReviewKey,
                                         isCompactChrome = isCompactChrome,
@@ -615,6 +624,7 @@ fun QuranPageScreen(
                                     juzInfo = juzInfo,
                                     fontSize = effectiveFontSize,
                                     isFullscreen = isFullscreen,
+                                    linePage = linePagesMap[page.pageNumber],
                                     hideTextForMemo = readingPrefs.readingMode == QuranReadingMode.MEMORIZATION && memoHideText,
                                     highlightedAyahKey = highlightedReviewKey,
                                     isCompactChrome = isCompactChrome,

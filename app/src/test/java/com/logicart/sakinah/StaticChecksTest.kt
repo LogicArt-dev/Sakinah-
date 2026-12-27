@@ -40,8 +40,8 @@ class StaticChecksTest {
         val manifest = filePath("AndroidManifest.xml").readText()
         assertTrue("AdhanPlayerService missing", manifest.contains("AdhanPlayerService"))
         assertTrue("ReminderAudioService missing", manifest.contains("ReminderAudioService"))
-        assertTrue("RadioPlayerService missing", manifest.contains("RadioPlayerService"))
         assertTrue("RuqyahPlayerService missing", manifest.contains("RuqyahPlayerService"))
+        assertFalse("RadioPlayerService should be removed", manifest.contains("RadioPlayerService"))
     }
 
     @Test
@@ -64,11 +64,11 @@ class StaticChecksTest {
             "FridayAlarmReceiver",
             "EidTakbeerReceiver",
             "VoluntaryFastingReceiver",
-            "QuranRandomReceiver",
             "NextPrayerWidgetProvider"
         ).forEach { name ->
             assertTrue("Receiver $name missing", manifest.contains(name))
         }
+        assertFalse("QuranRandomReceiver should be removed", manifest.contains("QuranRandomReceiver"))
         assertTrue("TIMEZONE_CHANGED missing from manifest", manifest.contains("TIMEZONE_CHANGED"))
         assertTrue("TIME_SET missing from manifest", manifest.contains("android.intent.action.TIME_SET"))
         assertTrue("DATE_CHANGED missing from manifest", manifest.contains("android.intent.action.DATE_CHANGED"))
@@ -87,7 +87,7 @@ class StaticChecksTest {
     fun `all required assets exist`() {
         val assets = listOf(
             "assets/quran/quran.json",
-            "assets/quran/ayah_of_day.json",
+            "assets/quran/mushaf_15_lines.json",
             "assets/names_of_allah/99_names.json",
             "assets/athkar/categories.json",
             "assets/dhikr/daily_dhikr.json",
@@ -154,7 +154,8 @@ class StaticChecksTest {
             "res/font/space_grotesk_semibold.ttf",
             "res/font/plus_jakarta_sans_regular.ttf",
             "res/font/plus_jakarta_sans_medium.ttf",
-            "res/font/amiri_quran.ttf"
+            "res/font/amiri_quran.ttf",
+            "res/font/kfgqpc_uthmanic_hafs.ttf"
         )
         fonts.forEach { rel ->
             val f = filePath(rel)
@@ -226,6 +227,10 @@ class StaticChecksTest {
         assertFalse(settingsScreen.contains("settings_adhan_test_now_item"))
         assertFalse(settingsScreen.contains("settings_salawat_test_item"))
         assertFalse(settingsScreen.contains("settings_prep_test_item"))
+        assertFalse(settingsScreen.contains("settings_focus_mode_test_item"))
+        assertFalse(settingsScreen.contains("settings_daily_dhikr_test_item"))
+        assertFalse(settingsScreen.contains("settings_radio_item"))
+        assertFalse(settingsScreen.contains("settings_quran_random_item"))
     }
 
     @Test
@@ -249,15 +254,11 @@ class StaticChecksTest {
         listOf(
             "java/com/logicart/sakinah/core/notifications/PreparationReminderReceiver.kt",
             "java/com/logicart/sakinah/core/notifications/SalawatReminderReceiver.kt",
-            "java/com/logicart/sakinah/core/notifications/PrayerAlarmReceiver.kt",
-            "java/com/logicart/sakinah/core/notifications/QuranRandomScheduler.kt"
+            "java/com/logicart/sakinah/core/notifications/PrayerAlarmReceiver.kt"
         ).forEach { rel ->
             val src = filePath(rel).readText()
             assertFalse("Direct ShortAudioPlayer found in $rel", src.contains("ShortAudioPlayer"))
         }
-        val quranRandomSrc = filePath("java/com/logicart/sakinah/core/notifications/QuranRandomScheduler.kt").readText()
-        assertTrue("QuranRandomReceiver must use ReminderAudioService", quranRandomSrc.contains("ReminderAudioService"))
-        assertTrue("QuranRandomReceiver must use USAGE_MEDIA", quranRandomSrc.contains("USAGE_MEDIA"))
     }
 
     @Test
@@ -272,12 +273,87 @@ class StaticChecksTest {
     }
 
     @Test
-    fun `quran random index parses cleanly if present`() {
-        val indexFile = filePath("assets/audio/quran_random/index.json")
-        if (indexFile.exists()) {
-            val clips = com.logicart.sakinah.core.audio.QuranRandomRepository.parseIndexJson(indexFile.readText())
-            assertTrue("index.json exists but parsed empty", clips.isNotEmpty())
+    fun `phase 29 removed references are absent from main sources`() {
+        val homeScreen = filePath("java/com/logicart/sakinah/feature/home/HomeScreen.kt").readText()
+        val navHost = filePath("java/com/logicart/sakinah/navigation/SakinahNavHost.kt").readText()
+        assertFalse("ayah_of_day left in HomeScreen", homeScreen.contains("ayah_of_day"))
+        assertFalse("ayah_of_day left in SakinahNavHost", navHost.contains("ayah_of_day"))
+        assertFalse("ROUTE_RADIO left in SakinahNavHost", navHost.contains("ROUTE_RADIO"))
+
+        val forbidden = Regex("shamarly|شمرلي|الشمرلي", RegexOption.IGNORE_CASE)
+        filePath(".").walkTopDown()
+            .filter { it.isFile && it.extension in setOf("kt", "xml", "json") }
+            .forEach { file ->
+                val text = file.readText()
+                assertFalse("Forbidden reference in ${file.path}", forbidden.containsMatchIn(text))
+            }
+    }
+
+    @Test
+    fun `phase 30 intro assets, logo, and strings exist`() {
+        assertTrue(filePath("assets/intro/intro_ar.txt").let { it.exists() && it.length() > 200 })
+        assertTrue(filePath("assets/intro/intro_en.txt").let { it.exists() && it.length() > 200 })
+        assertTrue(filePath("res/drawable/logicart_logo.png").let { it.exists() && it.length() > 1000 })
+        val en = parseStrings(filePath("res/values/strings.xml"))
+        val ar = parseStrings(filePath("res/values-ar/strings.xml"))
+        listOf("intro_skip", "intro_continue", "intro_tap_hint", "intro_brand_tagline", "intro_logo_content_description")
+            .forEach { key ->
+                assertTrue("Missing EN $key", !en[key].isNullOrBlank())
+                assertTrue("Missing AR $key", !ar[key].isNullOrBlank())
+            }
+    }
+
+    @Test
+    fun `phase 31 notification and widget resources and strings exist`() {
+        val requiredLayouts = listOf(
+            "res/layout/notif_ongoing_collapsed.xml",
+            "res/layout/notif_ongoing_expanded.xml",
+            "res/layout/widget_next_prayer.xml",
+            "res/xml/widget_next_prayer_info.xml"
+        )
+        requiredLayouts.forEach { rel ->
+            assertTrue("Missing layout/xml: $rel", filePath(rel).exists())
         }
+
+        val requiredDrawables = listOf(
+            "res/drawable/notif_bg_art.xml",
+            "res/drawable/notif_bg_logic.xml",
+            "res/drawable/notif_highlight_art.xml",
+            "res/drawable/notif_highlight_logic.xml",
+            "res/drawable/widget_chip_idle_art.xml",
+            "res/drawable/widget_chip_idle_logic.xml",
+            "res/drawable/widget_background_dark.xml",
+            "res/drawable/widget_background_light.xml",
+            "res/drawable/ornament_line.xml",
+            "res/drawable/ic_prayer_fajr.xml",
+            "res/drawable/ic_prayer_dhuhr.xml",
+            "res/drawable/ic_prayer_asr.xml",
+            "res/drawable/ic_prayer_maghrib.xml",
+            "res/drawable/ic_prayer_isha.xml"
+        )
+        requiredDrawables.forEach { rel ->
+            assertTrue("Missing drawable: $rel", filePath(rel).exists())
+        }
+
+        val en = parseStrings(filePath("res/values/strings.xml"))
+        val ar = parseStrings(filePath("res/values-ar/strings.xml"))
+        assertFalse("Duplicate key ongoing_prayers_next_format should be removed (EN)", en.containsKey("ongoing_prayers_next_format"))
+        assertFalse("Duplicate key ongoing_prayers_next_format should be removed (AR)", ar.containsKey("ongoing_prayers_next_format"))
+
+        listOf(
+            "prayer_next_label",
+            "prayer_remaining_label",
+            "prayer_tap_to_open",
+            "prayer_time_arrived",
+            "notif_ongoing_brand_header",
+            "ongoing_prayers_title"
+        ).forEach { key ->
+            assertTrue("Missing EN $key", !en[key].isNullOrBlank())
+            assertTrue("Missing AR $key", !ar[key].isNullOrBlank())
+        }
+
+        val notifierSource = filePath("java/com/logicart/sakinah/core/notifications/OngoingPrayersNotifier.kt").readText()
+        assertFalse("BigTextStyle must not be used in OngoingPrayersNotifier", notifierSource.contains("BigTextStyle"))
     }
 
     private fun parseStrings(file: File): Map<String, String> {

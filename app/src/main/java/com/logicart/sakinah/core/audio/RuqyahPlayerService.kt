@@ -437,10 +437,10 @@ class RuqyahPlayerService : Service() {
             .setContentIntent(openPending)
             .addAction(
                 if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                getString(if (isPlaying) R.string.radio_pause else R.string.radio_play),
+                getString(if (isPlaying) R.string.ruqyah_pause else R.string.ruqyah_play),
                 playPausePending
             )
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.radio_stop), stopPending)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.ruqyah_stop), stopPending)
             .setStyle(
                 MediaStyle()
                     .setMediaSession(mediaSession?.sessionToken)

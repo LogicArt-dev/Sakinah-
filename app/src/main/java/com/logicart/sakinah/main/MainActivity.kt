@@ -57,6 +57,7 @@ import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.core.security.AppLockState
 import com.logicart.sakinah.core.security.BiometricAuthManager
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
+import com.logicart.sakinah.feature.intro.IntroScreen
 import com.logicart.sakinah.feature.onboarding.OnboardingScreen
 import com.logicart.sakinah.navigation.SakinahBottomBar
 import com.logicart.sakinah.navigation.SakinahNavHost
@@ -79,7 +80,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         splashScreen.setKeepOnScreenCondition {
-            mainViewModel.onboardingCompleted.value == null ||
+            mainViewModel.launchGate.value == AppLaunchGate.LOADING ||
                 mainViewModel.biometricEnabled.value == null
         }
         super.onCreate(savedInstanceState)
@@ -87,19 +88,20 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContent {
             val themeMode by mainViewModel.themeMode.collectAsStateWithLifecycle()
-            val onboardingDone by mainViewModel.onboardingCompleted.collectAsStateWithLifecycle()
+            val launchGate by mainViewModel.launchGate.collectAsStateWithLifecycle()
+            val appLanguage by mainViewModel.appLanguage.collectAsStateWithLifecycle()
             val biometricEnabled by mainViewModel.biometricEnabled.collectAsStateWithLifecycle()
             val isUnlocked by appLockState.isUnlocked.collectAsStateWithLifecycle()
             val view = LocalView.current
 
             SideEffect {
                 val controller = WindowCompat.getInsetsController(window, view)
-                val useDarkIcons = themeMode == ThemeMode.LOGIC
+                val useDarkIcons = themeMode == ThemeMode.LOGIC && launchGate != AppLaunchGate.INTRO
                 controller.isAppearanceLightStatusBars = useDarkIcons
                 controller.isAppearanceLightNavigationBars = useDarkIcons
             }
 
-            val isLocked = onboardingDone == true && biometricEnabled == true && !isUnlocked
+            val isLocked = launchGate == AppLaunchGate.MAIN && biometricEnabled == true && !isUnlocked
 
             LaunchedEffect(isLocked) {
                 if (isLocked && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -128,10 +130,11 @@ class MainActivity : AppCompatActivity() {
                     label = "theme_bg_crossfade"
                 )
 
-                val gateReady = onboardingDone != null && biometricEnabled != null
+                val gateReady = launchGate != AppLaunchGate.LOADING && biometricEnabled != null
                 val gateState = when {
                     !gateReady -> GateState.LOADING
-                    onboardingDone == false -> GateState.ONBOARDING
+                    launchGate == AppLaunchGate.INTRO -> GateState.INTRO
+                    launchGate == AppLaunchGate.ONBOARDING -> GateState.ONBOARDING
                     isLocked -> GateState.LOCKED
                     else -> GateState.MAIN
                 }
@@ -150,6 +153,11 @@ class MainActivity : AppCompatActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(animatedBackground)
+                        )
+                        GateState.INTRO -> IntroScreen(
+                            appLanguage = appLanguage,
+                            onMarkCompleted = { mainViewModel.markIntroCompleted() },
+                            onComplete = { mainViewModel.onIntroFinished() }
                         )
                         GateState.ONBOARDING -> OnboardingScreen(
                             onOnboardingComplete = { /* State update drives transition */ }
@@ -174,8 +182,7 @@ class MainActivity : AppCompatActivity() {
                                 currentRoute?.startsWith("islamic_info") != true &&
                                 currentRoute?.startsWith("duas") != true &&
                                 currentRoute?.startsWith("dua_detail") != true &&
-                                currentRoute?.startsWith("history") != true &&
-                                currentRoute?.startsWith("ayah_of_day") != true
+                                currentRoute?.startsWith("history") != true
 
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
@@ -203,7 +210,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        val shouldLock = mainViewModel.onboardingCompleted.value == true &&
+        val shouldLock = mainViewModel.launchGate.value == AppLaunchGate.MAIN &&
             mainViewModel.biometricEnabled.value == true &&
             !appLockState.isUnlocked.value
         if (shouldLock) {
@@ -241,6 +248,7 @@ class MainActivity : AppCompatActivity() {
 
 private enum class GateState {
     LOADING,
+    INTRO,
     ONBOARDING,
     LOCKED,
     MAIN

@@ -91,13 +91,14 @@ object NotificationChannels {
 
         val ongoingPrayersChannel = NotificationChannel(
             CHANNEL_ONGOING_PRAYERS,
-            "مواقيت الصلاة الدائمة",
+            "مواقيت الصلاة",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "إشعار ثابت بمواقيت الصلاة اليومية والعد التنازلي"
+            description = "عرض مواقيت الصلاة والعد التنازلي للصلاة القادمة"
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
         val iqamahChannel = NotificationChannel(

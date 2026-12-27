@@ -3,15 +3,12 @@ package com.logicart.sakinah
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
-import com.logicart.sakinah.core.audio.QuranRandomRepository
-import com.logicart.sakinah.core.audio.RadioAssetScanner
 import com.logicart.sakinah.core.data.prefs.EidAdhaTakbeerFrequency
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.VoluntaryFastType
 import com.logicart.sakinah.core.fasting.VoluntaryFastingEngine
 import com.logicart.sakinah.core.notifications.EidTakbeerCalculator
 import com.logicart.sakinah.core.notifications.FocusModeHelper
-import com.logicart.sakinah.core.notifications.QuranRandomScheduler
 import com.logicart.sakinah.core.notifications.RamadanScheduler
 import com.logicart.sakinah.core.notifications.VoluntaryFastingScheduler
 import com.logicart.sakinah.core.prayer.PrayerTimesData
@@ -21,8 +18,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +33,6 @@ import java.time.chrono.HijrahDate
 import java.time.temporal.ChronoField
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
-import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -223,45 +217,7 @@ class Phase24FeaturesTest {
     }
 
     @Test
-    fun `radio scanner and quran random parser and scheduler behave safely`() {
-        val tracks = RadioAssetScanner.parseTrackNames(
-            arrayOf("01_al_fatihah-maher.mp3", "readme.txt", "02_albaqarah.MP3")
-        )
-        assertEquals(2, tracks.size)
-        assertEquals("01 al fatihah maher", tracks[0].displayTitle)
-        assertEquals("audio/radio/02_albaqarah.MP3", tracks[1].assetPath)
-
-        val emptyJsonClips = QuranRandomRepository.parseIndexJson("invalid-json")
-        assertTrue(emptyJsonClips.isEmpty())
-
-        val validClips = QuranRandomRepository.parseIndexJson(
-            """
-            [
-              {"file":"fatihah_1.mp3","surah":"Al-Fatihah","ayah":1,"text_ar":"بِسْمِ اللَّهِ","reciter":"Minshawi","category":"Short"},
-              {"file":"ikhlas_1.mp3","surah":"Al-Ikhlas","ayah":1,"text_ar":"قُلْ هُوَ اللَّهُ أَحَدٌ","reciter":"Husary","category":"Tawheed"}
-            ]
-            """.trimIndent()
-        )
-        assertEquals(2, validClips.size)
-        assertEquals(listOf("Husary", "Minshawi", "Short", "Tawheed"), QuranRandomRepository.availableFilterTags(validClips))
-        assertEquals(1, QuranRandomRepository.filterClips(validClips, setOf("Tawheed")).size)
-        assertNotNull(QuranRandomRepository.pickRandomClip(validClips, setOf("Minshawi"), Random(42)))
-        assertNull(QuranRandomRepository.pickRandomClip(emptyList()))
-
-        val zone = ZoneId.of("UTC")
-        val beforeWindow = LocalDate.of(2026, 4, 15).atTime(6, 0).atZone(zone)
-        val nextFromBefore = QuranRandomScheduler.findNextTriggerMillis(
-            nowMillis = beforeWindow.toInstant().toEpochMilli(),
-            zone = zone,
-            intervalMinutes = 15,
-            startHour = 8,
-            endHour = 22
-        )
-        assertEquals(LocalDate.of(2026, 4, 15).atTime(8, 0).atZone(zone).toInstant().toEpochMilli(), nextFromBefore)
-    }
-
-    @Test
-    fun `ramadan scheduler computes iftar dua, qiyam dnd, tawashih, and ramadan radio triggers`() {
+    fun `ramadan scheduler computes iftar dua, qiyam dnd, and tawashih triggers`() {
         val ramadan1 = findGregorianForHijri(1447, 9, 1)
         val config = RamadanScheduler.RamadanScheduleConfig(
             auto = true,
@@ -280,9 +236,7 @@ class Phase24FeaturesTest {
             qiyamDndOffsetMinutes = 45,
             tawashihFajrEnabled = true,
             tawashihMaghribEnabled = true,
-            tawashihAfterAdhan = false,
-            radioFajrDirect = true,
-            radioMaghribDirect = true
+            tawashihAfterAdhan = false
         )
         val triggers = RamadanScheduler.computeTriggers(
             today = ramadan1,
@@ -297,8 +251,6 @@ class Phase24FeaturesTest {
         assertTrue(RamadanScheduler.RamadanEventType.QIYAM_DND_START in events)
         assertTrue(RamadanScheduler.RamadanEventType.TAWASHIH_FAJR in events)
         assertTrue(RamadanScheduler.RamadanEventType.TAWASHIH_MAGHRIB in events)
-        assertTrue(RamadanScheduler.RamadanEventType.RADIO_FAJR in events)
-        assertTrue(RamadanScheduler.RamadanEventType.RADIO_MAGHRIB in events)
     }
 
     @Test
@@ -315,13 +267,8 @@ class Phase24FeaturesTest {
         repo.setEidAdhaTakbeerFrequency(EidAdhaTakbeerFrequency.EVERY_2_HOURS)
         repo.setVoluntaryFastEnabled(VoluntaryFastType.ARAFAH, true)
         repo.setVoluntaryFastReminderTime(21, 15)
-        repo.setRadioRamadanFajrEnabled(true)
-        repo.setRadioRamadanDurationMinutes(20)
         repo.setRuqyahPlaybackSpeed(1.25f)
         repo.setRuqyahLastPositionMs(42_000L)
-        repo.setQuranRandomEnabled(true)
-        repo.setQuranRandomIntervalMinutes(30)
-        repo.setQuranRandomFilters(setOf("Minshawi", "Short"))
 
         assertFalse(repo.isRamadanIftarDuaEnabled())
         assertTrue(repo.isRamadanQiyamDndEnabled())
@@ -334,15 +281,8 @@ class Phase24FeaturesTest {
         assertEquals(setOf(VoluntaryFastType.ARAFAH), fasting.enabledTypes)
         assertEquals(21, fasting.reminderHour)
         assertEquals(15, fasting.reminderMinute)
-        val radio = repo.getRadioSettings()
-        assertTrue(radio.ramadanFajrEnabled)
-        assertEquals(20, radio.ramadanDurationMinutes)
         val ruqyah = repo.getRuqyahSettings()
         assertEquals(1.25f, ruqyah.playbackSpeed)
         assertEquals(42_000L, ruqyah.lastPositionMs)
-        val quranRandom = repo.getQuranRandomSettings()
-        assertTrue(quranRandom.enabled)
-        assertEquals(30, quranRandom.intervalMinutes)
-        assertEquals(setOf("Minshawi", "Short"), quranRandom.selectedFilters)
     }
 }

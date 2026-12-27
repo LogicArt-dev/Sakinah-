@@ -50,12 +50,6 @@ class AdhanPostActionHandler @Inject constructor(
         )
         if (tawashihEnabled && tawashihAsset != null && ShortAudioPlayer.hasAsset(context, tawashihAsset)) {
             startTawashihService("FAJR")
-            return
-        }
-
-        val radio = settingsRepository.getRadioSettings()
-        if (radio.ramadanFajrEnabled && RadioAssetScanner.scanTracks(context).isNotEmpty()) {
-            startRamadanRadio(radio.ramadanDurationMinutes)
         }
     }
 
@@ -73,14 +67,9 @@ class AdhanPostActionHandler @Inject constructor(
         val hasTawashih = tawashihEnabled && tawashihAsset != null &&
             ShortAudioPlayer.hasAsset(context, tawashihAsset)
 
-        val radio = settingsRepository.getRadioSettings()
-        val playRadio = radio.ramadanMaghribEnabled && RadioAssetScanner.scanTracks(context).isNotEmpty()
-
         val afterIftarDua: () -> Unit = {
             if (hasTawashih) {
                 startTawashihService("MAGHRIB")
-            } else if (playRadio) {
-                startRamadanRadio(radio.ramadanDurationMinutes)
             }
         }
 
@@ -135,22 +124,6 @@ class AdhanPostActionHandler @Inject constructor(
             } else {
                 Timber.w(err, "Failed starting Tawashih service for %s", prayerKey)
             }
-        }
-    }
-
-    fun startRamadanRadio(durationMinutes: Int) {
-        if (RadioAssetScanner.scanTracks(context).isEmpty()) return
-        try {
-            ContextCompat.startForegroundService(
-                context,
-                RadioPlayerService.playIntent(
-                    context = context,
-                    trackIndex = 0,
-                    sleepMinutes = durationMinutes.coerceIn(10, 60)
-                )
-            )
-        } catch (err: Exception) {
-            Timber.w(err, "Failed starting Ramadan Quran Radio")
         }
     }
 }

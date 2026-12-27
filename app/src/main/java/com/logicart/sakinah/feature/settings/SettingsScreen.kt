@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LocationOn
@@ -59,8 +60,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
@@ -141,7 +140,6 @@ fun SettingsScreen(
     onOpenImsakiyya: () -> Unit = {},
     onOpenFridaySettings: () -> Unit = {},
     onOpenVoluntaryFasting: () -> Unit = {},
-    onOpenRadio: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -167,13 +165,13 @@ fun SettingsScreen(
     val dailyDhikrMinute by viewModel.dailyDhikrMinute.collectAsStateWithLifecycle()
     val salawatRemindersEnabled by viewModel.salawatRemindersEnabled.collectAsStateWithLifecycle()
     val salawatIntervalMinutes by viewModel.salawatIntervalMinutes.collectAsStateWithLifecycle()
+    val salawatStartMode by viewModel.salawatStartMode.collectAsStateWithLifecycle()
     val salawatStartHour by viewModel.salawatStartHour.collectAsStateWithLifecycle()
     val salawatEndHour by viewModel.salawatEndHour.collectAsStateWithLifecycle()
     val prepQiyamEnabled by viewModel.prepQiyamEnabled.collectAsStateWithLifecycle()
     val prepQiyamLeadMinutes by viewModel.prepQiyamLeadMinutes.collectAsStateWithLifecycle()
     val duhaReminderEnabled by viewModel.duhaReminderEnabled.collectAsStateWithLifecycle()
     val ongoingPrayersEnabled by viewModel.ongoingPrayersEnabled.collectAsStateWithLifecycle()
-    val quranRandomSettings by viewModel.quranRandomSettings.collectAsStateWithLifecycle()
     val isRamadanActiveNow by viewModel.isRamadanActiveNow.collectAsStateWithLifecycle()
     val occasionPrefs by viewModel.occasionPrefs.collectAsStateWithLifecycle()
     val quranReadingPrefs by viewModel.quranReadingPrefs.collectAsStateWithLifecycle()
@@ -187,8 +185,6 @@ fun SettingsScreen(
     val shareText = stringResource(R.string.share_app_text)
     val shareSubject = stringResource(R.string.share_app_subject)
     val permissionDeniedMsg = stringResource(R.string.settings_notifications_permission_denied)
-    val focusTestSnackbarMsg = stringResource(R.string.settings_focus_mode_test_snackbar)
-    val dhikrTestSnackbarMsg = stringResource(R.string.settings_daily_dhikr_test_snackbar)
 
     var showMethodSheet by remember { mutableStateOf(false) }
     var showMadhabSheet by remember { mutableStateOf(false) }
@@ -205,8 +201,6 @@ fun SettingsScreen(
     var showSalawatIntervalSheet by remember { mutableStateOf(false) }
     var showSalawatHoursSheet by remember { mutableStateOf(false) }
     var showPrepQiyamLeadSheet by remember { mutableStateOf(false) }
-    var showQuranRandomIntervalSheet by remember { mutableStateOf(false) }
-    var showQuranRandomHoursSheet by remember { mutableStateOf(false) }
     var showQuranReadingModeSheet by remember { mutableStateOf(false) }
     var showDailyWirdTargetDialog by remember { mutableStateOf(false) }
     var showAutoTurnSpeedSheet by remember { mutableStateOf(false) }
@@ -728,18 +722,6 @@ fun SettingsScreen(
                     onClick = { onOpenPrayerSettings(prayer) }
                 )
             }
-            item {
-                SettingsItemRow(
-                    icon = Icons.Outlined.Radio,
-                    accent = tokens.accentCyan,
-                    title = stringResource(R.string.radio_title),
-                    subtitle = stringResource(R.string.radio_row_subtitle),
-                    showChevron = true,
-                    testTag = "settings_radio_item",
-                    onClick = onOpenRadio
-                )
-            }
-
             // ═══ SECTION 3B: AUDIO REMINDERS (SakinahOrange / Gold) ═══
             item { SettingsSectionHeader(stringResource(R.string.settings_section_audio_reminders), tokens.accentGold) }
             item {
@@ -772,11 +754,16 @@ fun SettingsScreen(
                     )
                 }
                 item {
+                    val salawatHoursText = if (salawatStartMode == SettingsRepository.SALAWAT_MODE_BEFORE_FAJR_30) {
+                        stringResource(R.string.settings_salawat_hours_before_fajr_preset)
+                    } else {
+                        formatHourRange(salawatStartHour, salawatEndHour)
+                    }
                     SettingsItemRow(
                         icon = Icons.Outlined.AccessTime,
                         accent = tokens.accentGold,
                         title = stringResource(R.string.settings_salawat_hours),
-                        trailingText = formatHourRange(salawatStartHour, salawatEndHour),
+                        trailingText = salawatHoursText,
                         showChevron = true,
                         testTag = "settings_salawat_hours_item",
                         onClick = { showSalawatHoursSheet = true }
@@ -814,94 +801,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            item {
-                val hasClips = viewModel.quranRandomClips.isNotEmpty()
-                val subtitleText = if (hasClips) {
-                    stringResource(R.string.quran_random_subtitle)
-                } else {
-                    "${stringResource(R.string.quran_random_subtitle)} — ${stringResource(R.string.quran_random_empty_note)}"
-                }
-                SettingsSwitchRow(
-                    icon = Icons.Outlined.AutoStories,
-                    accent = tokens.accentGold,
-                    title = stringResource(R.string.quran_random_title),
-                    subtitle = subtitleText,
-                    checked = quranRandomSettings.enabled && hasClips,
-                    enabled = hasClips,
-                    showComingSoonBadge = false,
-                    testTag = "settings_quran_random_item",
-                    switchTestTag = "settings_quran_random_switch",
-                    onCheckedChange = { viewModel.setQuranRandomEnabled(it) }
-                )
-            }
-            if (quranRandomSettings.enabled && viewModel.quranRandomClips.isNotEmpty()) {
-                item {
-                    SettingsItemRow(
-                        icon = Icons.Outlined.Schedule,
-                        accent = tokens.accentGold,
-                        title = stringResource(R.string.quran_random_interval_label),
-                        trailingText = stringResource(
-                            R.string.settings_salawat_interval_value,
-                            quranRandomSettings.intervalMinutes
-                        ),
-                        showChevron = true,
-                        testTag = "settings_quran_random_interval_item",
-                        onClick = { showQuranRandomIntervalSheet = true }
-                    )
-                }
-                item {
-                    SettingsItemRow(
-                        icon = Icons.Outlined.AccessTime,
-                        accent = tokens.accentGold,
-                        title = stringResource(R.string.quran_random_hours_label),
-                        trailingText = formatHourRange(
-                            quranRandomSettings.startHour,
-                            quranRandomSettings.endHour
-                        ),
-                        showChevron = true,
-                        testTag = "settings_quran_random_hours_item",
-                        onClick = { showQuranRandomHoursSheet = true }
-                    )
-                }
-                if (viewModel.quranRandomFilterTags.isNotEmpty()) {
-                    item {
-                        @OptIn(ExperimentalLayoutApi::class)
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 64.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.quran_random_filters_label),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = tokens.textSecondary
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                viewModel.quranRandomFilterTags.forEach { tag ->
-                                    val selected = tag in quranRandomSettings.selectedFilters
-                                    FilterChip(
-                                        selected = selected,
-                                        onClick = { viewModel.toggleQuranRandomFilter(tag) },
-                                        label = { Text(tag) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = tokens.accentGold.copy(alpha = 0.2f),
-                                            selectedLabelColor = tokens.accentGold
-                                        ),
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("quran_random_filter_$tag")
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             // ═══ SECTION 3C: RAMADAN & HIJRI CALENDAR (SakinahGold) ═══
             item { SettingsSectionHeader(stringResource(R.string.settings_section_ramadan_calendar), tokens.accentGold) }
             item {
@@ -1159,27 +1058,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            // Item C: Test Focus Mode
-            item {
-                SettingsItemRow(
-                    icon = Icons.Outlined.PlayArrow,
-                    accent = tokens.accentSuccess,
-                    title = stringResource(R.string.settings_focus_mode_test),
-                    subtitle = stringResource(R.string.settings_focus_mode_test_subtitle),
-                    showChevron = true,
-                    testTag = "settings_focus_mode_test_item",
-                    onClick = {
-                        if (!viewModel.testFocusModeNow()) {
-                            showFocusPermissionDialog = true
-                        } else {
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar(focusTestSnackbarMsg)
-                            }
-                        }
-                    }
-                )
-            }
-
             // Item D: Daily Dhikr
             item {
                 SettingsSwitchRow(
@@ -1228,22 +1106,6 @@ fun SettingsScreen(
                         showChevron = true,
                         testTag = "settings_daily_dhikr_time_item",
                         onClick = { showDhikrTimeDialog = true }
-                    )
-                }
-                // Item F: Test Daily Dhikr
-                item {
-                    SettingsItemRow(
-                        icon = Icons.Outlined.Notifications,
-                        accent = tokens.accentSuccess,
-                        title = stringResource(R.string.settings_daily_dhikr_test),
-                        showChevron = true,
-                        testTag = "settings_daily_dhikr_test_item",
-                        onClick = {
-                            viewModel.testDailyDhikrNotification()
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar(dhikrTestSnackbarMsg)
-                            }
-                        }
                     )
                 }
             }
@@ -1513,9 +1375,10 @@ fun SettingsScreen(
 
     if (showSalawatHoursSheet) {
         SalawatHoursBottomSheet(
+            startMode = salawatStartMode,
             startHour = salawatStartHour,
             endHour = salawatEndHour,
-            onSelect = { s, e -> viewModel.setSalawatHours(s, e) },
+            onSelect = { mode, s, e -> viewModel.setSalawatSchedule(mode, s, e) },
             onDismiss = { showSalawatHoursSheet = false }
         )
     }
@@ -1528,26 +1391,6 @@ fun SettingsScreen(
             testTagPrefix = "prep_qiyam_lead_option",
             onSelect = { viewModel.setPrepQiyamLeadMinutes(it) },
             onDismiss = { showPrepQiyamLeadSheet = false }
-        )
-    }
-
-    if (showQuranRandomIntervalSheet) {
-        PrepLeadMinutesBottomSheet(
-            title = stringResource(R.string.quran_random_interval_label),
-            selectedMinutes = quranRandomSettings.intervalMinutes,
-            options = SettingsRepository.SALAWAT_INTERVAL_OPTIONS,
-            testTagPrefix = "quran_random_interval_option",
-            onSelect = { viewModel.setQuranRandomIntervalMinutes(it) },
-            onDismiss = { showQuranRandomIntervalSheet = false }
-        )
-    }
-
-    if (showQuranRandomHoursSheet) {
-        SalawatHoursBottomSheet(
-            startHour = quranRandomSettings.startHour,
-            endHour = quranRandomSettings.endHour,
-            onSelect = { s, e -> viewModel.setQuranRandomHours(s, e) },
-            onDismiss = { showQuranRandomHoursSheet = false }
         )
     }
 
