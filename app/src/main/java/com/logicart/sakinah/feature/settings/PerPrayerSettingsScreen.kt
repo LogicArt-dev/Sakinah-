@@ -103,6 +103,7 @@ fun PerPrayerSettingsScreen(
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val availability = viewModel.muezzinAvailability
     val isDuaAudioAvailable = viewModel.isDuaAudioAvailable
+    val isDuaAfterAdhanAudioAvailable = viewModel.isDuaAfterAdhanAudioAvailable
 
     val tokens = SakinahThemeExt.tokens
     val prayerColor = PrayerColors.colorFor(prayer)
@@ -582,6 +583,63 @@ fun PerPrayerSettingsScreen(
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // ═══ CARD 1B: DUA AFTER ADHAN (AUDIO) ═══
+                item {
+                    SakinahCard(
+                        showPattern = false,
+                        accentBorderColor = prayerColor.copy(alpha = 0.36f)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SakinahIconBadge(
+                                    icon = Icons.Outlined.RecordVoiceOver,
+                                    tint = prayerColor,
+                                    size = 40.dp,
+                                    iconSize = 20.dp
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.per_prayer_dua_after_adhan_card_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = tokens.textPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.per_prayer_dua_after_adhan_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = tokens.textSecondary
+                                    )
+                                }
+                                Switch(
+                                    checked = settings.duaAfterAdhanEnabled,
+                                    onCheckedChange = { viewModel.setDuaAfterAdhanEnabled(it) },
+                                    modifier = Modifier.testTag("per_prayer_dua_after_adhan_switch")
+                                )
+                            }
+
+                            if (!isDuaAfterAdhanAudioAvailable) {
+                                Text(
+                                    text = stringResource(R.string.per_prayer_dua_after_adhan_unavailable),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.testTag("per_prayer_dua_after_adhan_unavailable")
+                                )
                             }
                         }
                     }

@@ -65,6 +65,9 @@ class PerPrayerSettingsViewModel @Inject constructor(
     val isDuaAudioAvailable: Boolean =
         ShortAudioPlayer.hasAsset(appContext, PostPrayerDuaReceiver.DUA_ASSET_PATH)
 
+    val isDuaAfterAdhanAudioAvailable: Boolean =
+        ShortAudioPlayer.hasAsset(appContext, AdhanPlayerService.DUA_AFTER_ADHAN_ASSET_PATH)
+
     private val _customImportFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val customImportFailed: SharedFlow<Unit> = _customImportFailed.asSharedFlow()
 
@@ -73,6 +76,10 @@ class PerPrayerSettingsViewModel @Inject constructor(
             stopMuezzinPlayback()
         }
         updateSettings { it.copy(adhanEnabled = enabled) }
+    }
+
+    fun setDuaAfterAdhanEnabled(enabled: Boolean) {
+        updateSettings { it.copy(duaAfterAdhanEnabled = enabled) }
     }
 
     fun selectAdhanSource(source: String) {

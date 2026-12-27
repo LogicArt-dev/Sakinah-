@@ -121,6 +121,8 @@
     <string name="notification_pre_adhan_title">%1$s in %2$d min</string>
     <string name="adhan_playing_title">Adhan Playing</string>
     <string name="adhan_stop_action">Stop</string>
+    <string name="dua_after_adhan_title">Dua after Prayer</string>
+    <string name="dua_after_adhan_reciter">Sheikh Muhammad Metwalli Al-Sha\'rawi</string>
     <string name="settings_focus_mode">Focus Mode</string>
     <string name="settings_focus_mode_duration">Focus Mode Duration</string>
     <string name="settings_focus_mode_duration_value">%1$d minutes</string>
@@ -328,6 +330,10 @@
     <string name="per_prayer_settings_title">%1$s Settings</string>
     <string name="per_prayer_adhan_card_title">Adhan</string>
     <string name="per_prayer_adhan_toggle">Play Adhan for %1$s</string>
+    <string name="per_prayer_dua_after_adhan_card_title">Dua after Adhan</string>
+    <string name="per_prayer_dua_after_adhan_toggle">Play Dua after Adhan for %1$s</string>
+    <string name="per_prayer_dua_after_adhan_subtitle">Play audio dua immediately after Adhan ends (Sheikh Muhammad Metwalli Al-Sha\'rawi)</string>
+    <string name="per_prayer_dua_after_adhan_unavailable">Audio file not available</string>
     <string name="per_prayer_muezzin_label">Select Muezzin</string>
     <string name="per_prayer_pre_card_title">Pre-Prayer Reminder</string>
     <string name="per_prayer_pre_subtitle">Spoken audio &amp; visual reminder before prayer</string>

@@ -123,6 +123,7 @@ class StaticChecksTest {
             "assets/audio/rifaat_adhan.mp3",
             "assets/audio/minshawi_adhan.mp3",
             "assets/audio/reminders/dua_iftar.mp3",
+            "assets/audio/reminders/dua_after_adhan.mp3",
             "assets/audio/ruqyah/ruqyah_maher.mp3",
             "assets/ruqyah/ruqyah_text.json",
             "assets/pre_prayer/content.json"

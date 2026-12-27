@@ -15,6 +15,9 @@ import android.media.MediaPlayer
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -48,7 +51,18 @@ data class AdhanPlaybackState(
     val isPlaying: Boolean = false,
     val muezzinId: String? = null,
     val isPreview: Boolean = false,
-    val isCustomSource: Boolean = false
+    val isCustomSource: Boolean = false,
+    val isPlayingDua: Boolean = false
+)
+
+enum class AdhanCompletionAction {
+    PLAY_DUA,
+    STOP
+}
+
+data class AdhanPlaybackMetadata(
+    val title: String,
+    val artist: String
 )
 
 @AndroidEntryPoint
@@ -65,12 +79,23 @@ class AdhanPlayerService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
+    private var mediaSession: MediaSessionCompat? = null
     private var audioDeviceCallback: AudioDeviceCallback? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var playbackJob: Job? = null
     private var previewStopJob: Job? = null
+    private var duaTimeoutJob: Job? = null
     private var overlayManager: AdhanOverlayManager? = null
     private val isPreparingOrPlaying = AtomicBoolean(false)
+    private val duaTriggeredForSession = AtomicBoolean(false)
+    @Volatile
+    private var isPlayingDua: Boolean = false
+    @Volatile
+    private var currentPrayer: PrayerName? = null
+    @Volatile
+    private var duaEnabledForCurrentAdhan: Boolean = false
+    @Volatile
+    private var preCachedDuaFile: File? = null
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
@@ -154,6 +179,39 @@ class AdhanPlayerService : Service() {
                 return START_NOT_STICKY
             }
 
+            ACTION_PLAY_DUA_AFTER_ADHAN -> {
+                val prayerNameStr = intent.getStringExtra(EXTRA_PRAYER_NAME)
+                val prayer = prayerNameStr?.let { runCatching { PrayerName.valueOf(it) }.getOrNull() }
+                val alreadyHandled = intent.getBooleanExtra(EXTRA_DUA_ALREADY_HANDLED, false)
+                if (alreadyHandled || duaTriggeredForSession.get()) {
+                    Timber.d("Dua after Adhan already handled for session; ignoring duplicate intent")
+                    return START_NOT_STICKY
+                }
+                if (AdhanAudioPolicy.isCallActive(this)) {
+                    Timber.i("Skipped Dua after Adhan due to active call")
+                    stopAndSelf()
+                    return START_NOT_STICKY
+                }
+                if (!ShortAudioPlayer.hasAsset(this, DUA_AFTER_ADHAN_ASSET_PATH)) {
+                    Timber.w("Dua after Adhan asset missing (%s); finishing cleanly", DUA_AFTER_ADHAN_ASSET_PATH)
+                    stopAndSelf()
+                    if (prayer != null) {
+                        postActionHandler.onAdhanCompleted(prayer)
+                    }
+                    return START_NOT_STICKY
+                }
+                if (mediaPlayer?.isPlaying == true || isPreparingOrPlaying.get()) {
+                    stopPlayback(isReplacing = true)
+                }
+                val duaMeta = resolveDuaMetadata(this)
+                if (!promoteToForeground(title = duaMeta.title, subtitle = duaMeta.artist, prayer = prayer)) {
+                    stopAndSelf()
+                    return START_NOT_STICKY
+                }
+                startStandaloneDuaPlayback(prayer = prayer, duaMeta = duaMeta)
+                return START_NOT_STICKY
+            }
+
             else -> {
                 stopSelf(startId)
                 return START_NOT_STICKY
@@ -161,9 +219,74 @@ class AdhanPlayerService : Service() {
         }
     }
 
-    private fun promoteToForeground(subtitle: String, prayer: PrayerName?): Boolean {
+    private fun ensureMediaSession(): MediaSessionCompat {
+        mediaSession?.let { return it }
+        return MediaSessionCompat(this, MEDIA_SESSION_TAG).apply {
+            setCallback(object : MediaSessionCompat.Callback() {
+                override fun onStop() {
+                    sendBroadcast(Intent(ACTION_VIDEO_STOP_REQUESTED).setPackage(packageName))
+                    stopAndSelf()
+                }
+            })
+            isActive = true
+            this@AdhanPlayerService.mediaSession = this
+        }
+    }
+
+    private fun updateMediaSessionMetadata(
+        title: String,
+        artist: String,
+        durationMs: Long,
+        isPlaying: Boolean
+    ) {
+        val session = ensureMediaSession()
+        val safeDuration = durationMs.coerceAtLeast(0L)
+        session.setMetadata(
+            MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
+                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, safeDuration)
+                .build()
+        )
+        val stateCode = if (isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_STOPPED
+        session.setPlaybackState(
+            PlaybackStateCompat.Builder()
+                .setActions(PlaybackStateCompat.ACTION_STOP)
+                .setState(stateCode, 0L, if (isPlaying) 1.0f else 0f)
+                .build()
+        )
+    }
+
+    private fun releaseMediaSession() {
+        val session = mediaSession ?: return
+        mediaSession = null
+        runCatching {
+            session.setPlaybackState(
+                PlaybackStateCompat.Builder()
+                    .setState(PlaybackStateCompat.STATE_STOPPED, 0L, 0f)
+                    .build()
+            )
+            session.isActive = false
+            session.release()
+        }
+    }
+
+    private fun updateNotificationInPlace(title: String, subtitle: String, prayer: PrayerName?) {
+        val notification = buildNotification(title = title, subtitle = subtitle, prayer = prayer)
+        runCatching {
+            NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification)
+        }.onFailure { err ->
+            Timber.w(err, "Failed updating ongoing Adhan/Dua notification in place")
+        }
+    }
+
+    private fun promoteToForeground(
+        subtitle: String,
+        prayer: PrayerName?,
+        title: String = getString(R.string.adhan_playing_title)
+    ): Boolean {
         return try {
-            val notification = buildNotification(subtitle, prayer)
+            val notification = buildNotification(title = title, subtitle = subtitle, prayer = prayer)
             val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             } else {
@@ -198,16 +321,24 @@ class AdhanPlayerService : Service() {
         )
         val usingCustomFile = mediaChoice is AdhanMediaChoice.CustomFile
 
+        duaTriggeredForSession.set(false)
+        isPlayingDua = false
+        currentPrayer = prayer
+        duaEnabledForCurrentAdhan = false
+        preCachedDuaFile = null
+
         _playbackState.value = AdhanPlaybackState(
             isPlaying = true,
             muezzinId = if (usingCustomFile) null else requestedMuezzin.id,
             isPreview = previewMode,
-            isCustomSource = usingCustomFile
+            isCustomSource = usingCustomFile,
+            isPlayingDua = false
         )
 
         acquireWakeLock()
         playbackJob?.cancel()
         previewStopJob?.cancel()
+        duaTimeoutJob?.cancel()
 
         playbackJob = serviceScope.launch(Dispatchers.IO) {
             var player: MediaPlayer? = null
@@ -270,15 +401,49 @@ class AdhanPlayerService : Service() {
                     return@launch
                 }
 
+                val adhanDuaEnabled = if (!previewMode && prayer != null) {
+                    runCatching { settingsRepository.getPerPrayerSettings(prayer).duaAfterAdhanEnabled }
+                        .getOrDefault(false)
+                } else {
+                    false
+                }
+                duaEnabledForCurrentAdhan = adhanDuaEnabled
+                if (adhanDuaEnabled) {
+                    // Pre-cache dua MP3 so transition on completion is instant (zero gap)
+                    preCachedDuaFile = ShortAudioPlayer.copyAssetToCache(
+                        this@AdhanPlayerService,
+                        DUA_AFTER_ADHAN_ASSET_PATH,
+                        DUA_AFTER_ADHAN_CACHE_NAME
+                    )
+                }
+
                 player = MediaPlayer().apply {
                     setAudioAttributes(audioAttributes)
                     isLooping = false
                     setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
-                    setOnCompletionListener {
+                    setOnCompletionListener { completedPlayer ->
                         Timber.d("Adhan playback completed naturally")
-                        stopAndSelf()
-                        if (!previewMode) {
-                            postActionHandler.onAdhanCompleted(prayer)
+                        val cachedDua = preCachedDuaFile
+                        val action = resolveCompletionAction(
+                            previewMode = previewMode,
+                            duaAfterAdhanEnabled = duaEnabledForCurrentAdhan,
+                            duaAssetAvailable = cachedDua != null && cachedDua.exists() && cachedDua.length() > 0L,
+                            duaAlreadyPlayed = duaTriggeredForSession.get()
+                        )
+                        if (action == AdhanCompletionAction.PLAY_DUA && cachedDua != null &&
+                            !AdhanAudioPolicy.isCallActive(this@AdhanPlayerService) &&
+                            duaTriggeredForSession.compareAndSet(false, true)
+                        ) {
+                            chainToDuaPlayback(
+                                completedAdhanPlayer = completedPlayer,
+                                duaFile = cachedDua,
+                                prayer = prayer
+                            )
+                        } else {
+                            stopAndSelf()
+                            if (!previewMode) {
+                                postActionHandler.onAdhanCompleted(prayer)
+                            }
                         }
                     }
                     setOnErrorListener { _, what, extra ->
@@ -303,14 +468,25 @@ class AdhanPlayerService : Service() {
                 }
                 mediaPlayer = player
                 registerAudioDeviceCallback()
+                val adhanTitle = getString(R.string.adhan_playing_title)
+                val adhanDurationMs = runCatching { player.duration.toLong() }.getOrDefault(0L)
+                withContext(Dispatchers.Main.immediate) {
+                    updateMediaSessionMetadata(
+                        title = adhanTitle,
+                        artist = subtitle,
+                        durationMs = adhanDurationMs,
+                        isPlaying = true
+                    )
+                }
                 player.start()
                 Timber.d(
-                    "Adhan playback started from=%s (%d bytes). custom=%s, duration=%d, preview=%s",
+                    "Adhan playback started from=%s (%d bytes). custom=%s, duration=%d, preview=%s, duaAfter=%s",
                     playableFile.absolutePath,
                     playableFile.length(),
                     usingCustomFile,
-                    player.duration,
-                    previewMode
+                    adhanDurationMs,
+                    previewMode,
+                    adhanDuaEnabled
                 )
 
                 if (!previewMode && AdhanOverlayManager.canDrawOverlays(this@AdhanPlayerService)) {
@@ -346,6 +522,236 @@ class AdhanPlayerService : Service() {
                     stopAndSelf()
                 }
             }
+        }
+    }
+
+    /**
+     * Immediately and seamlessly chains from completed Adhan into dua_after_adhan.mp3
+     * inside the SAME foreground service, wake lock, audio focus, coordinator session,
+     * NOTIFICATION_ID (9001, onlyAlertOnce), and MediaSessionCompat instance.
+     */
+    private fun chainToDuaPlayback(
+        completedAdhanPlayer: MediaPlayer,
+        duaFile: File,
+        prayer: PrayerName?
+    ) {
+        val duaMeta = resolveDuaMetadata(this)
+        isPlayingDua = true
+        _playbackState.value = _playbackState.value.copy(
+            isPlaying = true,
+            isPreview = false,
+            isPlayingDua = true
+        )
+        overlayManager?.dismiss()
+
+        var duaPlayer: MediaPlayer? = null
+        try {
+            val duaAttrs = SakinahAudioCoordinator.buildAudioAttributes(
+                kind = AudioKind.ADHAN,
+                usageOverride = AudioAttributes.USAGE_ALARM,
+                contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH
+            )
+
+            duaPlayer = MediaPlayer().apply {
+                setAudioAttributes(duaAttrs)
+                isLooping = false
+                setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
+                setOnCompletionListener {
+                    Timber.d("Dua after Adhan playback completed naturally")
+                    duaTimeoutJob?.cancel()
+                    stopAndSelf()
+                    postActionHandler.onAdhanCompleted(prayer)
+                }
+                setOnErrorListener { _, what, extra ->
+                    Timber.e("MediaPlayer error during Dua after Adhan playback (what=%d, extra=%d)", what, extra)
+                    duaTimeoutJob?.cancel()
+                    stopAndSelf()
+                    postActionHandler.onAdhanCompleted(prayer)
+                    true
+                }
+                setDataSource(duaFile.absolutePath)
+                prepare()
+            }
+
+            if (!isPreparingOrPlaying.get()) {
+                runCatching { duaPlayer.release() }
+                runCatching { completedAdhanPlayer.release() }
+                return
+            }
+
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (audioManager != null) {
+                AudioOutputRouter.applyPreferredDevice(audioManager, duaPlayer)
+            }
+
+            val duaDurationMs = runCatching { duaPlayer.duration.toLong() }.getOrDefault(0L)
+            val safetyTimeoutMs = computeDuaSafetyTimeoutMs(duaDurationMs)
+            extendWakeLock(safetyTimeoutMs + 5_000L)
+
+            // Update SAME foreground notification and MediaSession metadata in-place (zero gap, no re-alert)
+            updateNotificationInPlace(title = duaMeta.title, subtitle = duaMeta.artist, prayer = prayer)
+            updateMediaSessionMetadata(
+                title = duaMeta.title,
+                artist = duaMeta.artist,
+                durationMs = duaDurationMs,
+                isPlaying = true
+            )
+
+            mediaPlayer = duaPlayer
+            duaPlayer.start()
+            scheduleDuaSafetyTimeout(safetyTimeoutMs, prayer)
+            runCatching { completedAdhanPlayer.release() }
+
+            Timber.d(
+                "Seamless chain started Dua after Adhan (%s, duration=%dms, timeout=%dms)",
+                duaFile.absolutePath,
+                duaDurationMs,
+                safetyTimeoutMs
+            )
+        } catch (err: Exception) {
+            Timber.e(err, "Failed chaining to Dua after Adhan; stopping cleanly")
+            runCatching { duaPlayer?.release() }
+            runCatching { completedAdhanPlayer.release() }
+            stopAndSelf()
+            postActionHandler.onAdhanCompleted(prayer)
+        }
+    }
+
+    /**
+     * Plays Dua after Adhan immediately after VideoAlarmActivity hands off ownership.
+     * Reuses the same NOTIFICATION_ID (9001), MediaSession metadata, USAGE_ALARM, and AudioOutputRouter.
+     */
+    private fun startStandaloneDuaPlayback(
+        prayer: PrayerName?,
+        duaMeta: AdhanPlaybackMetadata
+    ) {
+        if (!duaTriggeredForSession.compareAndSet(false, true)) return
+        if (!isPreparingOrPlaying.compareAndSet(false, true)) return
+
+        currentPrayer = prayer
+        isPlayingDua = true
+        _playbackState.value = AdhanPlaybackState(
+            isPlaying = true,
+            isPreview = false,
+            isPlayingDua = true
+        )
+
+        acquireWakeLock()
+        playbackJob?.cancel()
+        previewStopJob?.cancel()
+        duaTimeoutJob?.cancel()
+
+        playbackJob = serviceScope.launch(Dispatchers.IO) {
+            var player: MediaPlayer? = null
+            try {
+                if (AdhanAudioPolicy.isCallActive(this@AdhanPlayerService)) {
+                    withContext(Dispatchers.Main.immediate) { stopAndSelf() }
+                    return@launch
+                }
+
+                // Keep/claim ADHAN ownership continuously so paused Ruqyah / deferred Salawat stay paused until dua ends
+                audioCoordinator.requestStart(
+                    kind = AudioKind.ADHAN,
+                    owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE
+                )
+                audioCoordinator.requestAudioFocus(
+                    kind = AudioKind.ADHAN,
+                    owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE,
+                    usageOverride = AudioAttributes.USAGE_ALARM,
+                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
+                    listener = audioFocusListener
+                )
+
+                val duaFile = ShortAudioPlayer.copyAssetToCache(
+                    this@AdhanPlayerService,
+                    DUA_AFTER_ADHAN_ASSET_PATH,
+                    DUA_AFTER_ADHAN_CACHE_NAME
+                )
+                if (duaFile == null) {
+                    Timber.w("Dua after Adhan cache copy failed")
+                    withContext(Dispatchers.Main.immediate) {
+                        stopAndSelf()
+                        postActionHandler.onAdhanCompleted(prayer)
+                    }
+                    return@launch
+                }
+
+                val duaAttrs = SakinahAudioCoordinator.buildAudioAttributes(
+                    kind = AudioKind.ADHAN,
+                    usageOverride = AudioAttributes.USAGE_ALARM,
+                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH
+                )
+
+                player = MediaPlayer().apply {
+                    setAudioAttributes(duaAttrs)
+                    isLooping = false
+                    setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
+                    setOnCompletionListener {
+                        Timber.d("Standalone Dua after Adhan completed naturally")
+                        duaTimeoutJob?.cancel()
+                        stopAndSelf()
+                        postActionHandler.onAdhanCompleted(prayer)
+                    }
+                    setOnErrorListener { _, what, extra ->
+                        Timber.e("MediaPlayer error during standalone Dua (what=%d, extra=%d)", what, extra)
+                        duaTimeoutJob?.cancel()
+                        stopAndSelf()
+                        postActionHandler.onAdhanCompleted(prayer)
+                        true
+                    }
+                    setDataSource(duaFile.absolutePath)
+                    prepare()
+                }
+
+                if (!isPreparingOrPlaying.get()) {
+                    runCatching { player.release() }
+                    return@launch
+                }
+
+                val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                if (audioManager != null) {
+                    AudioOutputRouter.applyPreferredDevice(audioManager, player)
+                }
+                mediaPlayer = player
+                registerAudioDeviceCallback()
+
+                val duaDurationMs = runCatching { player.duration.toLong() }.getOrDefault(0L)
+                val safetyTimeoutMs = computeDuaSafetyTimeoutMs(duaDurationMs)
+                withContext(Dispatchers.Main.immediate) {
+                    extendWakeLock(safetyTimeoutMs + 5_000L)
+                    updateNotificationInPlace(title = duaMeta.title, subtitle = duaMeta.artist, prayer = prayer)
+                    updateMediaSessionMetadata(
+                        title = duaMeta.title,
+                        artist = duaMeta.artist,
+                        durationMs = duaDurationMs,
+                        isPlaying = true
+                    )
+                    scheduleDuaSafetyTimeout(safetyTimeoutMs, prayer)
+                }
+                player.start()
+                Timber.d(
+                    "Standalone Dua after Adhan started from VideoAlarmActivity handoff (duration=%dms, timeout=%dms)",
+                    duaDurationMs,
+                    safetyTimeoutMs
+                )
+            } catch (err: Exception) {
+                Timber.e(err, "Failed starting standalone Dua after Adhan")
+                runCatching { player?.release() }
+                withContext(Dispatchers.Main.immediate) {
+                    stopAndSelf()
+                    postActionHandler.onAdhanCompleted(prayer)
+                }
+            }
+        }
+    }
+
+    private fun scheduleDuaSafetyTimeout(timeoutMs: Long, prayer: PrayerName?) {
+        duaTimeoutJob?.cancel()
+        duaTimeoutJob = serviceScope.launch {
+            delay(timeoutMs)
+            Timber.w("Dua after Adhan safety timeout (%dms) reached; stopping cleanly", timeoutMs)
+            stopAndSelf()
+            postActionHandler.onAdhanCompleted(prayer)
         }
     }
 
@@ -431,7 +837,7 @@ class AdhanPlayerService : Service() {
         }
     }
 
-    private fun acquireWakeLock() {
+    private fun acquireWakeLock(timeoutMs: Long = WAKE_LOCK_TIMEOUT_MS) {
         val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
         val lock = wakeLock ?: powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
@@ -442,10 +848,22 @@ class AdhanPlayerService : Service() {
         }
         try {
             if (!lock.isHeld) {
-                lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+                lock.acquire(timeoutMs)
             }
         } catch (err: Exception) {
             Timber.w(err, "Unable to acquire Adhan wake lock")
+        }
+    }
+
+    private fun extendWakeLock(timeoutMs: Long) {
+        val lock = wakeLock ?: run {
+            acquireWakeLock(timeoutMs)
+            return
+        }
+        try {
+            lock.acquire(timeoutMs)
+        } catch (err: Exception) {
+            Timber.w(err, "Unable to extend Adhan wake lock")
         }
     }
 
@@ -464,9 +882,18 @@ class AdhanPlayerService : Service() {
 
     private fun stopPlayback(isReplacing: Boolean = false) {
         isPreparingOrPlaying.set(false)
+        isPlayingDua = false
+        if (!isReplacing) {
+            duaTriggeredForSession.set(false)
+            duaEnabledForCurrentAdhan = false
+            preCachedDuaFile = null
+            currentPrayer = null
+        }
         _playbackState.value = AdhanPlaybackState()
         previewStopJob?.cancel()
         previewStopJob = null
+        duaTimeoutJob?.cancel()
+        duaTimeoutJob = null
         playbackJob?.cancel()
         playbackJob = null
 
@@ -491,6 +918,7 @@ class AdhanPlayerService : Service() {
                 owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE
             )
         } else {
+            releaseMediaSession()
             audioCoordinator.onFinished(
                 kind = AudioKind.ADHAN,
                 owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE
@@ -533,7 +961,11 @@ class AdhanPlayerService : Service() {
         )
     }
 
-    private fun buildNotification(subtitle: String, prayer: PrayerName?): Notification {
+    private fun buildNotification(
+        subtitle: String,
+        prayer: PrayerName?,
+        title: String = getString(R.string.adhan_playing_title)
+    ): Notification {
         val stopPendingIntent = PendingIntent.getService(
             this,
             STOP_REQUEST_CODE,
@@ -550,8 +982,9 @@ class AdhanPlayerService : Service() {
             .setLargeIcon(largeIcon)
             .setColor(accentColor)
             .setColorized(true)
-            .setContentTitle(getString(R.string.adhan_playing_title))
+            .setContentTitle(title)
             .setContentText(subtitle)
+            .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -570,6 +1003,7 @@ class AdhanPlayerService : Service() {
 
     companion object {
         const val ACTION_PLAY_ADHAN = "com.logicart.sakinah.action.PLAY_ADHAN"
+        const val ACTION_PLAY_DUA_AFTER_ADHAN = "com.logicart.sakinah.action.PLAY_DUA_AFTER_ADHAN"
         const val ACTION_STOP_ADHAN = "com.logicart.sakinah.action.STOP_ADHAN"
         const val ACTION_VIDEO_STOP_REQUESTED = "com.logicart.sakinah.action.VIDEO_STOP_REQUESTED"
         const val EXTRA_PREVIEW_MODE = "extra_preview_mode"
@@ -581,6 +1015,9 @@ class AdhanPlayerService : Service() {
         const val EXTRA_CUSTOM_FILE_PATH = "extra_custom_file_path"
         const val EXTRA_CUSTOM_DISPLAY_NAME = "extra_custom_display_name"
         const val EXTRA_CANCEL_NOTIFICATION_ID = "extra_cancel_notification_id"
+        const val EXTRA_DUA_ALREADY_HANDLED = "extra_dua_already_handled"
+        const val DUA_AFTER_ADHAN_ASSET_PATH = "audio/reminders/dua_after_adhan.mp3"
+        const val DUA_AFTER_ADHAN_CACHE_NAME = "dua_after_adhan.mp3"
         const val NOTIFICATION_ID = 9001
         const val NOTIFICATION_ID_ERROR = 9004
         const val NOTIFICATION_ID_CALL_SKIPPED = 9005
@@ -589,11 +1026,39 @@ class AdhanPlayerService : Service() {
         val playbackState: StateFlow<AdhanPlaybackState> = _playbackState.asStateFlow()
 
         const val PLAYBACK_VOLUME = 1f
+        private const val MEDIA_SESSION_TAG = "SakinahAdhan"
         private const val WAKE_LOCK_TAG = "sakinah:adhan_playback"
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
         const val PREVIEW_DURATION_MS = 12_000L
+        const val DUA_SAFETY_BUFFER_MS = 10_000L
+        const val DEFAULT_DUA_FALLBACK_DURATION_MS = 35_000L
         private const val CONTENT_REQUEST_CODE = 9002
         private const val STOP_REQUEST_CODE = 9003
+
+        fun resolveCompletionAction(
+            previewMode: Boolean,
+            duaAfterAdhanEnabled: Boolean,
+            duaAssetAvailable: Boolean,
+            duaAlreadyPlayed: Boolean
+        ): AdhanCompletionAction {
+            return if (!previewMode && duaAfterAdhanEnabled && duaAssetAvailable && !duaAlreadyPlayed) {
+                AdhanCompletionAction.PLAY_DUA
+            } else {
+                AdhanCompletionAction.STOP
+            }
+        }
+
+        fun computeDuaSafetyTimeoutMs(durationMs: Long): Long {
+            val base = if (durationMs > 0L) durationMs else DEFAULT_DUA_FALLBACK_DURATION_MS
+            return base + DUA_SAFETY_BUFFER_MS
+        }
+
+        fun resolveDuaMetadata(context: Context): AdhanPlaybackMetadata {
+            return AdhanPlaybackMetadata(
+                title = context.getString(R.string.dua_after_adhan_title),
+                artist = context.getString(R.string.dua_after_adhan_reciter)
+            )
+        }
 
         fun startIntent(
             context: Context,
@@ -621,6 +1086,20 @@ class AdhanPlayerService : Service() {
                 }
                 if (customDisplayName != null) {
                     putExtra(EXTRA_CUSTOM_DISPLAY_NAME, customDisplayName)
+                }
+            }
+        }
+
+        fun startDuaIntent(
+            context: Context,
+            prayerName: String? = null,
+            duaAlreadyHandled: Boolean = false
+        ): Intent {
+            return Intent(context, AdhanPlayerService::class.java).apply {
+                action = ACTION_PLAY_DUA_AFTER_ADHAN
+                putExtra(EXTRA_DUA_ALREADY_HANDLED, duaAlreadyHandled)
+                if (prayerName != null) {
+                    putExtra(EXTRA_PRAYER_NAME, prayerName)
                 }
             }
         }

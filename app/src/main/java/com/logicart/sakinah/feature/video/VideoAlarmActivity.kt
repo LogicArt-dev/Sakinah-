@@ -99,8 +99,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.lifecycleScope
+import com.logicart.sakinah.core.audio.AdhanAudioPolicy
+import com.logicart.sakinah.core.audio.ShortAudioPlayer
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -116,6 +121,11 @@ class VideoAlarmActivity : AppCompatActivity() {
     private var activeMediaPlayer: MediaPlayer? = null
     private var audioDeviceCallback: AudioDeviceCallback? = null
     private var stopReceiverRegistered = false
+    private val completionHandled = AtomicBoolean(false)
+    @Volatile
+    private var handedOffToDua = false
+    @Volatile
+    private var duaAfterAdhanEnabled = false
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
         if (change == AudioManager.AUDIOFOCUS_LOSS ||
@@ -175,6 +185,21 @@ class VideoAlarmActivity : AppCompatActivity() {
 
         registerStopReceiver()
 
+        // Preload per-prayer Dua-after-Adhan flag and warm cache so video->dua handoff has zero delay
+        lifecycleScope.launch(Dispatchers.IO) {
+            val enabled = runCatching {
+                settingsRepository.getPerPrayerSettings(prayer).duaAfterAdhanEnabled
+            }.getOrDefault(false)
+            duaAfterAdhanEnabled = enabled
+            if (enabled) {
+                ShortAudioPlayer.copyAssetToCache(
+                    this@VideoAlarmActivity,
+                    AdhanPlayerService.DUA_AFTER_ADHAN_ASSET_PATH,
+                    AdhanPlayerService.DUA_AFTER_ADHAN_CACHE_NAME
+                )
+            }
+        }
+
         setContent {
             val themeMode by settingsRepository.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.ART)
             var cachedVideoFile by remember { mutableStateOf<File?>(null) }
@@ -233,7 +258,7 @@ class VideoAlarmActivity : AppCompatActivity() {
                         applyPreferredOutputDevice(mp)
                         registerAudioDeviceCallback()
                     },
-                    onVideoCompleted = { releaseVideoAndFinish() },
+                    onVideoCompleted = { handleVideoCompleted(prayer) },
                     onVideoError = { releaseVideoAndFinish() }
                 )
             }
@@ -284,15 +309,62 @@ class VideoAlarmActivity : AppCompatActivity() {
         audioDeviceCallback = null
     }
 
+    private fun handleVideoCompleted(prayer: PrayerName) {
+        if (!completionHandled.compareAndSet(false, true)) return
+        val shouldPlayDua = duaAfterAdhanEnabled &&
+            !AdhanAudioPolicy.isCallActive(this) &&
+            ShortAudioPlayer.hasAsset(this, AdhanPlayerService.DUA_AFTER_ADHAN_ASSET_PATH)
+
+        if (shouldPlayDua) {
+            handedOffToDua = true
+            // Transfer ADHAN priority ownership before finishing so Ruqyah/Salawat remain paused continuously
+            audioCoordinator.requestStart(
+                kind = AudioKind.ADHAN,
+                owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE
+            )
+            val started = runCatching {
+                ContextCompat.startForegroundService(
+                    this,
+                    AdhanPlayerService.startDuaIntent(
+                        context = this,
+                        prayerName = prayer.name,
+                        duaAlreadyHandled = false
+                    )
+                )
+            }.isSuccess
+            if (started) {
+                unregisterAudioDeviceCallback()
+                runCatching { activeVideoView?.stopPlayback() }
+                activeVideoView = null
+                activeMediaPlayer = null
+                if (!isFinishing) {
+                    finish()
+                }
+                return
+            } else {
+                Timber.w("Failed handing off video completion to Dua after Adhan service")
+                handedOffToDua = false
+                audioCoordinator.onFinished(
+                    kind = AudioKind.ADHAN,
+                    owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE
+                )
+            }
+        }
+        releaseVideoAndFinish()
+    }
+
     private fun releaseVideoAndFinish() {
+        completionHandled.set(true)
         unregisterAudioDeviceCallback()
         runCatching { activeVideoView?.stopPlayback() }
         activeVideoView = null
         activeMediaPlayer = null
-        audioCoordinator.onFinished(
-            kind = AudioKind.ADHAN,
-            owner = SakinahAudioCoordinator.OWNER_VIDEO_ADHAN
-        )
+        if (!handedOffToDua) {
+            audioCoordinator.onFinished(
+                kind = AudioKind.ADHAN,
+                owner = SakinahAudioCoordinator.OWNER_VIDEO_ADHAN
+            )
+        }
         if (!isFinishing) {
             finish()
         }
@@ -314,10 +386,12 @@ class VideoAlarmActivity : AppCompatActivity() {
         runCatching { activeVideoView?.stopPlayback() }
         activeVideoView = null
         activeMediaPlayer = null
-        audioCoordinator.onFinished(
-            kind = AudioKind.ADHAN,
-            owner = SakinahAudioCoordinator.OWNER_VIDEO_ADHAN
-        )
+        if (!handedOffToDua) {
+            audioCoordinator.onFinished(
+                kind = AudioKind.ADHAN,
+                owner = SakinahAudioCoordinator.OWNER_VIDEO_ADHAN
+            )
+        }
         super.onDestroy()
     }
 

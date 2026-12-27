@@ -8,6 +8,8 @@ import kotlinx.serialization.Serializable
 data class PerPrayerSettings(
     @SerialName("adhan_enabled")
     val adhanEnabled: Boolean = false,
+    @SerialName("dua_after_adhan_enabled")
+    val duaAfterAdhanEnabled: Boolean = false,
     @SerialName("muezzin_id")
     val muezzinId: String = DEFAULT_MUEZZIN_ID,
     @SerialName("adhan_source")
