@@ -31,6 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -44,7 +45,7 @@ class Phase33PrePrayerFullscreenTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         NotificationChannels.createAll(context)
         val notifier = PrayerNotifier(context)
-        val targetMs = System.currentTimeMillis() + 15L * 60_000L
+        val targetMs = Instant.parse("2026-06-15T12:15:00Z").toEpochMilli()
 
         val payload = notifier.buildPrePrayerFullscreenPayload(
             prayer = "FAJR",

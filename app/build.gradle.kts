@@ -62,7 +62,17 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      all { test ->
+        test.systemProperty("user.timezone", "UTC")
+        test.systemProperty("user.language", "en")
+        test.systemProperty("user.country", "US")
+        test.systemProperty("file.encoding", "UTF-8")
+      }
+    }
+  }
   androidResources {
     noCompress += listOf("mp4", "mp3", "ogg", "wav", "m4a", "ttf", "xml", "json")
   }

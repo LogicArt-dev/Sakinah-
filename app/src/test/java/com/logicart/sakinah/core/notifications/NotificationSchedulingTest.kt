@@ -26,9 +26,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneId
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -164,19 +165,19 @@ class NotificationSchedulingTest {
             val repo = createRepository(this)
             val scheduler = DailyDhikrScheduler(context, repo)
 
-            val now = LocalDateTime.now()
+            val fixedClock = Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC)
+            val now = LocalDateTime.now(fixedClock)
             val pastTime = now.minusMinutes(10)
             repo.setDailyDhikrEnabled(true)
             repo.setDailyDhikrTime(pastTime.hour, pastTime.minute)
 
-            scheduler.rescheduleAll()
+            scheduler.rescheduleAll(fixedClock)
             assertEquals(1, shadowAlarm.scheduledAlarms.size)
 
             val triggerAt = shadowAlarm.scheduledAlarms.first().triggerAtTime
-            val scheduledTime = Instant.ofEpochMilli(triggerAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
+            val scheduledTime = Instant.ofEpochMilli(triggerAt).atZone(ZoneOffset.UTC).toLocalDateTime()
+            assertEquals(LocalDateTime.of(2026, 6, 16, 11, 50), scheduledTime)
             assertTrue("Daily dhikr alarm should be scheduled in the future", scheduledTime.isAfter(now))
-            assertEquals(pastTime.hour, scheduledTime.hour)
-            assertEquals(pastTime.minute, scheduledTime.minute)
 
             scheduler.cancel()
             assertEquals(0, shadowAlarm.scheduledAlarms.size)
