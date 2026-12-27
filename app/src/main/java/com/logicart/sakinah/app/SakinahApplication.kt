@@ -7,6 +7,7 @@ import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.location.LocationProvider
 import com.logicart.sakinah.core.notifications.DailyDhikrScheduler
 import com.logicart.sakinah.core.notifications.EidTakbeerScheduler
+import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.FridayScheduler
 import com.logicart.sakinah.core.notifications.NotificationChannels
@@ -106,6 +107,11 @@ class SakinahApplication : Application() {
                 alarmScheduler.rescheduleAll()
             }.onFailure { err ->
                 Timber.w(err, "Failed to reschedule prayer alarms on app launch")
+            }
+            runCatching {
+                FocusModeHelper.enforceAutoRevertIfExpired(this@SakinahApplication, settingsRepository)
+            }.onFailure { err ->
+                Timber.w(err, "Failed expired DND auto-revert check on app launch")
             }
             runCatching {
                 focusModeScheduler.rescheduleAll()

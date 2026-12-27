@@ -208,11 +208,9 @@ class VoluntaryFastingReceiver : BroadcastReceiver() {
                         ?.preCheckShortStart(ShortKind.OTHER)
                         ?: !AdhanPlayerService.playbackState.value.isPlaying
                     if (audioAllowed && assetPath != null && ShortAudioPlayer.hasAsset(context, assetPath)) {
-                        val volume = settingsRepository.getAdhanVolume()
                         asyncAudioStarted = ShortAudioPlayer.playShortAudio(
                             context = context,
                             assetPath = assetPath,
-                            volume = volume,
                             shortKind = ShortKind.OTHER,
                             onComplete = { finishOnce() }
                         )

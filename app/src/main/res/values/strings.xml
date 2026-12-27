@@ -69,7 +69,6 @@
     <string name="settings_language_system">System</string>
     <string name="settings_language_arabic">العربية</string>
     <string name="settings_language_english">English</string>
-    <string name="settings_volume">Volume</string>
     <string name="settings_app_lock">App Lock</string>
     <string name="settings_enable_notifications">Enable Notifications</string>
     <string name="settings_share_app">Share App</string>
@@ -122,10 +121,6 @@
     <string name="notification_pre_adhan_title">%1$s in %2$d min</string>
     <string name="adhan_playing_title">Adhan Playing</string>
     <string name="adhan_stop_action">Stop</string>
-    <string name="settings_adhan_volume_value">%1$d%%</string>
-    <string name="settings_adhan_volume_slider_title">Adhan Volume</string>
-    <string name="settings_adhan_volume_confirm">OK</string>
-    <string name="settings_adhan_volume_cancel">Cancel</string>
     <string name="settings_focus_mode">Focus Mode</string>
     <string name="settings_focus_mode_duration">Focus Mode Duration</string>
     <string name="settings_focus_mode_duration_value">%1$d minutes</string>
@@ -334,7 +329,6 @@
     <string name="per_prayer_adhan_card_title">Adhan</string>
     <string name="per_prayer_adhan_toggle">Play Adhan for %1$s</string>
     <string name="per_prayer_muezzin_label">Select Muezzin</string>
-    <string name="per_prayer_volume_note">Volume follows global setting (%1$d%%)</string>
     <string name="per_prayer_pre_card_title">Pre-Prayer Reminder</string>
     <string name="per_prayer_pre_subtitle">Spoken audio &amp; visual reminder before prayer</string>
     <string name="per_prayer_pre_minutes_label">Reminder Time</string>

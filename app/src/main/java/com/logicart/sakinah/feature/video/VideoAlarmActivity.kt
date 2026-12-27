@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
@@ -53,7 +54,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -79,6 +79,7 @@ import com.logicart.sakinah.core.audio.AdhanPhraseItem
 import com.logicart.sakinah.core.audio.AdhanPhraseTimeline
 import com.logicart.sakinah.core.audio.AdhanPlayerService
 import com.logicart.sakinah.core.audio.AudioKind
+import com.logicart.sakinah.core.audio.AudioOutputRouter
 import com.logicart.sakinah.core.audio.Muezzin
 import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.audio.SakinahAudioCoordinator
@@ -113,6 +114,7 @@ class VideoAlarmActivity : AppCompatActivity() {
 
     private var activeVideoView: VideoView? = null
     private var activeMediaPlayer: MediaPlayer? = null
+    private var audioDeviceCallback: AudioDeviceCallback? = null
     private var stopReceiverRegistered = false
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
@@ -135,6 +137,7 @@ class VideoAlarmActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_ALARM
         configureLockScreenAndImmersive()
         enableEdgeToEdge()
 
@@ -174,13 +177,9 @@ class VideoAlarmActivity : AppCompatActivity() {
 
         setContent {
             val themeMode by settingsRepository.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.ART)
-            val configuredVolume by settingsRepository.adhanVolume.collectAsStateWithLifecycle(
-                initialValue = SettingsRepository.DEFAULT_ADHAN_VOLUME
-            )
             var cachedVideoFile by remember { mutableStateOf<File?>(null) }
             var phrases by remember { mutableStateOf<List<AdhanPhraseItem>>(emptyList()) }
             var isMuted by remember { mutableStateOf(false) }
-            var currentVolume by remember(configuredVolume) { mutableFloatStateOf(configuredVolume) }
 
             val view = LocalView.current
             SideEffect {
@@ -212,8 +211,8 @@ class VideoAlarmActivity : AppCompatActivity() {
                 cachedVideoFile = result.first
             }
 
-            LaunchedEffect(isMuted, currentVolume, activeMediaPlayer) {
-                val vol = if (isMuted) 0f else currentVolume.coerceIn(0f, 1f)
+            LaunchedEffect(isMuted, activeMediaPlayer) {
+                val vol = if (isMuted) 0f else PLAYBACK_VOLUME
                 runCatching { activeMediaPlayer?.setVolume(vol, vol) }
             }
 
@@ -229,8 +228,10 @@ class VideoAlarmActivity : AppCompatActivity() {
                     onVideoViewBound = { vv -> activeVideoView = vv },
                     onMediaPlayerPrepared = { mp ->
                         activeMediaPlayer = mp
-                        val vol = if (isMuted) 0f else currentVolume.coerceIn(0f, 1f)
+                        val vol = if (isMuted) 0f else PLAYBACK_VOLUME
                         runCatching { mp.setVolume(vol, vol) }
+                        applyPreferredOutputDevice(mp)
+                        registerAudioDeviceCallback()
                     },
                     onVideoCompleted = { releaseVideoAndFinish() },
                     onVideoError = { releaseVideoAndFinish() }
@@ -265,7 +266,26 @@ class VideoAlarmActivity : AppCompatActivity() {
         stopReceiverRegistered = true
     }
 
+    private fun applyPreferredOutputDevice(mp: MediaPlayer) {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        AudioOutputRouter.applyPreferredDevice(audioManager, mp)
+    }
+
+    private fun registerAudioDeviceCallback() {
+        unregisterAudioDeviceCallback()
+        audioDeviceCallback = AudioOutputRouter.registerCallback(this) {
+            val mp = activeMediaPlayer ?: return@registerCallback
+            applyPreferredOutputDevice(mp)
+        }
+    }
+
+    private fun unregisterAudioDeviceCallback() {
+        AudioOutputRouter.unregisterCallback(this, audioDeviceCallback)
+        audioDeviceCallback = null
+    }
+
     private fun releaseVideoAndFinish() {
+        unregisterAudioDeviceCallback()
         runCatching { activeVideoView?.stopPlayback() }
         activeVideoView = null
         activeMediaPlayer = null
@@ -286,6 +306,7 @@ class VideoAlarmActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        unregisterAudioDeviceCallback()
         if (stopReceiverRegistered) {
             runCatching { unregisterReceiver(stopBroadcastReceiver) }
             stopReceiverRegistered = false
@@ -301,6 +322,7 @@ class VideoAlarmActivity : AppCompatActivity() {
     }
 
     companion object {
+        const val PLAYBACK_VOLUME = 1f
         const val EXTRA_VIDEO_ASSET_PATH = "extra_video_asset_path"
         const val EXTRA_VIDEO_CACHE_NAME = "extra_video_cache_name"
         const val EXTRA_MUEZZIN_ID = "extra_muezzin_id"
@@ -397,6 +419,14 @@ private fun VideoAlarmScreen(
                         setBackgroundColor(android.graphics.Color.BLACK)
                     }
                     val videoView = VideoView(ctx).apply {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            setAudioAttributes(
+                                AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_ALARM)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                    .build()
+                            )
+                        }
                         layoutParams = FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
                             FrameLayout.LayoutParams.MATCH_PARENT,

@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 object ShortAudioPlayer {
 
+    const val PLAYBACK_VOLUME = 1f
     private const val CACHE_SUBDIR = "short_audio"
     private const val SAFETY_TIMEOUT_MS = 15_000L
 
@@ -70,7 +71,7 @@ object ShortAudioPlayer {
     fun playShortAudio(
         context: Context,
         assetPath: String,
-        volume: Float = 0.95f,
+        volume: Float = PLAYBACK_VOLUME,
         usage: Int = AudioAttributes.USAGE_ALARM,
         contentType: Int = AudioAttributes.CONTENT_TYPE_SPEECH,
         shortKind: ShortKind = ShortKind.OTHER,
@@ -153,13 +154,11 @@ object ShortAudioPlayer {
             } else {
                 focusRequest = requestTransientFocus(appContext, attrs, usage, focusListener)
             }
-            val safeVolume = volume.coerceIn(0f, 1f)
-
             newPlayer = MediaPlayer().apply {
                 setAudioAttributes(attrs)
                 setWakeMode(appContext, PowerManager.PARTIAL_WAKE_LOCK)
                 isLooping = false
-                setVolume(safeVolume, safeVolume)
+                setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
                 setOnCompletionListener {
                     Timber.d("ShortAudioPlayer completed: %s", assetPath)
                     finishSession()

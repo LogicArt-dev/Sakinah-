@@ -44,35 +44,48 @@ class FocusModeStartReceiver : BroadcastReceiver() {
                 val duration = (if (extraDuration > 0) extraDuration else prayerSettings.focusModeDurationMinutes)
                     .coerceIn(5, 60)
                 val nowMs = System.currentTimeMillis()
-                val currentManagedEnd = settingsRepository.getDndManagedEndEpochMs()
                 val appDndActive = settingsRepository.isFocusModeActive() ||
                     settingsRepository.isFridayKhutbahDndActive() ||
                     settingsRepository.isRamadanQiyamDndActive()
-                val merge = FocusModeHelper.resolveDndMerge(
+                val existingEndMs = maxOf(
+                    settingsRepository.getFocusModeEndTimeMs(),
+                    settingsRepository.getDndManagedEndEpochMs()
+                )
+                val endTimeMs = FocusModeHelper.computeExtendedEndTimeMs(
                     nowEpochMs = nowMs,
-                    currentManagedEndEpochMs = currentManagedEnd,
-                    requestedDurationMinutes = duration,
-                    isAppDndActive = appDndActive,
-                    isSystemDndActive = FocusModeHelper.isAnyDndActive(context)
+                    existingEndTimeMs = existingEndMs,
+                    isActive = appDndActive,
+                    durationMinutes = duration
                 )
 
-                if (merge.shouldActivateSystemDnd && !FocusModeHelper.activateDnd(context)) {
+                // Save user's previous interruption filter ONLY if Sakinah DND is not already active.
+                if (!appDndActive && settingsRepository.getFocusModePrevFilter() == null) {
+                    val prevFilter = FocusModeHelper.getCurrentInterruptionFilter(context)
+                    settingsRepository.setFocusModePrevFilter(prevFilter)
+                }
+
+                val isSystemDndActive = FocusModeHelper.isAnyDndActive(context)
+                if (!isSystemDndActive && !FocusModeHelper.activateDnd(context)) {
+                    if (!appDndActive) {
+                        settingsRepository.setFocusModePrevFilter(null)
+                    }
                     return@launch
                 }
 
-                settingsRepository.setDndManagedEndEpochMs(merge.mergedEndEpochMs)
+                settingsRepository.setFocusModeEndTimeMs(endTimeMs)
+                settingsRepository.setDndManagedEndEpochMs(endTimeMs)
                 settingsRepository.setFocusModeActive(true)
-                val remainingMinutes = ((merge.mergedEndEpochMs - nowMs + 59_999L) / 60_000L)
-                    .toInt()
-                    .coerceAtLeast(1)
-                focusModeScheduler.scheduleEnd(remainingMinutes)
+                // Always schedule/replace the end alarmClock even if Focus Mode was already active.
+                focusModeScheduler.scheduleEndAt(endTimeMs)
                 // Roll forward the 7-day start-alarm window without cancelling the newly scheduled end alarm.
                 focusModeScheduler.rescheduleAll(cancelEndAlarm = false)
-                if (merge.wasExtended) {
-                    Timber.i("Focus Mode (%s) merged/extended existing DND window until %d", prayer.name, merge.mergedEndEpochMs)
-                } else {
-                    Timber.d("Focus Mode (%s) activated for %d minutes (end in %d min)", prayer.name, duration, remainingMinutes)
-                }
+                Timber.d(
+                    "Focus Mode (%s) active until %d (duration=%d min, extended=%b)",
+                    prayer.name,
+                    endTimeMs,
+                    duration,
+                    appDndActive && existingEndMs > nowMs
+                )
             } catch (e: Exception) {
                 Timber.e(e, "FocusModeStartReceiver failed")
             } finally {

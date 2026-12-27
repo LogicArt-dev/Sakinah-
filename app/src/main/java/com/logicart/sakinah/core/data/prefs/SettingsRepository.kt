@@ -129,8 +129,6 @@ class SettingsRepository @Inject constructor(
         dataStore.data.map { it[PreferenceKeys.PRE_ADHAN_MINUTES] ?: 10 }
     val adhanAudioEnabled: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.ADHAN_AUDIO_ENABLED] ?: false }
-    val adhanVolume: Flow<Float> =
-        dataStore.data.map { (it[PreferenceKeys.ADHAN_VOLUME] ?: DEFAULT_ADHAN_VOLUME).coerceIn(0f, 1f) }
     val focusModeEnabled: Flow<Boolean> =
         dataStore.data.map { it[PreferenceKeys.FOCUS_MODE_ENABLED] ?: false }
     val focusModeDurationMinutes: Flow<Int> =
@@ -477,10 +475,6 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[PreferenceKeys.ADHAN_AUDIO_ENABLED] = enabled }
     }
 
-    suspend fun setAdhanVolume(volume: Float) {
-        dataStore.edit { it[PreferenceKeys.ADHAN_VOLUME] = volume.coerceIn(0f, 1f) }
-    }
-
     suspend fun setFocusModeEnabled(enabled: Boolean) {
         dataStore.edit { it[PreferenceKeys.FOCUS_MODE_ENABLED] = enabled }
     }
@@ -491,6 +485,31 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setFocusModeActive(active: Boolean) {
         dataStore.edit { it[PreferenceKeys.FOCUS_MODE_ACTIVE] = active }
+    }
+
+    suspend fun setFocusModeEndTimeMs(endTimeMs: Long) {
+        dataStore.edit { it[PreferenceKeys.FOCUS_MODE_END_TIME_MS] = endTimeMs.coerceAtLeast(0L) }
+    }
+
+    suspend fun setFocusModePrevFilter(filter: Int?) {
+        dataStore.edit { prefs ->
+            if (filter == null) {
+                prefs.remove(PreferenceKeys.FOCUS_MODE_PREV_FILTER)
+            } else {
+                prefs[PreferenceKeys.FOCUS_MODE_PREV_FILTER] = filter
+            }
+        }
+    }
+
+    suspend fun clearFocusModeRuntimeState() {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.FOCUS_MODE_ACTIVE] = false
+            prefs[PreferenceKeys.FRIDAY_KHUTBAH_DND_ACTIVE] = false
+            prefs[PreferenceKeys.RAMADAN_QIYAM_DND_ACTIVE] = false
+            prefs[PreferenceKeys.FOCUS_MODE_END_TIME_MS] = 0L
+            prefs[PreferenceKeys.DND_MANAGED_END_EPOCH_MS] = 0L
+            prefs.remove(PreferenceKeys.FOCUS_MODE_PREV_FILTER)
+        }
     }
 
     suspend fun setDailyDhikrEnabled(enabled: Boolean) {
@@ -762,13 +781,16 @@ class SettingsRepository @Inject constructor(
     suspend fun isPreAdhanEnabled(): Boolean = preAdhanEnabled.first()
     suspend fun getPreAdhanMinutes(): Int = preAdhanMinutes.first()
     suspend fun isAdhanAudioEnabled(): Boolean = adhanAudioEnabled.first()
-    suspend fun getAdhanVolume(): Float = adhanVolume.first()
     suspend fun getAdhanUseMediaUsage(): Boolean =
         dataStore.data.map { it[PreferenceKeys.ADHAN_USE_MEDIA_USAGE] ?: false }.first()
     suspend fun isFocusModeEnabled(): Boolean = focusModeEnabled.first()
     suspend fun getFocusModeDurationMinutes(): Int = focusModeDurationMinutes.first()
     suspend fun isFocusModeActive(): Boolean =
         dataStore.data.map { it[PreferenceKeys.FOCUS_MODE_ACTIVE] ?: false }.first()
+    suspend fun getFocusModeEndTimeMs(): Long =
+        dataStore.data.map { it[PreferenceKeys.FOCUS_MODE_END_TIME_MS] ?: 0L }.first()
+    suspend fun getFocusModePrevFilter(): Int? =
+        dataStore.data.map { it[PreferenceKeys.FOCUS_MODE_PREV_FILTER] }.first()
     suspend fun isDailyDhikrEnabled(): Boolean = dailyDhikrEnabled.first()
     suspend fun getDailyDhikrTime(): Pair<Int, Int> =
         dataStore.data.map { prefs ->
@@ -1173,7 +1195,6 @@ class SettingsRepository @Inject constructor(
             ignoreUnknownKeys = true
             encodeDefaults = true
         }
-        const val DEFAULT_ADHAN_VOLUME = 0.9f
         const val DEFAULT_SALAWAT_INTERVAL_MINUTES = 15
         val SALAWAT_INTERVAL_OPTIONS = listOf(3, 5, 10, 15, 30, 60)
         const val SALAWAT_MODE_BEFORE_FAJR_30 = "BEFORE_FAJR_30"

@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.AlarmOn
 import androidx.compose.material.icons.outlined.BatteryChargingFull
@@ -128,7 +127,6 @@ import com.logicart.sakinah.feature.quran.ReadingModeBottomSheet
 import com.logicart.sakinah.feature.quran.readingModeLabelRes
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -151,7 +149,6 @@ fun SettingsScreen(
     val lastAlarmError by viewModel.lastAlarmError.collectAsStateWithLifecycle()
     val biometricEnabled by viewModel.biometricEnabled.collectAsStateWithLifecycle()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
-    val adhanVolume by viewModel.adhanVolume.collectAsStateWithLifecycle()
     val allPerPrayerSettings by viewModel.allPerPrayerSettings.collectAsStateWithLifecycle()
     val dailyDhikrEnabled by viewModel.dailyDhikrEnabled.collectAsStateWithLifecycle()
     val dailyDhikrHour by viewModel.dailyDhikrHour.collectAsStateWithLifecycle()
@@ -184,7 +181,6 @@ fun SettingsScreen(
     var customLocationPrefill by remember { mutableStateOf<String?>(null) }
     val isArabic = isArabicLocale()
     var showLanguageSheet by remember { mutableStateOf(false) }
-    var showVolumeSheet by remember { mutableStateOf(false) }
     var showDhikrTimeDialog by remember { mutableStateOf(false) }
     var showReliabilityDialog by remember { mutableStateOf(false) }
     var showSalawatIntervalSheet by remember { mutableStateOf(false) }
@@ -612,22 +608,6 @@ fun SettingsScreen(
 
             // ═══ SECTION 3: AUDIO (SakinahOrange) ═══
             item { SettingsSectionHeader(stringResource(R.string.settings_section_audio), tokens.accentWarm) }
-            item {
-                val volumePercent = (adhanVolume * 100f).roundToInt()
-                SettingsItemRow(
-                    icon = Icons.AutoMirrored.Outlined.VolumeUp,
-                    accent = tokens.accentWarm,
-                    title = stringResource(R.string.settings_volume),
-                    trailingText = stringResource(
-                        R.string.settings_adhan_volume_value,
-                        volumePercent
-                    ),
-                    showChevron = true,
-                    enabled = true,
-                    testTag = "settings_volume_item",
-                    onClick = { showVolumeSheet = true }
-                )
-            }
             item {
                 val reliabilityOk = isNotifPermissionGranted &&
                     isBatteryUnrestricted &&
@@ -1166,14 +1146,6 @@ fun SettingsScreen(
             selectedTag = language,
             onSelect = { viewModel.setLanguage(it) },
             onDismiss = { showLanguageSheet = false }
-        )
-    }
-
-    if (showVolumeSheet) {
-        VolumeSliderBottomSheet(
-            currentVolume = adhanVolume,
-            onConfirm = { viewModel.setAdhanVolume(it) },
-            onDismiss = { showVolumeSheet = false }
         )
     }
 

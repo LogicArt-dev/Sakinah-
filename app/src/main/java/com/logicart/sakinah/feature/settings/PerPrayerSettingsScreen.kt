@@ -90,7 +90,6 @@ import com.logicart.sakinah.core.notifications.PrayerColors
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.ui.SakinahCard
 import com.logicart.sakinah.core.ui.SakinahIconBadge
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,7 +100,6 @@ fun PerPrayerSettingsScreen(
     val prayer = viewModel.prayer
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val globalNotificationsEnabled by viewModel.globalNotificationsEnabled.collectAsStateWithLifecycle()
-    val adhanVolume by viewModel.adhanVolume.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val availability = viewModel.muezzinAvailability
     val isDuaAudioAvailable = viewModel.isDuaAudioAvailable
@@ -583,14 +581,6 @@ fun PerPrayerSettingsScreen(
                                             )
                                         }
                                     }
-
-                                    val volumePercent = (adhanVolume * 100f).roundToInt()
-                                    Text(
-                                        text = stringResource(R.string.per_prayer_volume_note, volumePercent),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = tokens.textSecondary,
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    )
                                 }
                             }
                         }

@@ -269,6 +269,9 @@ class FridayAlarmReceiver : BroadcastReceiver() {
     @Inject
     lateinit var fridayScheduler: FridayScheduler
 
+    @Inject
+    lateinit var focusModeScheduler: FocusModeScheduler
+
     override fun onReceive(context: Context, intent: Intent) {
         val type = intent.getStringExtra(FridayScheduler.EXTRA_FRIDAY_EVENT_TYPE) ?: return
         val intentMuezzinId = intent.getStringExtra(FridayScheduler.EXTRA_MUEZZIN_ID)
@@ -294,11 +297,9 @@ class FridayAlarmReceiver : BroadcastReceiver() {
                                 prayerNotifier.notifyFridayKahf()
                             }
                             if (ShortAudioPlayer.hasAsset(context, KAHF_ASSET_PATH)) {
-                                val volume = settingsRepository.getAdhanVolume()
                                 asyncAudioStarted = ShortAudioPlayer.playShortAudio(
                                     context = context,
                                     assetPath = KAHF_ASSET_PATH,
-                                    volume = volume,
                                     shortKind = ShortKind.OTHER,
                                     onComplete = { finishOnce() }
                                 )
@@ -336,7 +337,10 @@ class FridayAlarmReceiver : BroadcastReceiver() {
                     FridayScheduler.TYPE_KHUTBAH_DND_START -> {
                         if (settings.khutbahDndEnabled && FocusModeHelper.hasPermission(context)) {
                             val nowMs = System.currentTimeMillis()
-                            val currentManagedEnd = settingsRepository.getDndManagedEndEpochMs()
+                            val currentManagedEnd = maxOf(
+                                settingsRepository.getFocusModeEndTimeMs(),
+                                settingsRepository.getDndManagedEndEpochMs()
+                            )
                             val appDndActive = settingsRepository.isFocusModeActive() ||
                                 settingsRepository.isFridayKhutbahDndActive() ||
                                 settingsRepository.isRamadanQiyamDndActive()
@@ -347,20 +351,29 @@ class FridayAlarmReceiver : BroadcastReceiver() {
                                 isAppDndActive = appDndActive,
                                 isSystemDndActive = FocusModeHelper.isAnyDndActive(context)
                             )
+                            if (!appDndActive && settingsRepository.getFocusModePrevFilter() == null) {
+                                settingsRepository.setFocusModePrevFilter(
+                                    FocusModeHelper.getCurrentInterruptionFilter(context)
+                                )
+                            }
                             val activatedOrKept = if (merge.shouldActivateSystemDnd) {
                                 FocusModeHelper.activateDnd(context)
                             } else {
                                 true
                             }
                             if (activatedOrKept) {
+                                settingsRepository.setFocusModeEndTimeMs(merge.mergedEndEpochMs)
                                 settingsRepository.setDndManagedEndEpochMs(merge.mergedEndEpochMs)
                                 settingsRepository.setFridayKhutbahDndActive(true)
                                 fridayScheduler.scheduleKhutbahEnd(settings.khutbahDndDurationMinutes)
+                                focusModeScheduler.scheduleEndAt(merge.mergedEndEpochMs)
                                 if (merge.wasExtended) {
                                     Timber.i("Khutbah DND merged/extended existing DND until %d", merge.mergedEndEpochMs)
                                 } else {
                                     Timber.d("Khutbah DND activated for %d minutes", settings.khutbahDndDurationMinutes)
                                 }
+                            } else if (!appDndActive) {
+                                settingsRepository.setFocusModePrevFilter(null)
                             }
                         }
                         fridayScheduler.rescheduleAll(cancelEndAlarm = false)
@@ -369,14 +382,18 @@ class FridayAlarmReceiver : BroadcastReceiver() {
                     FridayScheduler.TYPE_KHUTBAH_DND_END -> {
                         if (settingsRepository.isFridayKhutbahDndActive()) {
                             settingsRepository.setFridayKhutbahDndActive(false)
-                            val managedEnd = settingsRepository.getDndManagedEndEpochMs()
+                            val managedEnd = maxOf(
+                                settingsRepository.getFocusModeEndTimeMs(),
+                                settingsRepository.getDndManagedEndEpochMs()
+                            )
                             val nowMs = System.currentTimeMillis()
                             val otherAppDndActive = settingsRepository.isFocusModeActive() ||
                                 settingsRepository.isRamadanQiyamDndActive()
-                            if (nowMs >= managedEnd - 5_000L && !otherAppDndActive) {
-                                FocusModeHelper.deactivateDnd(context)
-                                settingsRepository.setDndManagedEndEpochMs(0L)
-                                Timber.d("Khutbah DND deactivated")
+                            if (nowMs >= managedEnd - FocusModeHelper.END_TOLERANCE_MS && !otherAppDndActive) {
+                                val prevFilter = settingsRepository.getFocusModePrevFilter()
+                                FocusModeHelper.deactivateDnd(context, prevFilter)
+                                settingsRepository.clearFocusModeRuntimeState()
+                                Timber.d("Khutbah DND deactivated and restored filter=%s", prevFilter)
                             } else {
                                 Timber.i("Khutbah DND ended, keeping DND active for merged window until %d", managedEnd)
                             }

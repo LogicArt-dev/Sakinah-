@@ -103,9 +103,6 @@ class SettingsViewModel @Inject constructor(
     val notificationsEnabled: StateFlow<Boolean> = settingsRepository.notificationsEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    val adhanVolume: StateFlow<Float> = settingsRepository.adhanVolume
-        .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_ADHAN_VOLUME)
-
     val allPerPrayerSettings: StateFlow<Map<PrayerName, PerPrayerSettings>> =
         settingsRepository.allPerPrayerSettingsFlow()
             .stateIn(
@@ -299,12 +296,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setOngoingPrayersNotificationEnabled(enabled)
             ongoingPrayersNotifier.refreshOrCancel()
-        }
-    }
-
-    fun setAdhanVolume(volume: Float) {
-        viewModelScope.launch {
-            settingsRepository.setAdhanVolume(volume.coerceIn(0f, 1f))
         }
     }
 

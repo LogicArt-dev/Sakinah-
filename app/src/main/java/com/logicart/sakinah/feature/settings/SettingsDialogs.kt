@@ -20,8 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -30,7 +28,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.prayer.AsrMadhab
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -308,93 +304,6 @@ fun BiometricInfoDialog(
             }
         }
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun VolumeSliderBottomSheet(
-    currentVolume: Float,
-    onConfirm: (Float) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val colors = SakinahThemeExt.colors
-    var draftVolume by remember(currentVolume) {
-        mutableFloatStateOf(currentVolume.coerceIn(0f, 1f))
-    }
-    val percent = (draftVolume * 100f).roundToInt()
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = stringResource(R.string.settings_adhan_volume_slider_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = colors.primaryAccent,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = stringResource(R.string.settings_adhan_volume_value, percent),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.testTag("volume_slider_percent_text")
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Slider(
-                value = draftVolume,
-                onValueChange = { draftVolume = it.coerceIn(0f, 1f) },
-                valueRange = 0f..1f,
-                colors = SliderDefaults.colors(
-                    thumbColor = colors.primaryAccent,
-                    activeTrackColor = colors.primaryAccent,
-                    inactiveTrackColor = colors.outline
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("volume_slider")
-            )
-            Spacer(modifier = Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("volume_cancel_button")
-                ) {
-                    Text(stringResource(R.string.settings_adhan_volume_cancel))
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(
-                    onClick = {
-                        onConfirm(draftVolume.coerceIn(0f, 1f))
-                        onDismiss()
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("volume_confirm_button")
-                ) {
-                    Text(stringResource(R.string.settings_adhan_volume_confirm))
-                }
-            }
-        }
-    }
 }
 
 @Composable

@@ -252,10 +252,6 @@ class ReminderAudioService : Service() {
                     return@launch
                 }
 
-                val volume = runCatching { settingsRepository.getAdhanVolume() }
-                    .getOrDefault(DEFAULT_REMINDER_VOLUME)
-                    .coerceIn(0f, 1f)
-
                 val audioAttributes = SakinahAudioCoordinator.buildAudioAttributes(
                     kind = AudioKind.SHORT_REMINDER,
                     usageOverride = audioUsage,
@@ -273,7 +269,7 @@ class ReminderAudioService : Service() {
                 player = MediaPlayer().apply {
                     setAudioAttributes(audioAttributes)
                     isLooping = false
-                    setVolume(volume, volume)
+                    setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
                     setOnCompletionListener {
                         Timber.d("Reminder audio playback completed: %s", assetPath)
                         serviceScope.launch { stopAndSelf() }
@@ -301,11 +297,10 @@ class ReminderAudioService : Service() {
                 mediaPlayer = player
                 player.start()
                 Timber.d(
-                    "Reminder playback started: asset=%s cache=%s (%d bytes) vol=%.2f duration=%d",
+                    "Reminder playback started: asset=%s cache=%s (%d bytes) duration=%d",
                     assetPath,
                     cachedFile.absolutePath,
                     cachedFile.length(),
-                    volume,
                     player.duration
                 )
             } catch (err: Exception) {
@@ -537,7 +532,7 @@ class ReminderAudioService : Service() {
         private const val WAKE_LOCK_TIMEOUT_MS = 30_000L
         private const val DEFAULT_TIMEOUT_MS = 30_000L
         private const val TAWASHIH_TIMEOUT_MS = 180_000L
-        private const val DEFAULT_REMINDER_VOLUME = 0.9f
+        const val PLAYBACK_VOLUME = 1f
 
         fun startIntent(
             context: Context,

@@ -54,11 +54,9 @@ class IqamahReceiver : BroadcastReceiver() {
                             prayerNotifier.notifyIqamah(prayer, hasCustomAudio = hasCustomAudio)
                         }
                         if (hasCustomAudio) {
-                            val volume = settingsRepository.getAdhanVolume()
                             asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
                                 context = context,
                                 assetPath = IQAMAH_ASSET_PATH,
-                                volume = volume,
                                 shortKind = ShortKind.IQAMAH,
                                 onComplete = { finishOnce() }
                             )

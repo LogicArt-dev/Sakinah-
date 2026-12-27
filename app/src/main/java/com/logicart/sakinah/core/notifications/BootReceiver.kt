@@ -3,6 +3,7 @@ package com.logicart.sakinah.core.notifications
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +49,9 @@ class BootReceiver : BroadcastReceiver() {
     @Inject
     lateinit var ongoingPrayersNotifier: OngoingPrayersNotifier
 
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (action != Intent.ACTION_BOOT_COMPLETED &&
@@ -64,6 +68,8 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 runCatching { alarmScheduler.rescheduleAll() }
                     .onFailure { Timber.w(it, "Failed to reschedule prayer alarms on %s", action) }
+                runCatching { FocusModeHelper.enforceAutoRevertIfExpired(context, settingsRepository) }
+                    .onFailure { Timber.w(it, "Failed expired DND auto-revert check on %s", action) }
                 runCatching { focusModeScheduler.rescheduleAll() }
                     .onFailure { Timber.w(it, "Failed to reschedule Focus Mode alarms on %s", action) }
                 runCatching { dailyDhikrScheduler.rescheduleAll() }

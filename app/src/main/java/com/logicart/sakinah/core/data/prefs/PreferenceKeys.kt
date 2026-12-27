@@ -27,6 +27,8 @@ object PreferenceKeys {
     val FOCUS_MODE_ENABLED = booleanPreferencesKey("focus_mode_enabled")
     val FOCUS_MODE_DURATION_MINUTES = intPreferencesKey("focus_mode_duration_minutes") // default 15
     val FOCUS_MODE_ACTIVE = booleanPreferencesKey("focus_mode_active") // runtime flag
+    val FOCUS_MODE_END_TIME_MS = longPreferencesKey("focus_mode_end_time_ms") // Phase 39 persisted end time
+    val FOCUS_MODE_PREV_FILTER = intPreferencesKey("focus_mode_prev_filter") // Phase 39 saved interruption filter
     val DAILY_DHIKR_ENABLED = booleanPreferencesKey("daily_dhikr_enabled")
     val DAILY_DHIKR_HOUR = intPreferencesKey("daily_dhikr_hour")       // 0-23, default 8
     val DAILY_DHIKR_MINUTE = intPreferencesKey("daily_dhikr_minute")   // 0-59, default 0

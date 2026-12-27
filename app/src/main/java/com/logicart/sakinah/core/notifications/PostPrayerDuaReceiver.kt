@@ -50,11 +50,9 @@ class PostPrayerDuaReceiver : BroadcastReceiver() {
                     }
                     alarmScheduler.rescheduleAll()
                     if (ShortAudioPlayer.hasAsset(context, DUA_ASSET_PATH)) {
-                        val volume = settingsRepository.getAdhanVolume()
                         asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
                             context = context,
                             assetPath = DUA_ASSET_PATH,
-                            volume = volume,
                             shortKind = ShortKind.POST_DUA,
                             onComplete = { finishOnce() }
                         )

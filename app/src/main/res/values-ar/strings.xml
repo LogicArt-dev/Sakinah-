@@ -69,7 +69,6 @@
     <string name="settings_language_system">النظام</string>
     <string name="settings_language_arabic">العربية</string>
     <string name="settings_language_english">English</string>
-    <string name="settings_volume">درجة الصوت</string>
     <string name="settings_app_lock">قفل التطبيق</string>
     <string name="settings_enable_notifications">تفعيل الإشعارات</string>
     <string name="settings_share_app">مشاركة التطبيق</string>
@@ -122,10 +121,6 @@
     <string name="notification_pre_adhan_title">%1$s بعد %2$d دقيقة</string>
     <string name="adhan_playing_title">جاري تشغيل الأذان</string>
     <string name="adhan_stop_action">إيقاف</string>
-    <string name="settings_adhan_volume_value">%1$d%%</string>
-    <string name="settings_adhan_volume_slider_title">مستوى صوت الأذان</string>
-    <string name="settings_adhan_volume_confirm">موافق</string>
-    <string name="settings_adhan_volume_cancel">إلغاء</string>
     <string name="settings_focus_mode">الوضع المركز</string>
     <string name="settings_focus_mode_duration">مدة الوضع المركز</string>
     <string name="settings_focus_mode_duration_value">%1$d دقيقة</string>
@@ -334,7 +329,6 @@
     <string name="per_prayer_adhan_card_title">الأذان</string>
     <string name="per_prayer_adhan_toggle">تشغيل الأذان لـ %1$s</string>
     <string name="per_prayer_muezzin_label">اختر المؤذن</string>
-    <string name="per_prayer_volume_note">مستوى الصوت يتبع الإعداد العام (%1$d%%)</string>
     <string name="per_prayer_pre_card_title">تذكير الاستعداد قبل الصلاة</string>
     <string name="per_prayer_pre_subtitle">تذكير صوتي وإشعار للاستعداد قبل الصلاة</string>
     <string name="per_prayer_pre_minutes_label">موعد التذكير</string>

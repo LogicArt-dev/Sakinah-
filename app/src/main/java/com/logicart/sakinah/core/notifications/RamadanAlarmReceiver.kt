@@ -38,6 +38,9 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
     @Inject
     lateinit var adhanPostActionHandler: AdhanPostActionHandler
 
+    @Inject
+    lateinit var focusModeScheduler: FocusModeScheduler
+
     override fun onReceive(context: Context, intent: Intent) {
         val eventRaw = intent.getStringExtra(EXTRA_EVENT) ?: return
         val pendingResult = goAsync()
@@ -53,14 +56,18 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                 try {
                     if (settingsRepository.isRamadanQiyamDndActive()) {
                         settingsRepository.setRamadanQiyamDndActive(false)
-                        val managedEnd = settingsRepository.getDndManagedEndEpochMs()
+                        val managedEnd = maxOf(
+                            settingsRepository.getFocusModeEndTimeMs(),
+                            settingsRepository.getDndManagedEndEpochMs()
+                        )
                         val nowMs = System.currentTimeMillis()
                         val otherAppDndActive = settingsRepository.isFocusModeActive() ||
                             settingsRepository.isFridayKhutbahDndActive()
-                        if (nowMs >= managedEnd - 5_000L && !otherAppDndActive) {
-                            FocusModeHelper.deactivateDnd(context)
-                            settingsRepository.setDndManagedEndEpochMs(0L)
-                            Timber.d("Ramadan Qiyam DND deactivated")
+                        if (nowMs >= managedEnd - FocusModeHelper.END_TOLERANCE_MS && !otherAppDndActive) {
+                            val prevFilter = settingsRepository.getFocusModePrevFilter()
+                            FocusModeHelper.deactivateDnd(context, prevFilter)
+                            settingsRepository.clearFocusModeRuntimeState()
+                            Timber.d("Ramadan Qiyam DND deactivated and restored filter=%s", prevFilter)
                         } else {
                             Timber.i("Qiyam DND ended, keeping DND active for merged window until %d", managedEnd)
                         }
@@ -84,7 +91,6 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
             try {
                 if (settingsRepository.isRamadanModeActiveNow()) {
                     ramadanScheduler.rescheduleAll()
-                    val volume = settingsRepository.getAdhanVolume()
 
                     when (event) {
                         RamadanScheduler.RamadanEventType.IMSAK -> {
@@ -98,7 +104,6 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                     asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
                                         context = context,
                                         assetPath = asset,
-                                        volume = volume,
                                         shortKind = ShortKind.OTHER,
                                         onComplete = { finishOnce() }
                                     )
@@ -129,7 +134,6 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                             asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
                                                 context = context,
                                                 assetPath = asset,
-                                                volume = volume,
                                                 shortKind = ShortKind.OTHER,
                                                 onComplete = { finishOnce() }
                                             )
@@ -160,7 +164,6 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                     asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
                                         context = context,
                                         assetPath = asset,
-                                        volume = volume,
                                         shortKind = ShortKind.OTHER,
                                         onComplete = { finishOnce() }
                                     )
@@ -179,7 +182,6 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                     asyncPlaybackStarted = ShortAudioPlayer.playShortAudio(
                                         context = context,
                                         assetPath = asset,
-                                        volume = volume,
                                         shortKind = ShortKind.OTHER,
                                         onComplete = { finishOnce() }
                                     )
@@ -193,7 +195,10 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                             ) {
                                 val duration = settingsRepository.getRamadanQiyamDndDurationMinutes()
                                 val nowMs = System.currentTimeMillis()
-                                val currentManagedEnd = settingsRepository.getDndManagedEndEpochMs()
+                                val currentManagedEnd = maxOf(
+                                    settingsRepository.getFocusModeEndTimeMs(),
+                                    settingsRepository.getDndManagedEndEpochMs()
+                                )
                                 val appDndActive = settingsRepository.isFocusModeActive() ||
                                     settingsRepository.isFridayKhutbahDndActive() ||
                                     settingsRepository.isRamadanQiyamDndActive()
@@ -204,18 +209,27 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                     isAppDndActive = appDndActive,
                                     isSystemDndActive = FocusModeHelper.isAnyDndActive(context)
                                 )
+                                if (!appDndActive && settingsRepository.getFocusModePrevFilter() == null) {
+                                    settingsRepository.setFocusModePrevFilter(
+                                        FocusModeHelper.getCurrentInterruptionFilter(context)
+                                    )
+                                }
                                 val activatedOrKept = if (merge.shouldActivateSystemDnd) {
                                     FocusModeHelper.activateDnd(context)
                                 } else true
                                 if (activatedOrKept) {
+                                    settingsRepository.setFocusModeEndTimeMs(merge.mergedEndEpochMs)
                                     settingsRepository.setDndManagedEndEpochMs(merge.mergedEndEpochMs)
                                     settingsRepository.setRamadanQiyamDndActive(true)
                                     ramadanScheduler.scheduleQiyamDndEnd(duration)
+                                    focusModeScheduler.scheduleEndAt(merge.mergedEndEpochMs)
                                     if (merge.wasExtended) {
                                         Timber.i("Qiyam DND merged/extended existing DND until %d", merge.mergedEndEpochMs)
                                     } else {
                                         Timber.d("Ramadan Qiyam DND activated for %d minutes", duration)
                                     }
+                                } else if (!appDndActive) {
+                                    settingsRepository.setFocusModePrevFilter(null)
                                 }
                             }
                         }

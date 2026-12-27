@@ -18,22 +18,37 @@ class FocusModeEndReceiver : BroadcastReceiver() {
     @Inject
     lateinit var settingsRepository: SettingsRepository
 
+    @Inject
+    lateinit var focusModeScheduler: FocusModeScheduler
+
     override fun onReceive(context: Context, intent: Intent) {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                if (!settingsRepository.isFocusModeActive()) return@launch
-                settingsRepository.setFocusModeActive(false)
-                val managedEnd = settingsRepository.getDndManagedEndEpochMs()
                 val nowMs = System.currentTimeMillis()
-                val otherAppDndActive = settingsRepository.isFridayKhutbahDndActive() ||
+                val anyAppDndActive = settingsRepository.isFocusModeActive() ||
+                    settingsRepository.isFridayKhutbahDndActive() ||
                     settingsRepository.isRamadanQiyamDndActive()
-                if (nowMs >= managedEnd - 5_000L && !otherAppDndActive) {
-                    FocusModeHelper.deactivateDnd(context)
-                    settingsRepository.setDndManagedEndEpochMs(0L)
-                    Timber.d("Focus Mode deactivated")
-                } else {
-                    Timber.i("Focus Mode ended, keeping DND active for merged window until %d", managedEnd)
+                val endTimeMs = maxOf(
+                    settingsRepository.getFocusModeEndTimeMs(),
+                    settingsRepository.getDndManagedEndEpochMs()
+                )
+                when (val decision = FocusModeHelper.resolveDndEndDecision(nowMs, endTimeMs, anyAppDndActive)) {
+                    FocusModeHelper.DndEndDecision.NONE -> return@launch
+                    is FocusModeHelper.DndEndDecision.RESCHEDULE_REMAINING -> {
+                        Timber.i(
+                            "FocusModeEndReceiver fired early; rescheduling for remaining %d ms (end=%d)",
+                            decision.remainingMs,
+                            endTimeMs
+                        )
+                        focusModeScheduler.scheduleEndAt(endTimeMs)
+                    }
+                    FocusModeHelper.DndEndDecision.DEACTIVATE -> {
+                        val prevFilter = settingsRepository.getFocusModePrevFilter()
+                        FocusModeHelper.deactivateDnd(context, prevFilter)
+                        settingsRepository.clearFocusModeRuntimeState()
+                        Timber.d("Focus Mode deactivated and restored filter=%s", prevFilter)
+                    }
                 }
             } catch (e: Exception) {
                 Timber.e(e, "FocusModeEndReceiver failed")

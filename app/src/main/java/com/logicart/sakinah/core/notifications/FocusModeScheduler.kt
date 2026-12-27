@@ -4,9 +4,11 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.prayer.PrayerEngine
 import com.logicart.sakinah.core.prayer.PrayerName
+import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -42,7 +44,25 @@ class FocusModeScheduler @Inject constructor(
                 return@withLock
             }
 
-            cancelAllLocked(manager, cancelEndAlarm)
+            // Safety net: revert DND immediately if persisted end time already passed.
+            FocusModeHelper.enforceAutoRevertIfExpired(context, settingsRepository)
+
+            val nowEpochMs = System.currentTimeMillis()
+            val activeEndMs = maxOf(
+                settingsRepository.getFocusModeEndTimeMs(),
+                settingsRepository.getDndManagedEndEpochMs()
+            )
+            val anyDndActive = settingsRepository.isFocusModeActive() ||
+                settingsRepository.isFridayKhutbahDndActive() ||
+                settingsRepository.isRamadanQiyamDndActive()
+            val shouldCancelEnd = cancelEndAlarm && !(anyDndActive && activeEndMs > nowEpochMs)
+
+            cancelAllLocked(manager, shouldCancelEnd)
+
+            // If an active DND window is still running, keep its alarmClock end trigger armed.
+            if (anyDndActive && activeEndMs > nowEpochMs) {
+                scheduleEndAlarmClock(manager, activeEndMs)
+            }
 
             val perPrayerConfigs = basePrayerCodes.keys.associateWith { prayer ->
                 settingsRepository.getPerPrayerSettings(prayer)
@@ -148,21 +168,67 @@ class FocusModeScheduler @Inject constructor(
     }
 
     /**
-     * Schedule DND to turn off after N minutes.
-     * Called by FocusModeStartReceiver after activating DND.
+     * Schedule DND to turn off after N minutes via setAlarmClock.
      */
     fun scheduleEnd(durationMinutes: Int) {
+        val endTimeEpochMs = System.currentTimeMillis() +
+            durationMinutes.coerceAtLeast(1).toLong() * 60_000L
+        scheduleEndAt(endTimeEpochMs)
+    }
+
+    /**
+     * Reliably schedules (or replaces) the Focus Mode end receiver at an exact epoch time
+     * using AlarmManager.setAlarmClock so Doze/OEM throttling cannot strand DND ON.
+     */
+    fun scheduleEndAt(endTimeEpochMs: Long) {
         val manager = alarmManager ?: return
-        val endTime = LocalDateTime.now().plusMinutes(durationMinutes.coerceAtLeast(1).toLong())
-        val millis = endTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val intent = Intent(context, FocusModeEndReceiver::class.java)
+        val safeTrigger = maxOf(endTimeEpochMs, System.currentTimeMillis() + 1_000L)
+        scheduleEndAlarmClock(manager, safeTrigger)
+    }
+
+    private fun scheduleEndAlarmClock(manager: AlarmManager, triggerAtMillis: Long) {
+        val endIntent = Intent(context, FocusModeEndReceiver::class.java)
         val pi = PendingIntent.getBroadcast(
             context,
             END_REQUEST_CODE,
-            intent,
+            endIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        scheduleExactOrFallback(manager, millis, pi)
+        runCatching { manager.cancel(pi) }
+
+        val showIntent = PendingIntent.getActivity(
+            context,
+            SHOW_INTENT_REQUEST_CODE,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                val alarmClockInfo = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
+                manager.setAlarmClock(alarmClockInfo, pi)
+                Timber.d("FocusMode end alarm scheduled via setAlarmClock at %d", triggerAtMillis)
+            } else {
+                manager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            }
+        } catch (se: SecurityException) {
+            Timber.w(se, "setAlarmClock denied for FocusMode end; falling back to exact/idle alarm")
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+                } else {
+                    manager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+                }
+            }.onFailure {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+                } else {
+                    manager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+                }
+            }
+        }
     }
 
     private fun scheduleExactOrFallback(

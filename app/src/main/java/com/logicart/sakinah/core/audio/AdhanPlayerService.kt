@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
@@ -64,6 +65,7 @@ class AdhanPlayerService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
+    private var audioDeviceCallback: AudioDeviceCallback? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var playbackJob: Job? = null
     private var previewStopJob: Job? = null
@@ -224,9 +226,6 @@ class AdhanPlayerService : Service() {
                     owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE
                 )
 
-                val volume = runCatching { settingsRepository.getAdhanVolume() }
-                    .getOrDefault(DEFAULT_VOLUME)
-                    .coerceIn(0f, 1f)
                 val useMedia = runCatching { settingsRepository.getAdhanUseMediaUsage() }
                     .getOrDefault(false)
                 val usage = if (useMedia) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM
@@ -274,7 +273,7 @@ class AdhanPlayerService : Service() {
                 player = MediaPlayer().apply {
                     setAudioAttributes(audioAttributes)
                     isLooping = false
-                    setVolume(volume, volume)
+                    setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
                     setOnCompletionListener {
                         Timber.d("Adhan playback completed naturally")
                         stopAndSelf()
@@ -298,16 +297,20 @@ class AdhanPlayerService : Service() {
                     return@launch
                 }
 
+                val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                if (audioManager != null) {
+                    AudioOutputRouter.applyPreferredDevice(audioManager, player)
+                }
                 mediaPlayer = player
+                registerAudioDeviceCallback()
                 player.start()
                 Timber.d(
-                    "Adhan playback started from=%s (%d bytes). custom=%s, duration=%d, preview=%s, volume=%.2f",
+                    "Adhan playback started from=%s (%d bytes). custom=%s, duration=%d, preview=%s",
                     playableFile.absolutePath,
                     playableFile.length(),
                     usingCustomFile,
                     player.duration,
-                    previewMode,
-                    volume
+                    previewMode
                 )
 
                 if (!previewMode && AdhanOverlayManager.canDrawOverlays(this@AdhanPlayerService)) {
@@ -468,6 +471,7 @@ class AdhanPlayerService : Service() {
         playbackJob = null
 
         overlayManager?.dismiss()
+        unregisterAudioDeviceCallback()
 
         val player = mediaPlayer
         mediaPlayer = null
@@ -493,6 +497,20 @@ class AdhanPlayerService : Service() {
             )
         }
         releaseWakeLock()
+    }
+
+    private fun registerAudioDeviceCallback() {
+        unregisterAudioDeviceCallback()
+        audioDeviceCallback = AudioOutputRouter.registerCallback(this) {
+            val active = mediaPlayer ?: return@registerCallback
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return@registerCallback
+            AudioOutputRouter.applyPreferredDevice(audioManager, active)
+        }
+    }
+
+    private fun unregisterAudioDeviceCallback() {
+        AudioOutputRouter.unregisterCallback(this, audioDeviceCallback)
+        audioDeviceCallback = null
     }
 
     private fun stopAndSelf() {
@@ -570,7 +588,7 @@ class AdhanPlayerService : Service() {
         private val _playbackState = MutableStateFlow(AdhanPlaybackState())
         val playbackState: StateFlow<AdhanPlaybackState> = _playbackState.asStateFlow()
 
-        private const val DEFAULT_VOLUME = 0.9f
+        const val PLAYBACK_VOLUME = 1f
         private const val WAKE_LOCK_TAG = "sakinah:adhan_playback"
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
         const val PREVIEW_DURATION_MS = 12_000L

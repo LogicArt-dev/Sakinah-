@@ -84,11 +84,9 @@ class AdhanPostActionHandler @Inject constructor(
                 prayer = "MAGHRIB"
             )
             if (duaAsset != null && ShortAudioPlayer.hasAsset(context, duaAsset)) {
-                val volume = settingsRepository.getAdhanVolume()
                 val played = ShortAudioPlayer.playShortAudio(
                     context = context,
                     assetPath = duaAsset,
-                    volume = volume,
                     shortKind = ShortKind.OTHER,
                     onComplete = afterIftarDua
                 )

@@ -56,9 +56,6 @@ class PerPrayerSettingsViewModel @Inject constructor(
     val globalNotificationsEnabled: StateFlow<Boolean> = settingsRepository.notificationsEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    val adhanVolume: StateFlow<Float> = settingsRepository.adhanVolume
-        .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.DEFAULT_ADHAN_VOLUME)
-
     val playbackState: StateFlow<AdhanPlaybackState> = AdhanPlayerService.playbackState
 
     val muezzinAvailability: Map<String, Boolean> = MuezzinRegistry.ALL.associate { muezzin ->
