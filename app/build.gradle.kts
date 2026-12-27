@@ -69,7 +69,9 @@ android {
         test.systemProperty("user.timezone", "UTC")
         test.systemProperty("user.language", "en")
         test.systemProperty("user.country", "US")
+        test.systemProperty("user.region", "US")
         test.systemProperty("file.encoding", "UTF-8")
+        test.jvmArgs("-Duser.timezone=UTC", "-Duser.language=en", "-Duser.country=US")
       }
     }
   }

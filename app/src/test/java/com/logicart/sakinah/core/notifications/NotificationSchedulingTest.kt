@@ -62,13 +62,13 @@ class NotificationSchedulingTest {
 
             repo.setUserLocation(UserLocation(30.0444, 31.2357, "Cairo"))
             repo.setNotificationsEnabled(true)
+            val beforeScheduleMs = System.currentTimeMillis()
             scheduler.rescheduleAll()
 
             assertTrue("Expected at least tomorrow's 5 prayer alarms", shadowAlarm.scheduledAlarms.size >= 5)
-            val nowMs = System.currentTimeMillis()
             assertTrue(
                 "All scheduled prayer alarms should be in the future",
-                shadowAlarm.scheduledAlarms.all { it.triggerAtTime > nowMs }
+                shadowAlarm.scheduledAlarms.all { it.triggerAtTime > beforeScheduleMs }
             )
 
             scheduler.cancelAll()

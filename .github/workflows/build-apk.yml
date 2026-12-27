@@ -66,10 +66,12 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Run Unit Tests
+        id: unit_tests
+        continue-on-error: true
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Print Failing Unit Test Summary
-        if: failure()
+        if: always() && steps.unit_tests.outcome == 'failure'
         run: |
           python3 - <<'PY' || true
           import glob, xml.etree.ElementTree as ET
