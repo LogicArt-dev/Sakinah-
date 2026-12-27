@@ -43,6 +43,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -444,7 +446,12 @@ fun MushafPageView(
                                     var totalHeightPx = 0f
                                     for (block in verseBlocks) {
                                         val measured = textMeasurer.measure(
-                                            text = AnnotatedString(block.text),
+                                            text = buildMushafVerseAnnotatedString(
+                                                text = block.text,
+                                                markerColor = ayahMarkerColor,
+                                                highlightedMarkerToken = null,
+                                                highlightBgColor = Color.Unspecified
+                                            ),
                                             style = TextStyle(
                                                 fontFamily = MushafFontFamily,
                                                 fontSize = candidateSp.sp,
@@ -615,6 +622,14 @@ fun MushafPageView(
     }
 }
 
+// Uses bundled amiri_quran.ttf (which implements OpenType rlig + GPOS enclosing lookups for
+// U+06DD + Arabic-Indic digits) solely for the ayah-end medallion token so each ayah renders as
+// ONE authentic enclosed marker across all 604 pages, while Quran body text remains in
+// MushafFontFamily (kfgqpc_uthmanic_hafs.ttf, which lacks GSUB/GPOS rules for U+06DD + digits).
+private val AyahMarkerFontFamily = FontFamily(
+    Font(R.font.amiri_quran, weight = FontWeight.Normal)
+)
+
 private fun buildMushafVerseAnnotatedString(
     text: String,
     markerColor: Color,
@@ -638,6 +653,7 @@ private fun buildMushafVerseAnnotatedString(
         withStyle(
             SpanStyle(
                 color = markerColor,
+                fontFamily = AyahMarkerFontFamily,
                 background = if (isHighlightedAyah) highlightBgColor else Color.Unspecified
             )
         ) {
