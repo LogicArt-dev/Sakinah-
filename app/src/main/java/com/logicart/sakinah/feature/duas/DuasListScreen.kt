@@ -242,6 +242,18 @@ fun DuasListScreen(
                                         )
                                     }
 
+                                    val contextLine = if (isArabic) dua.contextAr else dua.contextEn.ifBlank { dua.contextAr }
+                                    if (contextLine.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = contextLine,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = tokens.textSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
                                     Spacer(modifier = Modifier.height(10.dp))
 
                                     CompositionLocalProvider(

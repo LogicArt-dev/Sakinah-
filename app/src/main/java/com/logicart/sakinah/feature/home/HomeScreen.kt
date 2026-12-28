@@ -1,5 +1,6 @@
 package com.logicart.sakinah.feature.home
 
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.WbTwilight
@@ -64,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -80,6 +84,9 @@ import androidx.navigation.NavHostController
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.CairoFamily
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.design.TajawalFamily
+import com.logicart.sakinah.core.knowledge.KnowledgeLoader
+import com.logicart.sakinah.core.knowledge.SukunLoader
 import com.logicart.sakinah.core.occasions.Occasion
 import com.logicart.sakinah.core.prayer.NextPrayerData
 import com.logicart.sakinah.core.prayer.PrayerName
@@ -94,6 +101,7 @@ import com.logicart.sakinah.core.ui.rememberBreathingAlpha
 import com.logicart.sakinah.core.ui.rememberPulseScale
 import com.logicart.sakinah.core.utils.AllahName
 import com.logicart.sakinah.core.utils.IslamicDateHelper
+import com.logicart.sakinah.navigation.ROUTE_KNOWLEDGE_HUB
 import com.logicart.sakinah.navigation.ROUTE_RUQYAH
 import com.logicart.sakinah.navigation.ROUTE_TASBIH
 import com.logicart.sakinah.navigation.SakinahDestination
@@ -120,9 +128,13 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val tokens = SakinahThemeExt.tokens
+    val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val currentLocale = configuration.locales[0] ?: Locale.getDefault()
     val isArabic = currentLocale.language.startsWith("ar", ignoreCase = true)
+    val totalKnowledgeCount = remember(context) { KnowledgeLoader.totalKnowledgeCount(context) }
+    val dayOfYear = state.now.toLocalDate().dayOfYear
+    val dailySukun = remember(context, dayOfYear) { SukunLoader.dailyEntry(context, dayOfYear) }
 
     val shortcuts = remember(navController, tokens) {
         val navigateTab: (String) -> Unit = { route ->
@@ -291,6 +303,30 @@ fun HomeScreen(
             item {
                 StaggeredFadeIn(index = 2) {
                     QuickShortcutsSection(shortcuts = shortcuts)
+                }
+            }
+
+            // ═══ SECTION 3A: KNOWLEDGE HUB CARD ═══
+            item {
+                StaggeredFadeIn(index = 3) {
+                    HomeKnowledgeHubCard(
+                        itemCount = totalKnowledgeCount,
+                        onOpenHub = { navController.navigate(ROUTE_KNOWLEDGE_HUB) }
+                    )
+                }
+            }
+
+            // ═══ SECTION 3B: DAILY SUKUN CARD ═══
+            dailySukun?.let { sukun ->
+                item {
+                    StaggeredFadeIn(index = 3) {
+                        HomeSukunDailyCard(
+                            titleAr = sukun.titleAr,
+                            excerptAr = sukun.excerptAr,
+                            categoryAr = sukun.categoryAr,
+                            onClick = { navController.navigate("sukun_detail/${Uri.encode(sukun.id)}") }
+                        )
+                    }
                 }
             }
 
@@ -988,6 +1024,172 @@ private fun QuickShortcutsSection(shortcuts: List<HomeShortcut>) {
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeKnowledgeHubCard(
+    itemCount: Int,
+    onOpenHub: () -> Unit
+) {
+    val tokens = SakinahThemeExt.tokens
+    SakinahCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+            .testTag("home_knowledge_hub_card"),
+        showPattern = true,
+        patternColor = tokens.accentViolet,
+        patternAlpha = if (tokens.isArtMode) 0.08f else 0.04f,
+        accentBorderColor = tokens.accentViolet.copy(alpha = 0.45f),
+        onClick = onOpenHub
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SakinahIconBadge(
+                icon = Icons.Outlined.AutoStories,
+                tint = tokens.accentViolet,
+                size = 46.dp,
+                iconSize = 22.dp
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.knowledge_hub_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.textPrimary
+                    )
+                    if (itemCount > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = tokens.accentViolet.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.knowledge_count_items, itemCount),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = tokens.accentViolet,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = stringResource(R.string.knowledge_hub_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = tokens.accentPrimary.copy(alpha = 0.15f)
+            ) {
+                Text(
+                    text = stringResource(R.string.home_knowledge_hub_cta),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.accentPrimary,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeSukunDailyCard(
+    titleAr: String,
+    excerptAr: String,
+    categoryAr: String,
+    onClick: () -> Unit
+) {
+    val tokens = SakinahThemeExt.tokens
+    SakinahCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .testTag("home_sukun_daily_card"),
+        showPattern = false,
+        accentBorderColor = tokens.accentLime.copy(alpha = 0.48f),
+        onClick = onClick
+    ) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SakinahIconBadge(
+                    icon = Icons.Outlined.SelfImprovement,
+                    tint = tokens.accentLime,
+                    size = 44.dp,
+                    iconSize = 22.dp
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sukun_daily_title),
+                            fontFamily = CairoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = tokens.accentLime
+                        )
+                        if (categoryAr.isNotBlank()) {
+                            Text(
+                                text = categoryAr,
+                                fontFamily = TajawalFamily,
+                                fontSize = 11.sp,
+                                color = tokens.textSecondary
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = titleAr,
+                        fontFamily = CairoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = tokens.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (excerptAr.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = excerptAr,
+                            fontFamily = TajawalFamily,
+                            fontSize = 13.sp,
+                            color = tokens.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = stringResource(R.string.sukun_read_cta),
+                    tint = tokens.accentLime
+                )
             }
         }
     }

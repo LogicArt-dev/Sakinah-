@@ -177,4 +177,12 @@ object PreferenceKeys {
 
     // Phase 38: Pre-Prayer non-repeating content rotation indices
     val PRE_PRAYER_LAST_INDICES_JSON = stringPreferencesKey("pre_prayer_last_indices_json")
+
+    // Phase 46: Knowledge System journey progress (JSON map of journeyId -> completed day numbers)
+    val JOURNEY_PROGRESS_PREFIX = stringPreferencesKey("journey_progress")
+
+    // Phase 47: Daily Sukun advice notification (default OFF at 09:00)
+    val SUKUN_DAILY_NOTIF_ENABLED = booleanPreferencesKey("sukun_daily_notif_enabled")
+    val SUKUN_DAILY_NOTIF_HOUR = intPreferencesKey("sukun_daily_notif_hour")
+    val SUKUN_DAILY_NOTIF_MINUTE = intPreferencesKey("sukun_daily_notif_minute")
 }

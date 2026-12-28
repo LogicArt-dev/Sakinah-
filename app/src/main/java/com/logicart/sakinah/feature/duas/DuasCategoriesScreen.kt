@@ -27,8 +27,11 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.outlined.Healing
+import androidx.compose.material.icons.outlined.Mosque
+import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -419,6 +422,8 @@ fun DuasCategoriesScreen(
 internal fun duaCategoryAccent(categoryId: String, tokens: SakinahColors): Color =
     when (categoryId) {
         "quranic_duas" -> tokens.accentGold
+        "quran_duas_by_juz" -> tokens.accentCyan
+        "prophets_duas" -> tokens.accentGold
         "morning_evening" -> tokens.accentWarm
         "sleep_wakeup" -> tokens.accentViolet
         "istikhara" -> tokens.accentCyan
@@ -428,12 +433,18 @@ internal fun duaCategoryAccent(categoryId: String, tokens: SakinahColors): Color
         "provision_blessing" -> tokens.accentGold
         "forgiveness_repentance" -> tokens.accentCyan
         "various_duas" -> tokens.accentMagenta
+        "mosque_duas" -> tokens.accentCyan
+        "food_drink_duas" -> tokens.accentWarm
+        "gathering_protection_duas" -> tokens.accentViolet
+        "prayer_duas" -> tokens.accentGold
         else -> tokens.accentPrimary
     }
 
 internal fun duaCategoryIcon(categoryId: String): ImageVector =
     when (categoryId) {
         "quranic_duas" -> Icons.AutoMirrored.Outlined.MenuBook
+        "quran_duas_by_juz" -> Icons.AutoMirrored.Outlined.MenuBook
+        "prophets_duas" -> Icons.AutoMirrored.Outlined.MenuBook
         "morning_evening" -> Icons.Outlined.WbTwilight
         "sleep_wakeup" -> Icons.Outlined.Bedtime
         "istikhara" -> Icons.AutoMirrored.Outlined.HelpOutline
@@ -443,5 +454,9 @@ internal fun duaCategoryIcon(categoryId: String): ImageVector =
         "provision_blessing" -> Icons.Outlined.Savings
         "forgiveness_repentance" -> Icons.Outlined.AutoAwesome
         "various_duas" -> Icons.Outlined.FavoriteBorder
+        "mosque_duas" -> Icons.Outlined.Mosque
+        "food_drink_duas" -> Icons.Outlined.Restaurant
+        "gathering_protection_duas" -> Icons.Outlined.Shield
+        "prayer_duas" -> Icons.AutoMirrored.Outlined.MenuBook
         else -> Icons.Outlined.FavoriteBorder
     }

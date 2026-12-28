@@ -1,5 +1,6 @@
 package com.logicart.sakinah.main
 
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.compose.setContent
@@ -35,7 +36,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -54,6 +57,7 @@ import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.SakinahTheme
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.design.ThemeMode
+import com.logicart.sakinah.core.notifications.SukunDailyNotifier
 import com.logicart.sakinah.core.security.AppLockState
 import com.logicart.sakinah.core.security.BiometricAuthManager
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
@@ -76,6 +80,7 @@ class MainActivity : AppCompatActivity() {
     lateinit var appLockState: AppLockState
 
     private var isPromptShowing: Boolean = false
+    private var pendingNavRoute by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -84,6 +89,7 @@ class MainActivity : AppCompatActivity() {
                 mainViewModel.biometricEnabled.value == null
         }
         super.onCreate(savedInstanceState)
+        pendingNavRoute = intent?.getStringExtra(SukunDailyNotifier.EXTRA_NAVIGATE_ROUTE)
         NextPrayerWidgetProvider.requestUpdate(this)
         enableEdgeToEdge()
         setContent {
@@ -169,6 +175,15 @@ class MainActivity : AppCompatActivity() {
                             val navController = rememberNavController()
                             val navBackStackEntry by navController.currentBackStackEntryAsState()
                             val currentRoute = navBackStackEntry?.destination?.route
+                            val targetDeepLink = pendingNavRoute
+                            LaunchedEffect(targetDeepLink) {
+                                if (!targetDeepLink.isNullOrBlank()) {
+                                    navController.navigate(targetDeepLink) {
+                                        launchSingleTop = true
+                                    }
+                                    pendingNavRoute = null
+                                }
+                            }
                             val showBottomBar = currentRoute?.startsWith("athkar_detail") != true &&
                                 currentRoute?.startsWith("quran_surah") != true &&
                                 currentRoute?.startsWith("quran_page") != true &&
@@ -182,7 +197,15 @@ class MainActivity : AppCompatActivity() {
                                 currentRoute?.startsWith("islamic_info") != true &&
                                 currentRoute?.startsWith("duas") != true &&
                                 currentRoute?.startsWith("dua_detail") != true &&
-                                currentRoute?.startsWith("history") != true
+                                currentRoute?.startsWith("history") != true &&
+                                currentRoute?.startsWith("knowledge_hub") != true &&
+                                currentRoute?.startsWith("tadabbur_") != true &&
+                                currentRoute?.startsWith("tahqiq_") != true &&
+                                currentRoute?.startsWith("journey_") != true &&
+                                currentRoute?.startsWith("waqfa_") != true &&
+                                currentRoute?.startsWith("knowledge_card") != true &&
+                                currentRoute?.startsWith("sukun_list") != true &&
+                                currentRoute?.startsWith("sukun_detail") != true
 
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
@@ -205,6 +228,15 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val route = intent.getStringExtra(SukunDailyNotifier.EXTRA_NAVIGATE_ROUTE)
+        if (!route.isNullOrBlank()) {
+            pendingNavRoute = route
         }
     }
 

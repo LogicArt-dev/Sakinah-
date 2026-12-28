@@ -170,6 +170,7 @@ fun HistoryArticlesScreen(
                     itemsIndexed(cat.articles, key = { _, art -> art.id }) { index, article ->
                         val title = if (isArabic) article.titleAr else article.titleEn
                         val era = if (isArabic) article.eraAr else article.eraEn
+                        val country = if (isArabic) article.countryAr else article.countryEn.ifBlank { article.countryAr }
                         val body = if (isArabic) article.bodyAr else article.bodyEn.ifBlank { article.bodyAr }
                         val preview = if (body.length > 100) body.take(100).trimEnd() + "…" else body
 
@@ -209,22 +210,43 @@ fun HistoryArticlesScreen(
                                         )
                                     }
 
-                                    if (era.isNotBlank()) {
+                                    if (era.isNotBlank() || country.isNotBlank()) {
                                         Spacer(modifier = Modifier.height(8.dp))
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = accent.copy(alpha = 0.16f)
-                                        ) {
-                                            Text(
-                                                text = era,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = accent,
-                                                modifier = Modifier.padding(
-                                                    horizontal = 10.dp,
-                                                    vertical = 3.dp
-                                                )
-                                            )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (era.isNotBlank()) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = accent.copy(alpha = 0.16f)
+                                                ) {
+                                                    Text(
+                                                        text = era,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = accent,
+                                                        modifier = Modifier.padding(
+                                                            horizontal = 10.dp,
+                                                            vertical = 3.dp
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                            if (country.isNotBlank()) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = tokens.accentGold.copy(alpha = 0.16f)
+                                                ) {
+                                                    Text(
+                                                        text = country,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = tokens.accentGold,
+                                                        modifier = Modifier.padding(
+                                                            horizontal = 10.dp,
+                                                            vertical = 3.dp
+                                                        )
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
 

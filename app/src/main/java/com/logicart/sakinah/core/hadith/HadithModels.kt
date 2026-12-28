@@ -60,7 +60,9 @@ data class SahihHadith(
     val id: Int,
     val number: Int,
     val book: Int = 0,
-    val arabic: String
+    val arabic: String,
+    val grade: String = "",
+    @SerialName("grade_source") val gradeSource: String = ""
 )
 
 @Serializable

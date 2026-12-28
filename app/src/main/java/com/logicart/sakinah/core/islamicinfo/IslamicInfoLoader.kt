@@ -31,4 +31,7 @@ object IslamicInfoLoader {
         val article = category.articles.firstOrNull { it.id == articleId } ?: return null
         return category to article
     }
+
+    fun findCategoryForArticle(context: Context, articleId: String): String? =
+        loadAll(context).firstOrNull { cat -> cat.articles.any { it.id == articleId } }?.id
 }

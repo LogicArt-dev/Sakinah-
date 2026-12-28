@@ -20,6 +20,7 @@ import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
 import com.logicart.sakinah.core.notifications.RamadanScheduler
 import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
+import com.logicart.sakinah.core.notifications.SukunDailyScheduler
 import com.logicart.sakinah.core.notifications.VoluntaryFastingScheduler
 import com.logicart.sakinah.core.prayer.AsrMadhab
 import com.logicart.sakinah.core.prayer.PrayerMethod
@@ -50,6 +51,7 @@ class SettingsViewModel @Inject constructor(
     private val alarmScheduler: PrayerAlarmScheduler,
     private val focusModeScheduler: FocusModeScheduler,
     private val dailyDhikrScheduler: DailyDhikrScheduler,
+    private val sukunDailyScheduler: SukunDailyScheduler,
     private val salawatRandomScheduler: SalawatRandomScheduler,
     private val preparationReminderScheduler: PreparationReminderScheduler,
     private val ramadanScheduler: RamadanScheduler,
@@ -118,6 +120,15 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, 8)
 
     val dailyDhikrMinute: StateFlow<Int> = settingsRepository.dailyDhikrMinute
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val sukunDailyNotifEnabled: StateFlow<Boolean> = settingsRepository.sukunDailyNotifEnabled
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val sukunDailyNotifHour: StateFlow<Int> = settingsRepository.sukunDailyNotifHour
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 9)
+
+    val sukunDailyNotifMinute: StateFlow<Int> = settingsRepository.sukunDailyNotifMinute
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     // Salawat Interval Reminders
@@ -310,6 +321,20 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setDailyDhikrTime(hour, minute)
             dailyDhikrScheduler.rescheduleAll()
+        }
+    }
+
+    fun setSukunDailyNotifEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setSukunDailyNotifEnabled(enabled)
+            sukunDailyScheduler.rescheduleAll()
+        }
+    }
+
+    fun setSukunDailyNotifTime(hour: Int, minute: Int) {
+        viewModelScope.launch {
+            settingsRepository.setSukunDailyNotifTime(hour, minute)
+            sukunDailyScheduler.rescheduleAll()
         }
     }
 

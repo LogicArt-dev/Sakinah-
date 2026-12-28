@@ -24,9 +24,23 @@ import com.logicart.sakinah.feature.history.HistoryArticlesScreen
 import com.logicart.sakinah.feature.history.HistoryCategoriesScreen
 import com.logicart.sakinah.feature.history.HistoryDetailScreen
 import com.logicart.sakinah.feature.home.HomeScreen
+import com.logicart.sakinah.core.islamicinfo.IslamicInfoLoader
+import com.logicart.sakinah.core.knowledge.KnowledgeSearchItem
 import com.logicart.sakinah.feature.islamicinfo.IslamicInfoArticlesScreen
 import com.logicart.sakinah.feature.islamicinfo.IslamicInfoCategoriesScreen
 import com.logicart.sakinah.feature.islamicinfo.IslamicInfoDetailScreen
+import com.logicart.sakinah.feature.knowledge.JourneyDayScreen
+import com.logicart.sakinah.feature.knowledge.JourneyDetailScreen
+import com.logicart.sakinah.feature.knowledge.JourneyListScreen
+import com.logicart.sakinah.feature.knowledge.KnowledgeCardScreen
+import com.logicart.sakinah.feature.knowledge.KnowledgeHubScreen
+import com.logicart.sakinah.feature.knowledge.SukunDetailScreen
+import com.logicart.sakinah.feature.knowledge.SukunListScreen
+import com.logicart.sakinah.feature.knowledge.TadabburDetailScreen
+import com.logicart.sakinah.feature.knowledge.TadabburListScreen
+import com.logicart.sakinah.feature.knowledge.TahqiqDetailScreen
+import com.logicart.sakinah.feature.knowledge.TahqiqListScreen
+import com.logicart.sakinah.feature.knowledge.WaqfaDetailScreen
 import com.logicart.sakinah.feature.qibla.QiblaScreen
 import com.logicart.sakinah.feature.ruqyah.RuqyahPlayerScreen
 import com.logicart.sakinah.feature.quran.QuranBookmarksScreen
@@ -71,13 +85,59 @@ const val ROUTE_PRAYER_SETTINGS = "prayer_settings/{prayerName}"
 const val ROUTE_RAMADAN_IMSAKIYYA = "ramadan_imsakiyya"
 const val ROUTE_HADITH_BUKHARI = "hadith_bukhari"
 const val ROUTE_HADITH_MUSLIM = "hadith_muslim"
+const val ROUTE_HADITH_ABUDAWUD = "hadith_abudawud"
+const val ROUTE_HADITH_TIRMIDHI = "hadith_tirmidhi"
+const val ROUTE_HADITH_NASAI = "hadith_nasai"
+const val ROUTE_HADITH_IBNMAJAH = "hadith_ibnmajah"
 const val ROUTE_TASBIH = "tasbih"
 const val ROUTE_FRIDAY_SETTINGS = "friday_settings"
 const val ROUTE_VOLUNTARY_FASTING = "voluntary_fasting"
 const val ROUTE_RUQYAH = "ruqyah"
+const val ROUTE_KNOWLEDGE_HUB = "knowledge_hub"
+const val ROUTE_TADABBUR_LIST = "tadabbur_list"
+const val ROUTE_TADABBUR_DETAIL = "tadabbur_detail/{id}"
+const val ROUTE_TAHQIQ_LIST = "tahqiq_list"
+const val ROUTE_TAHQIQ_DETAIL = "tahqiq_detail/{id}"
+const val ROUTE_JOURNEY_LIST = "journey_list"
+const val ROUTE_JOURNEY_DETAIL = "journey_detail/{id}"
+const val ROUTE_JOURNEY_DAY = "journey_day/{journeyId}/{dayNumber}"
+const val ROUTE_WAQFA_DETAIL = "waqfa_detail/{id}"
+const val ROUTE_KNOWLEDGE_CARD = "knowledge_card/{type}/{id}"
+const val ROUTE_SUKUN_LIST = "sukun_list"
+const val ROUTE_SUKUN_DETAIL = "sukun_detail/{id}"
 
 @Composable
 fun SakinahNavHost(navController: NavHostController) {
+    val openKnowledgeItem: (KnowledgeSearchItem) -> Unit = { item ->
+        when (item) {
+            is KnowledgeSearchItem.TadabburMatch ->
+                navController.navigate("tadabbur_detail/${Uri.encode(item.entry.id)}")
+            is KnowledgeSearchItem.TahqiqMatch ->
+                navController.navigate("tahqiq_detail/${Uri.encode(item.entry.id)}")
+            is KnowledgeSearchItem.SukunMatch ->
+                navController.navigate("sukun_detail/${Uri.encode(item.entry.id)}")
+            is KnowledgeSearchItem.JourneyMatch ->
+                navController.navigate("journey_detail/${Uri.encode(item.entry.id)}")
+            is KnowledgeSearchItem.WaqfaMatch ->
+                navController.navigate("waqfa_detail/${Uri.encode(item.entry.id)}")
+        }
+    }
+    val openKnowledgeTarget: (String, String) -> Unit = { type, id ->
+        when (type.lowercase()) {
+            "tadabbur" -> navController.navigate("tadabbur_detail/${Uri.encode(id)}")
+            "tahqiq" -> navController.navigate("tahqiq_detail/${Uri.encode(id)}")
+            "sukun" -> navController.navigate("sukun_detail/${Uri.encode(id)}")
+            "islamic_info" -> {
+                val categoryId = IslamicInfoLoader.findCategoryForArticle(navController.context, id)
+                if (!categoryId.isNullOrBlank()) {
+                    navController.navigate(
+                        "islamic_info_article/${Uri.encode(categoryId)}/${Uri.encode(id)}"
+                    )
+                }
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = SakinahDestination.HOME.route
@@ -143,6 +203,9 @@ fun SakinahNavHost(navController: NavHostController) {
                         popUpTo(ROUTE_QURAN_SURAH) { inclusive = true }
                         launchSingleTop = true
                     }
+                },
+                onOpenTadabbur = { tadabburId ->
+                    navController.navigate("tadabbur_detail/${Uri.encode(tadabburId)}")
                 }
             )
         }
@@ -241,7 +304,11 @@ fun SakinahNavHost(navController: NavHostController) {
                 onOpenQudsi = { navController.navigate(ROUTE_HADITH_QUDSI) },
                 onOpenRiyad = { navController.navigate(ROUTE_HADITH_RIYAD) },
                 onOpenBukhari = { navController.navigate(ROUTE_HADITH_BUKHARI) },
-                onOpenMuslim = { navController.navigate(ROUTE_HADITH_MUSLIM) }
+                onOpenMuslim = { navController.navigate(ROUTE_HADITH_MUSLIM) },
+                onOpenAbuDawud = { navController.navigate(ROUTE_HADITH_ABUDAWUD) },
+                onOpenTirmidhi = { navController.navigate(ROUTE_HADITH_TIRMIDHI) },
+                onOpenNasai = { navController.navigate(ROUTE_HADITH_NASAI) },
+                onOpenIbnMajah = { navController.navigate(ROUTE_HADITH_IBNMAJAH) }
             )
         }
         composable(ROUTE_HADITH_BUKHARI) {
@@ -259,6 +326,42 @@ fun SakinahNavHost(navController: NavHostController) {
                 onBack = { navController.popBackStack() },
                 onOpenHadith = { id ->
                     navController.navigate("hadith_detail/muslim/$id")
+                }
+            )
+        }
+        composable(ROUTE_HADITH_ABUDAWUD) {
+            SahihCollectionScreen(
+                source = "abudawud",
+                onBack = { navController.popBackStack() },
+                onOpenHadith = { id ->
+                    navController.navigate("hadith_detail/abudawud/$id")
+                }
+            )
+        }
+        composable(ROUTE_HADITH_TIRMIDHI) {
+            SahihCollectionScreen(
+                source = "tirmidhi",
+                onBack = { navController.popBackStack() },
+                onOpenHadith = { id ->
+                    navController.navigate("hadith_detail/tirmidhi/$id")
+                }
+            )
+        }
+        composable(ROUTE_HADITH_NASAI) {
+            SahihCollectionScreen(
+                source = "nasai",
+                onBack = { navController.popBackStack() },
+                onOpenHadith = { id ->
+                    navController.navigate("hadith_detail/nasai/$id")
+                }
+            )
+        }
+        composable(ROUTE_HADITH_IBNMAJAH) {
+            SahihCollectionScreen(
+                source = "ibnmajah",
+                onBack = { navController.popBackStack() },
+                onOpenHadith = { id ->
+                    navController.navigate("hadith_detail/ibnmajah/$id")
                 }
             )
         }
@@ -473,6 +576,169 @@ fun SakinahNavHost(navController: NavHostController) {
         }
         composable(ROUTE_RUQYAH) {
             RuqyahPlayerScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(ROUTE_KNOWLEDGE_HUB) {
+            KnowledgeHubScreen(
+                onBack = { navController.popBackStack() },
+                onOpenTadabburList = { navController.navigate(ROUTE_TADABBUR_LIST) },
+                onOpenTadabburDetail = { id ->
+                    navController.navigate("tadabbur_detail/${Uri.encode(id)}")
+                },
+                onOpenTahqiqList = { navController.navigate(ROUTE_TAHQIQ_LIST) },
+                onOpenTahqiqDetail = { id ->
+                    navController.navigate("tahqiq_detail/${Uri.encode(id)}")
+                },
+                onOpenJourneyList = { navController.navigate(ROUTE_JOURNEY_LIST) },
+                onOpenJourneyDetail = { id ->
+                    navController.navigate("journey_detail/${Uri.encode(id)}")
+                },
+                onOpenSukunList = { navController.navigate(ROUTE_SUKUN_LIST) },
+                onOpenSukunDetail = { id ->
+                    navController.navigate("sukun_detail/${Uri.encode(id)}")
+                },
+                onOpenWaqfa = { id ->
+                    navController.navigate("waqfa_detail/${Uri.encode(id)}")
+                }
+            )
+        }
+        composable(ROUTE_TADABBUR_LIST) {
+            TadabburListScreen(
+                onBack = { navController.popBackStack() },
+                onOpenTadabbur = { id ->
+                    navController.navigate("tadabbur_detail/${Uri.encode(id)}")
+                }
+            )
+        }
+        composable(
+            route = ROUTE_TADABBUR_DETAIL,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val id = Uri.decode(backStackEntry.arguments?.getString("id").orEmpty())
+            TadabburDetailScreen(
+                id = id,
+                onBack = { navController.popBackStack() },
+                onShareCard = { cardId ->
+                    navController.navigate("knowledge_card/tadabbur/${Uri.encode(cardId)}")
+                },
+                onReadInQuran = { surahNum ->
+                    navController.navigate("quran_surah/$surahNum?ayah=1")
+                },
+                onOpenRelated = openKnowledgeItem
+            )
+        }
+        composable(ROUTE_TAHQIQ_LIST) {
+            TahqiqListScreen(
+                onBack = { navController.popBackStack() },
+                onOpenTahqiq = { id ->
+                    navController.navigate("tahqiq_detail/${Uri.encode(id)}")
+                }
+            )
+        }
+        composable(
+            route = ROUTE_TAHQIQ_DETAIL,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val id = Uri.decode(backStackEntry.arguments?.getString("id").orEmpty())
+            TahqiqDetailScreen(
+                id = id,
+                onBack = { navController.popBackStack() },
+                onShareCard = { cardId ->
+                    navController.navigate("knowledge_card/tahqiq/${Uri.encode(cardId)}")
+                },
+                onOpenRelated = openKnowledgeItem
+            )
+        }
+        composable(ROUTE_SUKUN_LIST) {
+            SukunListScreen(
+                onBack = { navController.popBackStack() },
+                onOpenSukun = { id ->
+                    navController.navigate("sukun_detail/${Uri.encode(id)}")
+                }
+            )
+        }
+        composable(
+            route = ROUTE_SUKUN_DETAIL,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val id = Uri.decode(backStackEntry.arguments?.getString("id").orEmpty())
+            SukunDetailScreen(
+                id = id,
+                onBack = { navController.popBackStack() },
+                onShareCard = { cardId ->
+                    navController.navigate("knowledge_card/sukun/${Uri.encode(cardId)}")
+                },
+                onOpenRelated = openKnowledgeItem
+            )
+        }
+        composable(ROUTE_JOURNEY_LIST) {
+            JourneyListScreen(
+                onBack = { navController.popBackStack() },
+                onOpenJourney = { id ->
+                    navController.navigate("journey_detail/${Uri.encode(id)}")
+                }
+            )
+        }
+        composable(
+            route = ROUTE_JOURNEY_DETAIL,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val id = Uri.decode(backStackEntry.arguments?.getString("id").orEmpty())
+            JourneyDetailScreen(
+                id = id,
+                onBack = { navController.popBackStack() },
+                onOpenDay = { journeyId, dayNum ->
+                    navController.navigate("journey_day/${Uri.encode(journeyId)}/$dayNum")
+                }
+            )
+        }
+        composable(
+            route = ROUTE_JOURNEY_DAY,
+            arguments = listOf(
+                navArgument("journeyId") { type = NavType.StringType },
+                navArgument("dayNumber") { type = NavType.IntType }
+            )
+        ) { backStackEntry ->
+            val journeyId = Uri.decode(backStackEntry.arguments?.getString("journeyId").orEmpty())
+            val dayNumber = backStackEntry.arguments?.getInt("dayNumber") ?: 1
+            JourneyDayScreen(
+                journeyId = journeyId,
+                dayNumber = dayNumber,
+                onBack = { navController.popBackStack() },
+                onOpenNextDay = { jId, nextDay ->
+                    navController.navigate("journey_day/${Uri.encode(jId)}/$nextDay")
+                },
+                onOpenTadabbur = { tadabburId ->
+                    navController.navigate("tadabbur_detail/${Uri.encode(tadabburId)}")
+                }
+            )
+        }
+        composable(
+            route = ROUTE_WAQFA_DETAIL,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val id = Uri.decode(backStackEntry.arguments?.getString("id").orEmpty())
+            WaqfaDetailScreen(
+                id = id,
+                onBack = { navController.popBackStack() },
+                onShareCard = { cardId ->
+                    navController.navigate("knowledge_card/waqfa/${Uri.encode(cardId)}")
+                },
+                onOpenTadabbur = { tadabburId ->
+                    navController.navigate("tadabbur_detail/${Uri.encode(tadabburId)}")
+                },
+                onOpenTarget = openKnowledgeTarget
+            )
+        }
+        composable(
+            route = ROUTE_KNOWLEDGE_CARD,
+            arguments = listOf(
+                navArgument("type") { type = NavType.StringType },
+                navArgument("id") { type = NavType.StringType }
+            )
+        ) {
+            KnowledgeCardScreen(
                 onBack = { navController.popBackStack() }
             )
         }

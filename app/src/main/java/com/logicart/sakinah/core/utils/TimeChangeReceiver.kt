@@ -15,6 +15,7 @@ import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
 import com.logicart.sakinah.core.notifications.RamadanScheduler
 import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
+import com.logicart.sakinah.core.notifications.SukunDailyScheduler
 import com.logicart.sakinah.core.notifications.VoluntaryFastingScheduler
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
@@ -36,6 +37,9 @@ class TimeChangeReceiver : BroadcastReceiver() {
 
     @Inject
     lateinit var dailyDhikrScheduler: DailyDhikrScheduler
+
+    @Inject
+    lateinit var sukunDailyScheduler: SukunDailyScheduler
 
     @Inject
     lateinit var salawatRandomScheduler: SalawatRandomScheduler
@@ -80,6 +84,8 @@ class TimeChangeReceiver : BroadcastReceiver() {
                     .onFailure { Timber.w(it, "Failed to reschedule Focus Mode alarms on %s", action) }
                 runCatching { dailyDhikrScheduler.rescheduleAll() }
                     .onFailure { Timber.w(it, "Failed to reschedule Daily Dhikr alarm on %s", action) }
+                runCatching { sukunDailyScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Daily Sukun alarm on %s", action) }
                 runCatching { salawatRandomScheduler.rescheduleAll() }
                     .onFailure { Timber.w(it, "Failed to reschedule Salawat reminder on %s", action) }
                 runCatching { preparationReminderScheduler.rescheduleAll() }

@@ -139,6 +139,12 @@ class SettingsRepository @Inject constructor(
         dataStore.data.map { (it[PreferenceKeys.DAILY_DHIKR_HOUR] ?: 8).coerceIn(0, 23) }
     val dailyDhikrMinute: Flow<Int> =
         dataStore.data.map { (it[PreferenceKeys.DAILY_DHIKR_MINUTE] ?: 0).coerceIn(0, 59) }
+    val sukunDailyNotifEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.SUKUN_DAILY_NOTIF_ENABLED] ?: false }
+    val sukunDailyNotifHour: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.SUKUN_DAILY_NOTIF_HOUR] ?: 9).coerceIn(0, 23) }
+    val sukunDailyNotifMinute: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.SUKUN_DAILY_NOTIF_MINUTE] ?: 0).coerceIn(0, 59) }
 
     // Salawat Interval Reminders
     val salawatRemindersEnabled: Flow<Boolean> =
@@ -799,6 +805,26 @@ class SettingsRepository @Inject constructor(
             hour to minute
         }.first()
 
+    suspend fun isSukunDailyNotifEnabled(): Boolean = sukunDailyNotifEnabled.first()
+
+    suspend fun getSukunDailyNotifTime(): Pair<Int, Int> =
+        dataStore.data.map { prefs ->
+            val hour = (prefs[PreferenceKeys.SUKUN_DAILY_NOTIF_HOUR] ?: 9).coerceIn(0, 23)
+            val minute = (prefs[PreferenceKeys.SUKUN_DAILY_NOTIF_MINUTE] ?: 0).coerceIn(0, 59)
+            hour to minute
+        }.first()
+
+    suspend fun setSukunDailyNotifEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.SUKUN_DAILY_NOTIF_ENABLED] = enabled }
+    }
+
+    suspend fun setSukunDailyNotifTime(hour: Int, minute: Int) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.SUKUN_DAILY_NOTIF_HOUR] = hour.coerceIn(0, 23)
+            prefs[PreferenceKeys.SUKUN_DAILY_NOTIF_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
+
     suspend fun isSalawatRemindersEnabled(): Boolean = salawatRemindersEnabled.first()
     suspend fun getSalawatIntervalMinutes(): Int = salawatIntervalMinutes.first()
     suspend fun getSalawatStartMode(): String = salawatStartMode.first()
@@ -1350,5 +1376,59 @@ class SettingsRepository @Inject constructor(
             )
         }
         return result
+    }
+
+    // Phase 46: Knowledge System Journey Progress
+    fun allJourneyProgressFlow(): Flow<Map<String, Set<Int>>> =
+        dataStore.data.map { prefs -> decodeJourneyProgress(prefs[PreferenceKeys.JOURNEY_PROGRESS_PREFIX]) }
+
+    fun journeyCompletedDaysFlow(journeyId: String): Flow<Set<Int>> =
+        allJourneyProgressFlow().map { it[journeyId].orEmpty() }
+
+    suspend fun getJourneyCompletedDays(journeyId: String): Set<Int> {
+        val raw = dataStore.data.map { it[PreferenceKeys.JOURNEY_PROGRESS_PREFIX] }.first()
+        return decodeJourneyProgress(raw)[journeyId].orEmpty()
+    }
+
+    suspend fun markJourneyDayComplete(journeyId: String, day: Int) {
+        if (journeyId.isBlank() || day < 1) return
+        dataStore.edit { prefs ->
+            val current = decodeJourneyProgress(prefs[PreferenceKeys.JOURNEY_PROGRESS_PREFIX])
+                .mapValues { it.value.toMutableSet() }
+                .toMutableMap()
+            val daySet = current.getOrPut(journeyId) { mutableSetOf() }
+            daySet.add(day)
+            prefs[PreferenceKeys.JOURNEY_PROGRESS_PREFIX] = encodeJourneyProgress(current)
+        }
+    }
+
+    suspend fun resetJourneyProgress(journeyId: String) {
+        if (journeyId.isBlank()) return
+        dataStore.edit { prefs ->
+            val current = decodeJourneyProgress(prefs[PreferenceKeys.JOURNEY_PROGRESS_PREFIX])
+                .mapValues { it.value.toMutableSet() }
+                .toMutableMap()
+            current.remove(journeyId)
+            prefs[PreferenceKeys.JOURNEY_PROGRESS_PREFIX] = encodeJourneyProgress(current)
+        }
+    }
+
+    private fun decodeJourneyProgress(raw: String?): Map<String, Set<Int>> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            json.decodeFromString<Map<String, List<Int>>>(raw)
+                .mapValues { (_, days) -> days.filter { it >= 1 }.toSet() }
+        }.getOrElse { emptyMap() }
+    }
+
+    private fun encodeJourneyProgress(map: Map<String, Set<Int>>): String {
+        val serializable = map.mapValues { (_, days) -> days.sorted() }
+        return json.encodeToString(
+            kotlinx.serialization.builtins.MapSerializer(
+                kotlinx.serialization.serializer<String>(),
+                kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.serializer<Int>())
+            ),
+            serializable
+        )
     }
 }

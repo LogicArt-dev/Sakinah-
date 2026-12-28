@@ -17,6 +17,7 @@ object NotificationChannels {
     const val CHANNEL_ONGOING_PRAYERS = "prayer_ongoing"
     const val CHANNEL_IQAMAH = "prayer_iqamah"
     const val CHANNEL_MEDIA_PLAYBACK = "media_playback"
+    const val CHANNEL_DAILY_SUKUN = "daily_sukun"
 
     fun createAll(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -136,11 +137,22 @@ object NotificationChannels {
             setShowBadge(true)
         }
 
+        val dailySukunChannel = NotificationChannel(
+            CHANNEL_DAILY_SUKUN,
+            "سُكون اليوم",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "نصيحة سُكون اليومية"
+            setSound(null, null)
+            enableVibration(false)
+        }
+
         manager.createNotificationChannels(
             listOf(
                 prayerChannel,
                 preAdhanChannel,
                 dailyDhikrChannel,
+                dailySukunChannel,
                 adhanPlaybackChannel,
                 audioRemindersChannel,
                 adhanFullscreenChannel,

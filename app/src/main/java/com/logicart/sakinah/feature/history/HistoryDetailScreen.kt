@@ -151,6 +151,7 @@ fun HistoryDetailScreen(
             if (data != null) {
                 val (category, article) = data
                 val era = if (isArabic) article.eraAr else article.eraEn
+                val country = if (isArabic) article.countryAr else article.countryEn.ifBlank { article.countryAr }
                 val source = if (isArabic) article.sourceAr else article.sourceEn.ifBlank { article.sourceAr }
 
                 LazyColumn(
@@ -174,21 +175,42 @@ fun HistoryDetailScreen(
                                     .fillMaxWidth()
                                     .padding(20.dp)
                             ) {
-                                if (era.isNotBlank()) {
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = accent.copy(alpha = 0.18f)
-                                    ) {
-                                        Text(
-                                            text = era,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = accent,
-                                            modifier = Modifier.padding(
-                                                horizontal = 12.dp,
-                                                vertical = 4.dp
-                                            )
-                                        )
+                                if (era.isNotBlank() || country.isNotBlank()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (era.isNotBlank()) {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = accent.copy(alpha = 0.18f)
+                                            ) {
+                                                Text(
+                                                    text = era,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = accent,
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 12.dp,
+                                                        vertical = 4.dp
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        if (country.isNotBlank()) {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = tokens.accentGold.copy(alpha = 0.18f)
+                                            ) {
+                                                Text(
+                                                    text = country,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = tokens.accentGold,
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 12.dp,
+                                                        vertical = 4.dp
+                                                    )
+                                                )
+                                            }
+                                        }
                                     }
                                     Spacer(modifier = Modifier.height(12.dp))
                                 }

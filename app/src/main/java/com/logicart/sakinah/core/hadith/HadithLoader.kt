@@ -10,6 +10,10 @@ object HadithLoader {
     @Volatile private var riyadCache: RiyadFile? = null
     @Volatile private var bukhariCache: SahihCollectionFile? = null
     @Volatile private var muslimCache: SahihCollectionFile? = null
+    @Volatile private var abudawudCache: SahihCollectionFile? = null
+    @Volatile private var tirmidhiCache: SahihCollectionFile? = null
+    @Volatile private var nasaiCache: SahihCollectionFile? = null
+    @Volatile private var ibnmajahCache: SahihCollectionFile? = null
 
     fun loadNawawi(context: Context): List<NawawiHadith> {
         nawawiCache?.let { return it }
@@ -97,6 +101,54 @@ object HadithLoader {
                 .bufferedReader().use { it.readText() }
             val parsed = json.decodeFromString<SahihCollectionFile>(text)
             muslimCache = parsed
+            parsed
+        }
+    }
+
+    fun loadAbuDawud(context: Context): SahihCollectionFile {
+        abudawudCache?.let { return it }
+        return synchronized(this) {
+            abudawudCache?.let { return@synchronized it }
+            val text = context.assets.open("hadith/abudawud.json")
+                .bufferedReader().use { it.readText() }
+            val parsed = json.decodeFromString<SahihCollectionFile>(text)
+            abudawudCache = parsed
+            parsed
+        }
+    }
+
+    fun loadTirmidhi(context: Context): SahihCollectionFile {
+        tirmidhiCache?.let { return it }
+        return synchronized(this) {
+            tirmidhiCache?.let { return@synchronized it }
+            val text = context.assets.open("hadith/tirmidhi.json")
+                .bufferedReader().use { it.readText() }
+            val parsed = json.decodeFromString<SahihCollectionFile>(text)
+            tirmidhiCache = parsed
+            parsed
+        }
+    }
+
+    fun loadNasai(context: Context): SahihCollectionFile {
+        nasaiCache?.let { return it }
+        return synchronized(this) {
+            nasaiCache?.let { return@synchronized it }
+            val text = context.assets.open("hadith/nasai.json")
+                .bufferedReader().use { it.readText() }
+            val parsed = json.decodeFromString<SahihCollectionFile>(text)
+            nasaiCache = parsed
+            parsed
+        }
+    }
+
+    fun loadIbnMajah(context: Context): SahihCollectionFile {
+        ibnmajahCache?.let { return it }
+        return synchronized(this) {
+            ibnmajahCache?.let { return@synchronized it }
+            val text = context.assets.open("hadith/ibnmajah.json")
+                .bufferedReader().use { it.readText() }
+            val parsed = json.decodeFromString<SahihCollectionFile>(text)
+            ibnmajahCache = parsed
             parsed
         }
     }

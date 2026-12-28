@@ -64,6 +64,7 @@ class StaticChecksTest {
             "FridayAlarmReceiver",
             "EidTakbeerReceiver",
             "VoluntaryFastingReceiver",
+            "SukunDailyReceiver",
             "NextPrayerWidgetProvider"
         ).forEach { name ->
             assertTrue("Receiver $name missing", manifest.contains(name))
@@ -96,10 +97,18 @@ class StaticChecksTest {
             "assets/hadith/riyad.json",
             "assets/hadith/bukhari.json",
             "assets/hadith/muslim.json",
+            "assets/hadith/abudawud.json",
+            "assets/hadith/tirmidhi.json",
+            "assets/hadith/nasai.json",
+            "assets/hadith/ibnmajah.json",
             "assets/stories/prophets.json",
             "assets/islamic_info/info.json",
             "assets/duas/duas.json",
             "assets/history/history.json",
+            "assets/knowledge/tadabbur_index.json",
+            "assets/knowledge/tahqiq_index.json",
+            "assets/knowledge/waqfa_index.json",
+            "assets/sukun/sukun_index.json",
             "assets/locations/cities.json",
             "assets/video/adhan_tobar.mp4",
             "assets/video/adhan_warda.mp4",
@@ -132,6 +141,10 @@ class StaticChecksTest {
             val f = filePath(rel)
             assertTrue("Missing or empty asset: $rel", f.exists() && f.length() > 1000)
         }
+        assertTrue(
+            "Missing or empty asset: assets/knowledge/journeys_index.json",
+            filePath("assets/knowledge/journeys_index.json").let { it.exists() && it.length() > 100 }
+        )
     }
 
     @Test

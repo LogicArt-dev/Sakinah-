@@ -153,6 +153,9 @@ fun SettingsScreen(
     val dailyDhikrEnabled by viewModel.dailyDhikrEnabled.collectAsStateWithLifecycle()
     val dailyDhikrHour by viewModel.dailyDhikrHour.collectAsStateWithLifecycle()
     val dailyDhikrMinute by viewModel.dailyDhikrMinute.collectAsStateWithLifecycle()
+    val sukunDailyEnabled by viewModel.sukunDailyNotifEnabled.collectAsStateWithLifecycle()
+    val sukunDailyHour by viewModel.sukunDailyNotifHour.collectAsStateWithLifecycle()
+    val sukunDailyMinute by viewModel.sukunDailyNotifMinute.collectAsStateWithLifecycle()
     val salawatRemindersEnabled by viewModel.salawatRemindersEnabled.collectAsStateWithLifecycle()
     val salawatIntervalMinutes by viewModel.salawatIntervalMinutes.collectAsStateWithLifecycle()
     val salawatStartMode by viewModel.salawatStartMode.collectAsStateWithLifecycle()
@@ -182,6 +185,7 @@ fun SettingsScreen(
     val isArabic = isArabicLocale()
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showDhikrTimeDialog by remember { mutableStateOf(false) }
+    var showSukunTimeDialog by remember { mutableStateOf(false) }
     var showReliabilityDialog by remember { mutableStateOf(false) }
     var showSalawatIntervalSheet by remember { mutableStateOf(false) }
     var showSalawatHoursSheet by remember { mutableStateOf(false) }
@@ -267,6 +271,19 @@ fun SettingsScreen(
             viewModel.setDailyDhikrEnabled(true)
         } else {
             viewModel.setDailyDhikrEnabled(false)
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(permissionDeniedMsg)
+            }
+        }
+    }
+
+    val sukunDailyPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setSukunDailyNotifEnabled(true)
+        } else {
+            viewModel.setSukunDailyNotifEnabled(false)
             coroutineScope.launch {
                 snackbarHostState.showSnackbar(permissionDeniedMsg)
             }
@@ -948,6 +965,57 @@ fun SettingsScreen(
                 }
             }
 
+            // Item F: Daily Sukun Advice
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.Spa,
+                    accent = tokens.accentLime,
+                    title = stringResource(R.string.settings_sukun_daily_title),
+                    subtitle = stringResource(R.string.settings_sukun_daily_subtitle),
+                    checked = sukunDailyEnabled,
+                    enabled = true,
+                    showComingSoonBadge = false,
+                    testTag = "settings_sukun_daily_item",
+                    switchTestTag = "settings_sukun_daily_switch",
+                    onCheckedChange = { wantEnabled ->
+                        if (!wantEnabled) {
+                            viewModel.setSukunDailyNotifEnabled(false)
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                viewModel.setSukunDailyNotifEnabled(true)
+                            } else {
+                                sukunDailyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        } else {
+                            viewModel.setSukunDailyNotifEnabled(true)
+                        }
+                    }
+                )
+            }
+            if (sukunDailyEnabled) {
+                item {
+                    val formattedSukunTime = String.format(
+                        Locale.US,
+                        "%02d:%02d",
+                        sukunDailyHour,
+                        sukunDailyMinute
+                    )
+                    SettingsItemRow(
+                        icon = Icons.Outlined.Schedule,
+                        accent = tokens.accentLime,
+                        title = stringResource(R.string.settings_sukun_daily_time),
+                        trailingText = formattedSukunTime,
+                        showChevron = true,
+                        testTag = "settings_sukun_daily_time_item",
+                        onClick = { showSukunTimeDialog = true }
+                    )
+                }
+            }
+
             // Item G: Duha Prayer Reminder
             item {
                 SettingsSwitchRow(
@@ -1155,6 +1223,15 @@ fun SettingsScreen(
             initialMinute = dailyDhikrMinute,
             onConfirm = { hour, minute -> viewModel.setDailyDhikrTime(hour, minute) },
             onDismiss = { showDhikrTimeDialog = false }
+        )
+    }
+
+    if (showSukunTimeDialog) {
+        DailyDhikrTimePickerDialog(
+            initialHour = sukunDailyHour,
+            initialMinute = sukunDailyMinute,
+            onConfirm = { hour, minute -> viewModel.setSukunDailyNotifTime(hour, minute) },
+            onDismiss = { showSukunTimeDialog = false }
         )
     }
 

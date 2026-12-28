@@ -200,6 +200,10 @@ fun DuaDetailScreen(
                         appendLine()
                         appendLine(ref)
                     }
+                    val ctxLine = if (isArabic) dua.contextAr else dua.contextEn.ifBlank { dua.contextAr }
+                    if (ctxLine.isNotBlank()) {
+                        appendLine(ctxLine)
+                    }
                     appendLine()
                     append(shareFooter)
                 }
@@ -310,9 +314,10 @@ fun DuaDetailScreen(
                         }
                     }
 
-                    // Reference Card
+                    // Reference & optional Context Card
                     val displayRef = if (isArabic) dua.referenceAr else dua.referenceEn.ifBlank { dua.referenceAr }
-                    if (displayRef.isNotBlank()) {
+                    val displayContext = if (isArabic) dua.contextAr else dua.contextEn.ifBlank { dua.contextAr }
+                    if (displayRef.isNotBlank() || displayContext.isNotBlank()) {
                         SakinahCard(
                             showPattern = false,
                             accentBorderColor = accent.copy(alpha = 0.4f),
@@ -338,12 +343,22 @@ fun DuaDetailScreen(
                                         fontWeight = FontWeight.Bold,
                                         color = accent
                                     )
-                                    Spacer(modifier = Modifier.height(3.dp))
-                                    Text(
-                                        text = displayRef,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = tokens.textSecondary
-                                    )
+                                    if (displayRef.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(
+                                            text = displayRef,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = tokens.textSecondary
+                                        )
+                                    }
+                                    if (displayContext.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = displayContext,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = tokens.textSecondary
+                                        )
+                                    }
                                 }
                             }
                         }

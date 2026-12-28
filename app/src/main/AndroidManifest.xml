@@ -142,6 +142,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".core.notifications.SukunDailyReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".core.notifications.RamadanAlarmReceiver"
             android:exported="false" />
 

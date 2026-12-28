@@ -22,7 +22,11 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Biotech
 import androidx.compose.material.icons.outlined.Castle
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.MilitaryTech
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Stars
@@ -268,6 +272,9 @@ internal fun historyCategoryAccent(categoryId: String, tokens: SakinahColors): C
         "umayyad_abbasid" -> tokens.accentViolet
         "defensive" -> tokens.accentMagenta
         "civilization" -> tokens.accentLime
+        "national" -> tokens.accentCyan
+        "heroes" -> tokens.accentGold
+        "scholars" -> tokens.accentViolet
         else -> tokens.accentPrimary
     }
 
@@ -279,5 +286,9 @@ internal fun historyCategoryIcon(iconKey: String): ImageVector =
         "shield" -> Icons.Outlined.Shield
         "biotech" -> Icons.Outlined.Biotech
         "science" -> Icons.Outlined.Science
+        "flag" -> Icons.Outlined.Flag
+        "military_tech" -> Icons.Outlined.MilitaryTech
+        "public" -> Icons.Outlined.Public
+        "school" -> Icons.Outlined.School
         else -> Icons.Outlined.History
     }

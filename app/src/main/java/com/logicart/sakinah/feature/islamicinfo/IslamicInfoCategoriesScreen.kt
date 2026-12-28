@@ -22,10 +22,12 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.FamilyRestroom
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.VolunteerActivism
@@ -145,7 +147,7 @@ fun IslamicInfoCategoriesScreen(
 
                 itemsIndexed(categories, key = { _, cat -> cat.id }) { index, category ->
                     val accent = islamicInfoCategoryAccent(category.id, tokens)
-                    val icon = islamicInfoCategoryIcon(category.id)
+                    val icon = islamicInfoCategoryIcon(category.id, category.icon)
                     StaggeredFadeIn(index = index.coerceAtMost(8)) {
                         SakinahCard(
                             showPattern = true,
@@ -239,20 +241,31 @@ internal fun islamicInfoCategoryAccent(categoryId: String, tokens: SakinahColors
         "muslim_character" -> tokens.accentGold
         "quran_info" -> tokens.accentCyan
         "prophet_info" -> tokens.accentViolet
+        "food_drink" -> tokens.accentWarm
+        "family_marriage" -> tokens.accentMagenta
+        "adhkar_info" -> tokens.accentCyan
         else -> tokens.accentPrimary
     }
 
-internal fun islamicInfoCategoryIcon(categoryId: String): ImageVector =
-    when (categoryId) {
-        "pillars_islam" -> Icons.Outlined.AccountBalance
-        "pillars_faith" -> Icons.Outlined.AutoAwesome
-        "purification_wudu" -> Icons.Outlined.WaterDrop
-        "prayer_info" -> Icons.Outlined.Schedule
-        "zakat_info" -> Icons.Outlined.VolunteerActivism
-        "fasting_info" -> Icons.Outlined.NightsStay
-        "hajj_umrah" -> Icons.Outlined.Public
-        "muslim_character" -> Icons.Outlined.FavoriteBorder
-        "quran_info" -> Icons.AutoMirrored.Outlined.MenuBook
-        "prophet_info" -> Icons.Outlined.Verified
-        else -> Icons.Outlined.Info
+internal fun islamicInfoCategoryIcon(categoryId: String, iconName: String = ""): ImageVector =
+    when (iconName.trim().lowercase()) {
+        "restaurant" -> Icons.Outlined.Restaurant
+        "family" -> Icons.Outlined.FamilyRestroom
+        "auto_awesome" -> Icons.Outlined.AutoAwesome
+        else -> when (categoryId) {
+            "pillars_islam" -> Icons.Outlined.AccountBalance
+            "pillars_faith" -> Icons.Outlined.AutoAwesome
+            "purification_wudu" -> Icons.Outlined.WaterDrop
+            "prayer_info" -> Icons.Outlined.Schedule
+            "zakat_info" -> Icons.Outlined.VolunteerActivism
+            "fasting_info" -> Icons.Outlined.NightsStay
+            "hajj_umrah" -> Icons.Outlined.Public
+            "muslim_character" -> Icons.Outlined.FavoriteBorder
+            "quran_info" -> Icons.AutoMirrored.Outlined.MenuBook
+            "prophet_info" -> Icons.Outlined.Verified
+            "food_drink" -> Icons.Outlined.Restaurant
+            "family_marriage" -> Icons.Outlined.FamilyRestroom
+            "adhkar_info" -> Icons.Outlined.AutoAwesome
+            else -> Icons.Outlined.Info
+        }
     }

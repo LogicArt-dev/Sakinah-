@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
@@ -73,18 +74,37 @@ fun SahihCollectionScreen(
 ) {
     val context = LocalContext.current
     val tokens = LocalSakinahColors2.current
-    val accent = if (source == "bukhari") tokens.accentLime else tokens.accentViolet
-    val titleRes = if (source == "bukhari") R.string.hadith_bukhari_title else R.string.hadith_muslim_title
+    val accent = when (source) {
+        "bukhari" -> tokens.accentLime
+        "muslim" -> tokens.accentViolet
+        "abudawud" -> tokens.accentCyan
+        "tirmidhi" -> tokens.accentWarm
+        "nasai" -> tokens.accentMagenta
+        else -> tokens.accentGold
+    }
+    val titleRes = when (source) {
+        "bukhari" -> R.string.hadith_bukhari_title
+        "muslim" -> R.string.hadith_muslim_title
+        "abudawud" -> R.string.hadith_abudawud_title
+        "tirmidhi" -> R.string.hadith_tirmidhi_title
+        "nasai" -> R.string.hadith_nasai_title
+        "ibnmajah" -> R.string.hadith_ibnmajah_title
+        else -> R.string.hadith_muslim_title
+    }
+    val isSunan = source in setOf("abudawud", "tirmidhi", "nasai", "ibnmajah")
 
     var query by remember { mutableStateOf("") }
     var selectedBookId by remember { mutableStateOf<Int?>(null) }
 
     val collectionData by produceState<SahihCollectionFile?>(initialValue = null, source, context) {
         value = withContext(Dispatchers.IO) {
-            if (source == "bukhari") {
-                HadithLoader.loadBukhari(context)
-            } else {
-                HadithLoader.loadMuslim(context)
+            when (source) {
+                "bukhari" -> HadithLoader.loadBukhari(context)
+                "abudawud" -> HadithLoader.loadAbuDawud(context)
+                "tirmidhi" -> HadithLoader.loadTirmidhi(context)
+                "nasai" -> HadithLoader.loadNasai(context)
+                "ibnmajah" -> HadithLoader.loadIbnMajah(context)
+                else -> HadithLoader.loadMuslim(context)
             }
         }
     }
@@ -266,6 +286,39 @@ fun SahihCollectionScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        if (isSunan) {
+                            item(key = "sunan_disclaimer") {
+                                SakinahCard(
+                                    accentBorderColor = tokens.accentWarm.copy(alpha = 0.45f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("sunan_disclaimer_card")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(14.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Info,
+                                            contentDescription = null,
+                                            tint = tokens.accentWarm,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                R.string.hadith_sunan_disclaimer,
+                                                stringResource(titleRes)
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = tokens.textSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (filteredHadiths.isEmpty()) {
                             item(key = "no_results") {
                                 Column(
@@ -332,6 +385,32 @@ fun SahihCollectionScreen(
                                                 )
                                             } else {
                                                 Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                            if (hadith.grade.isNotBlank()) {
+                                                val gLow = hadith.grade.lowercase()
+                                                val gColor = when {
+                                                    "mawdu" in gLow || "fabricated" in gLow || "batil" in gLow ->
+                                                        MaterialTheme.colorScheme.error
+                                                    "daif" in gLow || "weak" in gLow ->
+                                                        tokens.accentWarm
+                                                    "sahih" in gLow || "hasan" in gLow ->
+                                                        tokens.accentSuccess
+                                                    else -> tokens.textSecondary
+                                                }
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = gColor.copy(alpha = 0.16f)
+                                                ) {
+                                                    Text(
+                                                        text = hadith.grade,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = gColor,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                    )
+                                                }
                                             }
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,

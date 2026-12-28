@@ -261,6 +261,29 @@ fun ShareCardCaptureHost(
     onCaptureError: (String) -> Unit,
     captureKey: Any = "default"
 ) {
+    OffscreenSquareCaptureHost(
+        captureKey = captureKey,
+        onCapture = onCapture,
+        onCaptureError = onCaptureError
+    ) {
+        ShareCard(
+            ayahText = ayahText,
+            surahNameAr = surahNameAr,
+            ayahNumber = ayahNumber
+        )
+    }
+}
+
+/**
+ * Reusable off-screen 1080×1080 capture host (Density 1f, fontScale 1f) backed by GraphicsLayer.
+ */
+@Composable
+fun OffscreenSquareCaptureHost(
+    captureKey: Any = "default",
+    onCapture: (Bitmap) -> Unit,
+    onCaptureError: (String) -> Unit,
+    content: @Composable () -> Unit
+) {
     val graphicsLayer = rememberGraphicsLayer()
 
     // Force 1f density and fontScale so 1080.dp renders at exact 1080×1080 pixels
@@ -286,11 +309,7 @@ fun ShareCardCaptureHost(
                     drawLayer(graphicsLayer)
                 }
         ) {
-            ShareCard(
-                ayahText = ayahText,
-                surahNameAr = surahNameAr,
-                ayahNumber = ayahNumber
-            )
+            content()
         }
     }
 
@@ -333,15 +352,22 @@ suspend fun saveShareBitmapToCache(
     bitmap: Bitmap,
     surahNumber: Int,
     ayahNumber: Int
+): Uri? = saveShareBitmapToCache(context, bitmap, "ayah_${surahNumber}_${ayahNumber}")
+
+suspend fun saveShareBitmapToCache(
+    context: Context,
+    bitmap: Bitmap,
+    filePrefix: String
 ): Uri? = withContext(Dispatchers.IO) {
     try {
+        val sanitized = filePrefix.replace(Regex("[^A-Za-z0-9_-]"), "_")
         val shareDir = File(context.cacheDir, "share_images").apply { mkdirs() }
         val cutoff = System.currentTimeMillis() - CACHE_MAX_AGE_MS
         shareDir.listFiles()?.forEach { file ->
             if (file.lastModified() < cutoff) file.delete()
         }
 
-        val file = File(shareDir, "ayah_${surahNumber}_${ayahNumber}_${System.currentTimeMillis()}.png")
+        val file = File(shareDir, "${sanitized}_${System.currentTimeMillis()}.png")
         FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
@@ -365,9 +391,16 @@ suspend fun saveShareBitmapToGallery(
     bitmap: Bitmap,
     surahNumber: Int,
     ayahNumber: Int
+): Boolean = saveShareBitmapToGallery(context, bitmap, "sakinah_ayah_${surahNumber}_${ayahNumber}")
+
+suspend fun saveShareBitmapToGallery(
+    context: Context,
+    bitmap: Bitmap,
+    filePrefix: String
 ): Boolean = withContext(Dispatchers.IO) {
     try {
-        val fileName = "sakinah_ayah_${surahNumber}_${ayahNumber}_${System.currentTimeMillis()}.png"
+        val sanitized = filePrefix.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        val fileName = "${sanitized}_${System.currentTimeMillis()}.png"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
             val values = ContentValues().apply {

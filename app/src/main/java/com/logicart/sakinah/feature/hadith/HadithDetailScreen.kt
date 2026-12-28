@@ -63,7 +63,10 @@ private data class HadithDetailData(
     val narrator: String = "",
     val chapterTitle: String = "",
     val arabicText: String,
-    val englishText: String
+    val englishText: String,
+    val grade: String = "",
+    val gradeSource: String = "",
+    val isSunan: Boolean = false
 )
 
 private sealed interface HadithDetailUiState {
@@ -178,6 +181,41 @@ fun HadithDetailScreen(
                             chapterTitle = chapter?.titleEn.orEmpty(),
                             arabicText = h.arabic,
                             englishText = ""
+                        )
+                    }
+                }
+                "abudawud", "tirmidhi", "nasai", "ibnmajah" -> {
+                    val file = when (source) {
+                        "abudawud" -> HadithLoader.loadAbuDawud(context)
+                        "tirmidhi" -> HadithLoader.loadTirmidhi(context)
+                        "nasai" -> HadithLoader.loadNasai(context)
+                        else -> HadithLoader.loadIbnMajah(context)
+                    }
+                    val sourceStringRes = when (source) {
+                        "abudawud" -> R.string.hadith_source_abudawud
+                        "tirmidhi" -> R.string.hadith_source_tirmidhi
+                        "nasai" -> R.string.hadith_source_nasai
+                        else -> R.string.hadith_source_ibnmajah
+                    }
+                    val collectionLabel = context.getString(sourceStringRes)
+                    val found = file.hadiths.firstOrNull { it.id == hadithId }
+                        ?: file.hadiths.firstOrNull { it.number == hadithId }
+                    found?.let { h ->
+                        val chapter = file.chapters.firstOrNull { it.id == h.book }
+                        HadithDetailData(
+                            number = h.number,
+                            collection = collectionLabel,
+                            reference = if (isArabic) {
+                                "$collectionLabel - حديث ${h.number}"
+                            } else {
+                                "$collectionLabel - Hadith #${h.number}"
+                            },
+                            chapterTitle = chapter?.titleEn.orEmpty(),
+                            arabicText = h.arabic,
+                            englishText = "",
+                            grade = h.grade,
+                            gradeSource = h.gradeSource,
+                            isSunan = true
                         )
                     }
                 }
@@ -329,6 +367,47 @@ fun HadithDetailScreen(
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                                             )
                                         }
+                                    }
+                                    if (detail.grade.isNotBlank()) {
+                                        val gLow = detail.grade.lowercase()
+                                        val gradeColor = when {
+                                            "mawdu" in gLow || "fabricated" in gLow || "batil" in gLow ->
+                                                MaterialTheme.colorScheme.error
+                                            "daif" in gLow || "weak" in gLow ->
+                                                tokens.accentWarm
+                                            "sahih" in gLow || "hasan" in gLow ->
+                                                tokens.accentSuccess
+                                            else -> tokens.textSecondary
+                                        }
+                                        val gradeText = if (detail.gradeSource.isNotBlank()) {
+                                            stringResource(
+                                                R.string.hadith_grade_with_source,
+                                                detail.grade,
+                                                detail.gradeSource
+                                            )
+                                        } else {
+                                            stringResource(R.string.hadith_grade_label, detail.grade)
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = gradeColor.copy(alpha = 0.16f),
+                                            modifier = Modifier.testTag("hadith_grade_chip")
+                                        ) {
+                                            Text(
+                                                text = gradeText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = gradeColor,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    } else if (detail.isSunan) {
+                                        Text(
+                                            text = stringResource(R.string.hadith_grade_unverified),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = tokens.textSecondary,
+                                            modifier = Modifier.testTag("hadith_grade_unverified_note")
+                                        )
                                     }
                                 }
                             }

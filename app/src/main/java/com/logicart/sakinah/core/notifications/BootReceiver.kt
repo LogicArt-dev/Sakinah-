@@ -26,6 +26,9 @@ class BootReceiver : BroadcastReceiver() {
     lateinit var dailyDhikrScheduler: DailyDhikrScheduler
 
     @Inject
+    lateinit var sukunDailyScheduler: SukunDailyScheduler
+
+    @Inject
     lateinit var salawatRandomScheduler: SalawatRandomScheduler
 
     @Inject
@@ -74,6 +77,8 @@ class BootReceiver : BroadcastReceiver() {
                     .onFailure { Timber.w(it, "Failed to reschedule Focus Mode alarms on %s", action) }
                 runCatching { dailyDhikrScheduler.rescheduleAll() }
                     .onFailure { Timber.w(it, "Failed to reschedule Daily Dhikr alarm on %s", action) }
+                runCatching { sukunDailyScheduler.rescheduleAll() }
+                    .onFailure { Timber.w(it, "Failed to reschedule Daily Sukun alarm on %s", action) }
                 runCatching { salawatRandomScheduler.rescheduleAll() }
                     .onFailure { Timber.w(it, "Failed to reschedule Salawat reminder on %s", action) }
                 runCatching { preparationReminderScheduler.rescheduleAll() }

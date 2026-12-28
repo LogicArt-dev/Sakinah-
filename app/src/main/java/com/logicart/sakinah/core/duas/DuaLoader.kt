@@ -48,12 +48,15 @@ object DuaLoader {
             dua.titleEn.contains(query, ignoreCase = true) ||
             dua.arabic.contains(query, ignoreCase = true) ||
             dua.transliteration.contains(query, ignoreCase = true) ||
-            dua.translationEn.contains(query, ignoreCase = true)
+            dua.translationEn.contains(query, ignoreCase = true) ||
+            dua.contextAr.contains(query, ignoreCase = true) ||
+            dua.contextEn.contains(query, ignoreCase = true)
         ) {
             return true
         }
         return stripDiacritics(dua.arabic).contains(normalizedQuery, ignoreCase = true) ||
-            stripDiacritics(dua.titleAr).contains(normalizedQuery, ignoreCase = true)
+            stripDiacritics(dua.titleAr).contains(normalizedQuery, ignoreCase = true) ||
+            stripDiacritics(dua.contextAr).contains(normalizedQuery, ignoreCase = true)
     }
 
     private fun stripDiacritics(text: String): String =

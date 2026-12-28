@@ -60,7 +60,11 @@ private data class HadithCounts(
     val qudsi: Int = 40,
     val riyad: Int = 1896,
     val bukhari: Int = 7580,
-    val muslim: Int = 7360
+    val muslim: Int = 7360,
+    val abudawud: Int = 5272,
+    val tirmidhi: Int = 3924,
+    val nasai: Int = 5679,
+    val ibnmajah: Int = 4338
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,7 +75,11 @@ fun HadithListScreen(
     onOpenQudsi: () -> Unit,
     onOpenRiyad: () -> Unit,
     onOpenBukhari: () -> Unit = {},
-    onOpenMuslim: () -> Unit = {}
+    onOpenMuslim: () -> Unit = {},
+    onOpenAbuDawud: () -> Unit = {},
+    onOpenTirmidhi: () -> Unit = {},
+    onOpenNasai: () -> Unit = {},
+    onOpenIbnMajah: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val tokens = LocalSakinahColors2.current
@@ -83,7 +91,11 @@ fun HadithListScreen(
                 qudsi = HadithLoader.loadQudsi(context).size,
                 riyad = HadithLoader.loadRiyad(context).hadiths.size,
                 bukhari = HadithLoader.loadBukhari(context).hadiths.size,
-                muslim = HadithLoader.loadMuslim(context).hadiths.size
+                muslim = HadithLoader.loadMuslim(context).hadiths.size,
+                abudawud = HadithLoader.loadAbuDawud(context).hadiths.size,
+                tirmidhi = HadithLoader.loadTirmidhi(context).hadiths.size,
+                nasai = HadithLoader.loadNasai(context).hadiths.size,
+                ibnmajah = HadithLoader.loadIbnMajah(context).hadiths.size
             )
         }
     }
@@ -232,6 +244,78 @@ fun HadithListScreen(
                     }
                 }
 
+                // CARD 6: Sunan Abi Dawud
+                item(key = "abudawud_card") {
+                    StaggeredFadeIn(index = 5) {
+                        CollectionCard(
+                            title = stringResource(R.string.hadith_abudawud_title),
+                            subtitle = stringResource(R.string.hadith_abudawud_subtitle),
+                            countText = String.format("%,d", counts.abudawud),
+                            gradedBadgeText = stringResource(R.string.hadith_sunan_graded_badge),
+                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            accent = tokens.accentCyan,
+                            featured = false,
+                            badgeSize = 54.dp,
+                            onClick = onOpenAbuDawud,
+                            testTag = "hadith_abudawud_card"
+                        )
+                    }
+                }
+
+                // CARD 7: Jami' at-Tirmidhi
+                item(key = "tirmidhi_card") {
+                    StaggeredFadeIn(index = 6) {
+                        CollectionCard(
+                            title = stringResource(R.string.hadith_tirmidhi_title),
+                            subtitle = stringResource(R.string.hadith_tirmidhi_subtitle),
+                            countText = String.format("%,d", counts.tirmidhi),
+                            gradedBadgeText = stringResource(R.string.hadith_sunan_graded_badge),
+                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            accent = tokens.accentWarm,
+                            featured = false,
+                            badgeSize = 54.dp,
+                            onClick = onOpenTirmidhi,
+                            testTag = "hadith_tirmidhi_card"
+                        )
+                    }
+                }
+
+                // CARD 8: Sunan an-Nasa'i
+                item(key = "nasai_card") {
+                    StaggeredFadeIn(index = 7) {
+                        CollectionCard(
+                            title = stringResource(R.string.hadith_nasai_title),
+                            subtitle = stringResource(R.string.hadith_nasai_subtitle),
+                            countText = String.format("%,d", counts.nasai),
+                            gradedBadgeText = stringResource(R.string.hadith_sunan_graded_badge),
+                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            accent = tokens.accentMagenta,
+                            featured = false,
+                            badgeSize = 54.dp,
+                            onClick = onOpenNasai,
+                            testTag = "hadith_nasai_card"
+                        )
+                    }
+                }
+
+                // CARD 9: Sunan Ibn Majah
+                item(key = "ibnmajah_card") {
+                    StaggeredFadeIn(index = 8) {
+                        CollectionCard(
+                            title = stringResource(R.string.hadith_ibnmajah_title),
+                            subtitle = stringResource(R.string.hadith_ibnmajah_subtitle),
+                            countText = String.format("%,d", counts.ibnmajah),
+                            gradedBadgeText = stringResource(R.string.hadith_sunan_graded_badge),
+                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            accent = tokens.accentGold,
+                            featured = false,
+                            badgeSize = 54.dp,
+                            onClick = onOpenIbnMajah,
+                            testTag = "hadith_ibnmajah_card"
+                        )
+                    }
+                }
+
                 item(key = "bottom_space") {
                     Spacer(modifier = Modifier.height(16.dp))
                 }
@@ -245,6 +329,7 @@ private fun CollectionCard(
     title: String,
     subtitle: String,
     countText: String,
+    gradedBadgeText: String? = null,
     icon: ImageVector,
     accent: Color,
     featured: Boolean,
@@ -304,17 +389,36 @@ private fun CollectionCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = accent.copy(alpha = 0.18f)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = countText,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = accent,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = accent.copy(alpha = 0.18f)
+                    ) {
+                        Text(
+                            text = countText,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = accent,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                    if (!gradedBadgeText.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = tokens.accentSuccess.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = gradedBadgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tokens.accentSuccess,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))

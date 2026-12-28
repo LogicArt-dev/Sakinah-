@@ -28,5 +28,7 @@ data class Dua(
     val transliteration: String = "",
     @SerialName("translation_en") val translationEn: String = "",
     @SerialName("reference_ar") val referenceAr: String = "",
-    @SerialName("reference_en") val referenceEn: String = ""
+    @SerialName("reference_en") val referenceEn: String = "",
+    @SerialName("context_ar") val contextAr: String = "",
+    @SerialName("context_en") val contextEn: String = ""
 )

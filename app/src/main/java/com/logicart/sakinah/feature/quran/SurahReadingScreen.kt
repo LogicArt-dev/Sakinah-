@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -105,8 +106,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import com.logicart.sakinah.core.design.CairoFamily
 import com.logicart.sakinah.core.design.QuranFontFamily
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.knowledge.KnowledgeLoader
+import com.logicart.sakinah.core.knowledge.Waqfa
 import com.logicart.sakinah.core.quran.MemorizationProgressLogic
 import com.logicart.sakinah.core.quran.NightModeHelper
 import com.logicart.sakinah.core.quran.PageMetadataLoader
@@ -115,6 +119,7 @@ import com.logicart.sakinah.core.quran.QuranFontChoice
 import com.logicart.sakinah.core.quran.QuranReadingMode
 import com.logicart.sakinah.core.quran.QuranSurah
 import com.logicart.sakinah.core.quran.WordSpacing
+import com.logicart.sakinah.core.ui.SakinahCard
 import com.logicart.sakinah.core.ui.SakinahPatternBackground
 import com.logicart.sakinah.core.ui.SakinahSectionDivider
 import com.logicart.sakinah.core.utils.ArabicNumerals
@@ -130,6 +135,7 @@ fun SurahReadingScreen(
     onNavigateToShareImage: (Int, Int) -> Unit,
     onSwitchToPageView: (Int) -> Unit = {},
     onOpenSurahAyah: (Int, Int) -> Unit = { _, _ -> },
+    onOpenTadabbur: (String) -> Unit = {},
     viewModel: SurahReadingViewModel = hiltViewModel()
 ) {
     val contentState by viewModel.contentState.collectAsStateWithLifecycle()
@@ -199,6 +205,12 @@ fun SurahReadingScreen(
             keys = readingPrefs.memorizedAyahKeys,
             surahNumber = viewModel.surahNumber
         )
+    }
+    val surahTadabburs = remember(context, viewModel.surahNumber) {
+        KnowledgeLoader.tadabbursForSurah(context, viewModel.surahNumber)
+    }
+    val surahEndWaqfa = remember(context, viewModel.surahNumber) {
+        KnowledgeLoader.waqfaForSurah(context, viewModel.surahNumber)
     }
 
     Scaffold(
@@ -513,6 +525,9 @@ fun SurahReadingScreen(
                                 revealedAyahs = revealedAyahs,
                                 highlightedReviewAyah = highlightedReviewAyah,
                                 jumpRequest = jumpRequest,
+                                endWaqfa = surahEndWaqfa,
+                                linkedTadabburId = surahTadabburs.firstOrNull()?.id,
+                                onOpenTadabbur = onOpenTadabbur,
                                 onToggleFullscreen = { isFullscreen = !isFullscreen },
                                 onToggleRevealAyah = { ayahNum ->
                                     revealedAyahs = if (ayahNum in revealedAyahs) {
@@ -609,6 +624,28 @@ fun SurahReadingScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(text = stringResource(R.string.quran_recitation_review_title))
                     }
+                    val firstTadabbur = surahTadabburs.firstOrNull()
+                    if (firstTadabbur != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = {
+                                showOptionsSheet = false
+                                onOpenTadabbur(firstTadabbur.id)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("quran_surah_tadabbur_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoStories,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(text = stringResource(R.string.quran_surah_tadabbur_action))
+                        }
+                    }
                 }
             }
         }
@@ -686,6 +723,9 @@ private fun SurahReadingContent(
     revealedAyahs: Set<Int>,
     highlightedReviewAyah: Int?,
     jumpRequest: Pair<Int, Long>?,
+    endWaqfa: Waqfa? = null,
+    linkedTadabburId: String? = null,
+    onOpenTadabbur: (String) -> Unit = {},
     onToggleFullscreen: () -> Unit,
     onToggleRevealAyah: (Int) -> Unit,
     onToggleMemorized: (Int) -> Unit,
@@ -841,6 +881,80 @@ private fun SurahReadingContent(
                             color = colors.outline.copy(alpha = 0.45f),
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
+                    }
+                }
+
+                val targetTadabburId = endWaqfa?.fullTadabburId ?: linkedTadabburId
+                if (endWaqfa != null || targetTadabburId != null) {
+                    item(key = "end_of_surah_waqfa") {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            SakinahCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 18.dp)
+                                    .testTag("quran_end_waqfa_card"),
+                                showPattern = true,
+                                patternColor = tokens.accentMagenta,
+                                patternAlpha = if (tokens.isArtMode) 0.08f else 0.04f,
+                                accentBorderColor = tokens.accentMagenta.copy(alpha = 0.45f)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.PauseCircle,
+                                            contentDescription = null,
+                                            tint = tokens.accentMagenta,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = stringResource(R.string.quran_end_waqfa_title),
+                                            fontFamily = CairoFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp,
+                                            color = tokens.accentMagenta
+                                        )
+                                    }
+                                    if (endWaqfa != null) {
+                                        Text(
+                                            text = endWaqfa.shortTextAr,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            lineHeight = 24.sp,
+                                            color = tokens.textPrimary
+                                        )
+                                        if (endWaqfa.refAr.isNotBlank()) {
+                                            Text(
+                                                text = endWaqfa.refAr,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = tokens.textSecondary
+                                            )
+                                        }
+                                    }
+                                    if (!targetTadabburId.isNullOrBlank()) {
+                                        OutlinedButton(
+                                            onClick = { onOpenTadabbur(targetTadabburId) },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("quran_end_waqfa_tadabbur_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.AutoStories,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(text = stringResource(R.string.waqfa_read_full_tadabbur))
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
