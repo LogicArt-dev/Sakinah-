@@ -28,12 +28,23 @@ object ShortAudioPlayer {
     private var activeCompletion: (() -> Unit)? = null
 
     fun hasAsset(context: Context, assetPath: String): Boolean {
+        if (assetPath == "audio/iftar_cannon.mp3" &&
+            com.logicart.sakinah.core.packs.PackStorage
+                .packFile(context, com.logicart.sakinah.core.packs.PackIds.IFTAR_CANNON, assetPath) != null
+        ) {
+            return true
+        }
         return runCatching {
             context.assets.open(assetPath).use { true }
         }.getOrDefault(false)
     }
 
     fun copyAssetToCache(context: Context, assetPath: String, cacheName: String): File? {
+        if (assetPath == "audio/iftar_cannon.mp3") {
+            com.logicart.sakinah.core.packs.PackStorage
+                .packFile(context, com.logicart.sakinah.core.packs.PackIds.IFTAR_CANNON, assetPath)
+                ?.let { packFile -> return packFile }
+        }
         val safeName = cacheName.ifBlank { assetPath.substringAfterLast('/') }
         val cacheDir = File(context.cacheDir, CACHE_SUBDIR)
         if (!cacheDir.exists() && !cacheDir.mkdirs()) {
@@ -103,6 +114,7 @@ object ShortAudioPlayer {
         fun finishSession() {
             if (!completedFlag.compareAndSet(false, true)) return
             synchronized(lock) {
+                VolumeKeySync.getShared(appContext).stop()
                 activeTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
                 activeTimeoutRunnable = null
                 val playerToRelease = activePlayer
@@ -130,10 +142,14 @@ object ShortAudioPlayer {
         }
 
         return try {
-            val attrs = AudioAttributes.Builder()
-                .setUsage(usage)
-                .setContentType(contentType)
-                .build()
+            AudioOutputRouter.normalizeAudioMode(appContext)
+            val forceMedia = (usage == AudioAttributes.USAGE_MEDIA)
+            val attrs = AudioOutputRouter.buildAttributes(
+                context = appContext,
+                contentType = contentType,
+                forceMedia = forceMedia
+            )
+            val effectiveUsage = attrs.usage
             val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
                 if (change == AudioManager.AUDIOFOCUS_LOSS ||
                     change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
@@ -147,18 +163,17 @@ object ShortAudioPlayer {
                 coordinator.requestAudioFocus(
                     kind = AudioKind.SHORT_REMINDER,
                     owner = SakinahAudioCoordinator.OWNER_SHORT_PLAYER,
-                    usageOverride = usage,
+                    usageOverride = effectiveUsage,
                     contentTypeOverride = contentType,
                     listener = focusListener
                 )
             } else {
-                focusRequest = requestTransientFocus(appContext, attrs, usage, focusListener)
+                focusRequest = requestTransientFocus(appContext, attrs, effectiveUsage, focusListener)
             }
             newPlayer = MediaPlayer().apply {
                 setAudioAttributes(attrs)
                 setWakeMode(appContext, PowerManager.PARTIAL_WAKE_LOCK)
                 isLooping = false
-                setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
                 setOnCompletionListener {
                     Timber.d("ShortAudioPlayer completed: %s", assetPath)
                     finishSession()
@@ -169,6 +184,7 @@ object ShortAudioPlayer {
                     true
                 }
                 setDataSource(cachedFile.absolutePath)
+                AudioOutputRouter.applyRouting(appContext, this)
                 prepare()
             }
 
@@ -184,13 +200,21 @@ object ShortAudioPlayer {
                 activeCompletion = { finishSession() }
             }
 
+            if (effectiveUsage == AudioAttributes.USAGE_ALARM) {
+                VolumeKeySync.getShared(appContext).start()
+            } else {
+                VolumeKeySync.getShared(appContext).stop()
+            }
+
             mainHandler.postDelayed(timeoutRunnable, SAFETY_TIMEOUT_MS)
             newPlayer.start()
-            Timber.d("ShortAudioPlayer started: %s (%d ms)", assetPath, newPlayer.duration)
+            newPlayer.setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
+            Timber.d("ShortAudioPlayer started: %s (%d ms, usage=%d)", assetPath, newPlayer.duration, effectiveUsage)
             true
         } catch (err: Exception) {
             Timber.w(err, "ShortAudioPlayer failed for %s", assetPath)
             completedFlag.set(true)
+            VolumeKeySync.getShared(appContext).stop()
             synchronized(lock) {
                 activeTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
                 activeTimeoutRunnable = null
@@ -215,6 +239,7 @@ object ShortAudioPlayer {
     }
 
     private fun stopActiveLocked(appContext: Context) {
+        VolumeKeySync.getShared(appContext).stop()
         activeTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
         activeTimeoutRunnable = null
         val prevCompletion = activeCompletion

@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.LocalSakinahColors2
 import com.logicart.sakinah.core.hadith.HadithLoader
+import com.logicart.sakinah.core.packs.ui.rememberPackManager
 import com.logicart.sakinah.core.ui.SakinahCard
 import com.logicart.sakinah.core.ui.SakinahIconBadge
 import com.logicart.sakinah.core.ui.SakinahSectionDivider
@@ -67,6 +69,13 @@ private data class HadithCounts(
     val ibnmajah: Int = 4338
 )
 
+private data class HadithAvailability(
+    val riyad: Boolean = false,
+    val bukhari: Boolean = false,
+    val muslim: Boolean = false,
+    val sunan: Boolean = false
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HadithListScreen(
@@ -83,19 +92,36 @@ fun HadithListScreen(
 ) {
     val context = LocalContext.current
     val tokens = LocalSakinahColors2.current
+    val packManager = rememberPackManager()
+    val packTick = packManager?.packChangedTick?.collectAsState()?.value ?: 0L
 
-    val counts by produceState(initialValue = HadithCounts(), key1 = context) {
+    val availability by produceState(
+        initialValue = HadithAvailability(),
+        key1 = context,
+        key2 = packTick
+    ) {
+        value = withContext(Dispatchers.IO) {
+            HadithAvailability(
+                riyad = HadithLoader.isSourceAvailable(context, "riyad"),
+                bukhari = HadithLoader.isSourceAvailable(context, "bukhari"),
+                muslim = HadithLoader.isSourceAvailable(context, "muslim"),
+                sunan = HadithLoader.isSourceAvailable(context, "abudawud")
+            )
+        }
+    }
+
+    val counts by produceState(initialValue = HadithCounts(), key1 = context, key2 = packTick) {
         value = withContext(Dispatchers.IO) {
             HadithCounts(
                 nawawi = HadithLoader.loadNawawi(context).size,
                 qudsi = HadithLoader.loadQudsi(context).size,
-                riyad = HadithLoader.loadRiyad(context).hadiths.size,
-                bukhari = HadithLoader.loadBukhari(context).hadiths.size,
-                muslim = HadithLoader.loadMuslim(context).hadiths.size,
-                abudawud = HadithLoader.loadAbuDawud(context).hadiths.size,
-                tirmidhi = HadithLoader.loadTirmidhi(context).hadiths.size,
-                nasai = HadithLoader.loadNasai(context).hadiths.size,
-                ibnmajah = HadithLoader.loadIbnMajah(context).hadiths.size
+                riyad = HadithLoader.loadRiyad(context)?.hadiths?.size ?: 1896,
+                bukhari = HadithLoader.loadBukhari(context)?.hadiths?.size ?: 7580,
+                muslim = HadithLoader.loadMuslim(context)?.hadiths?.size ?: 7360,
+                abudawud = HadithLoader.loadAbuDawud(context)?.hadiths?.size ?: 5272,
+                tirmidhi = HadithLoader.loadTirmidhi(context)?.hadiths?.size ?: 3924,
+                nasai = HadithLoader.loadNasai(context)?.hadiths?.size ?: 5679,
+                ibnmajah = HadithLoader.loadIbnMajah(context)?.hadiths?.size ?: 4338
             )
         }
     }
@@ -200,6 +226,7 @@ fun HadithListScreen(
                             title = stringResource(R.string.hadith_riyad_title),
                             subtitle = stringResource(R.string.hadith_riyad_subtitle),
                             countText = String.format("%,d", counts.riyad),
+                            needsDownload = !availability.riyad,
                             icon = Icons.AutoMirrored.Outlined.MenuBook,
                             accent = tokens.accentGold,
                             featured = true,
@@ -217,6 +244,7 @@ fun HadithListScreen(
                             title = stringResource(R.string.hadith_bukhari_title),
                             subtitle = stringResource(R.string.hadith_bukhari_subtitle),
                             countText = String.format("%,d", counts.bukhari),
+                            needsDownload = !availability.bukhari,
                             icon = Icons.AutoMirrored.Outlined.MenuBook,
                             accent = tokens.accentLime,
                             featured = false,
@@ -234,6 +262,7 @@ fun HadithListScreen(
                             title = stringResource(R.string.hadith_muslim_title),
                             subtitle = stringResource(R.string.hadith_muslim_subtitle),
                             countText = String.format("%,d", counts.muslim),
+                            needsDownload = !availability.muslim,
                             icon = Icons.AutoMirrored.Outlined.MenuBook,
                             accent = tokens.accentViolet,
                             featured = false,
@@ -252,6 +281,7 @@ fun HadithListScreen(
                             subtitle = stringResource(R.string.hadith_abudawud_subtitle),
                             countText = String.format("%,d", counts.abudawud),
                             gradedBadgeText = stringResource(R.string.hadith_sunan_graded_badge),
+                            needsDownload = !availability.sunan,
                             icon = Icons.AutoMirrored.Outlined.MenuBook,
                             accent = tokens.accentCyan,
                             featured = false,
@@ -270,6 +300,7 @@ fun HadithListScreen(
                             subtitle = stringResource(R.string.hadith_tirmidhi_subtitle),
                             countText = String.format("%,d", counts.tirmidhi),
                             gradedBadgeText = stringResource(R.string.hadith_sunan_graded_badge),
+                            needsDownload = !availability.sunan,
                             icon = Icons.AutoMirrored.Outlined.MenuBook,
                             accent = tokens.accentWarm,
                             featured = false,
@@ -288,6 +319,7 @@ fun HadithListScreen(
                             subtitle = stringResource(R.string.hadith_nasai_subtitle),
                             countText = String.format("%,d", counts.nasai),
                             gradedBadgeText = stringResource(R.string.hadith_sunan_graded_badge),
+                            needsDownload = !availability.sunan,
                             icon = Icons.AutoMirrored.Outlined.MenuBook,
                             accent = tokens.accentMagenta,
                             featured = false,
@@ -306,6 +338,7 @@ fun HadithListScreen(
                             subtitle = stringResource(R.string.hadith_ibnmajah_subtitle),
                             countText = String.format("%,d", counts.ibnmajah),
                             gradedBadgeText = stringResource(R.string.hadith_sunan_graded_badge),
+                            needsDownload = !availability.sunan,
                             icon = Icons.AutoMirrored.Outlined.MenuBook,
                             accent = tokens.accentGold,
                             featured = false,
@@ -330,6 +363,7 @@ private fun CollectionCard(
     subtitle: String,
     countText: String,
     gradedBadgeText: String? = null,
+    needsDownload: Boolean = false,
     icon: ImageVector,
     accent: Color,
     featured: Boolean,
@@ -415,6 +449,20 @@ private fun CollectionCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = tokens.accentSuccess,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    if (needsDownload) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = tokens.accentWarm.copy(alpha = 0.18f)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.pack_badge_needs_download),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tokens.accentWarm,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }

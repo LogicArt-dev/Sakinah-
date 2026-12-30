@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Mosque
@@ -205,5 +206,6 @@ private fun String.toAthkarIcon(): ImageVector = when (this) {
     "flight" -> Icons.Outlined.Flight
     "healing" -> Icons.Outlined.Healing
     "auto_awesome" -> Icons.Outlined.AutoAwesome
+    "favorite_border" -> Icons.Outlined.FavoriteBorder
     else -> Icons.Outlined.Star
 }

@@ -14,10 +14,15 @@ import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
+import androidx.work.ExistingWorkPolicy
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.PostPrayerDuaReceiver
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
+import com.logicart.sakinah.core.packs.PackIds
+import com.logicart.sakinah.core.packs.PackManager
+import com.logicart.sakinah.core.packs.PackState
+import com.logicart.sakinah.core.packs.ResolvedPackMeta
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,6 +33,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,7 +47,8 @@ class PerPrayerSettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val alarmScheduler: PrayerAlarmScheduler,
     private val preparationReminderScheduler: PreparationReminderScheduler,
-    private val focusModeScheduler: FocusModeScheduler
+    private val focusModeScheduler: FocusModeScheduler,
+    private val packManager: PackManager
 ) : ViewModel() {
 
     val prayer: PrayerName = savedStateHandle.get<String>("prayerName")
@@ -58,8 +65,40 @@ class PerPrayerSettingsViewModel @Inject constructor(
 
     val playbackState: StateFlow<AdhanPlaybackState> = AdhanPlayerService.playbackState
 
-    val muezzinAvailability: Map<String, Boolean> = MuezzinRegistry.ALL.associate { muezzin ->
-        muezzin.id to MuezzinRegistry.isAvailable(appContext, muezzin)
+    val extraAdhanPackState: StateFlow<PackState> = packManager.states
+        .map { it[PackIds.ADHAN_EXTRA] ?: PackState.NotInstalled }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PackState.NotInstalled)
+
+    val extraAdhanPackMeta: ResolvedPackMeta?
+        get() = packManager.resolveMeta(PackIds.ADHAN_EXTRA)
+
+    val muezzinAvailability: StateFlow<Map<String, Boolean>> = packManager.packChangedTick
+        .map {
+            MuezzinRegistry.ALL.associate { muezzin ->
+                muezzin.id to MuezzinRegistry.isAvailable(appContext, muezzin)
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = MuezzinRegistry.ALL.associate { muezzin ->
+                muezzin.id to MuezzinRegistry.isAvailable(appContext, muezzin)
+            }
+        )
+
+    fun downloadExtraAdhanPack() {
+        viewModelScope.launch {
+            val wifiOnly = settingsRepository.isPackWifiOnly()
+            packManager.enqueueDownload(
+                packId = PackIds.ADHAN_EXTRA,
+                wifiOnly = wifiOnly,
+                existingPolicy = ExistingWorkPolicy.REPLACE
+            )
+        }
+    }
+
+    fun cancelExtraAdhanDownload() {
+        packManager.cancelDownload(PackIds.ADHAN_EXTRA)
     }
 
     val isDuaAudioAvailable: Boolean =
@@ -161,14 +200,14 @@ class PerPrayerSettingsViewModel @Inject constructor(
 
     fun selectMuezzin(muezzinId: String) {
         val resolved = MuezzinRegistry.byId(muezzinId).id
-        if (muezzinAvailability[resolved] != true) return
+        if (muezzinAvailability.value[resolved] != true) return
         updateSettings { it.copy(muezzinId = resolved, source = PerPrayerSettings.SOURCE_BUNDLED) }
         startPlayback(muezzinId = resolved, previewMode = true)
     }
 
     fun playFullMuezzin(muezzinId: String) {
         val resolved = MuezzinRegistry.byId(muezzinId).id
-        if (muezzinAvailability[resolved] != true) return
+        if (muezzinAvailability.value[resolved] != true) return
         updateSettings { it.copy(muezzinId = resolved, source = PerPrayerSettings.SOURCE_BUNDLED) }
         startPlayback(muezzinId = resolved, previewMode = false)
     }

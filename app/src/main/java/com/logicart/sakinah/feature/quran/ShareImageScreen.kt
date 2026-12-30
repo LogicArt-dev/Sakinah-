@@ -52,6 +52,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.share.GenericShareCardCaptureHost
 import com.logicart.sakinah.core.share.ShareCardCaptureHost
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,17 +112,35 @@ fun ShareImageScreen(
                 .padding(padding)
         ) {
             // Off-screen 1080×1080 renderer placed outside visible bounds
-            val surah = state.surah
-            val ayah = state.ayah
-            if (surah != null && ayah != null && state.capturedBitmap == null) {
-                ShareCardCaptureHost(
-                    ayahText = ayah.text,
-                    surahNameAr = surah.name,
-                    ayahNumber = ayah.number,
-                    onCapture = { bitmap -> viewModel.onCapture(bitmap) },
-                    onCaptureError = { viewModel.onCaptureError() },
-                    captureKey = "${surah.number}_${ayah.number}"
-                )
+            if (state.capturedBitmap == null && !state.isLoadingData && !state.hasError) {
+                when (state.kind) {
+                    ShareImageKind.AYAH -> {
+                        val surah = state.surah
+                        val ayah = state.ayah
+                        if (surah != null && ayah != null) {
+                            ShareCardCaptureHost(
+                                ayahText = ayah.text,
+                                surahNameAr = surah.name,
+                                ayahNumber = ayah.number,
+                                onCapture = { bitmap -> viewModel.onCapture(bitmap) },
+                                onCaptureError = { viewModel.onCaptureError() },
+                                captureKey = state.captureKey
+                            )
+                        }
+                    }
+                    ShareImageKind.HADITH, ShareImageKind.DHIKR -> {
+                        if (state.genericMainText.isNotBlank()) {
+                            GenericShareCardCaptureHost(
+                                mainText = state.genericMainText,
+                                subtitleText = state.genericSubtitle,
+                                badgeText = state.genericBadge,
+                                onCapture = { bitmap -> viewModel.onCapture(bitmap) },
+                                onCaptureError = { viewModel.onCaptureError() },
+                                captureKey = state.captureKey
+                            )
+                        }
+                    }
+                }
             }
 
             Column(

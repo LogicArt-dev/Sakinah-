@@ -12,13 +12,18 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.ArtMagenta
+import com.logicart.sakinah.core.design.ArtMagentaDark
 import com.logicart.sakinah.core.design.CreativeViolet
+import com.logicart.sakinah.core.design.CreativeVioletDark
 import com.logicart.sakinah.core.design.ErrorLight
 import com.logicart.sakinah.core.design.LogicBlack
 import com.logicart.sakinah.core.design.PureWhite
 import com.logicart.sakinah.core.design.SakinahGold
+import com.logicart.sakinah.core.design.SakinahGoldDark
 import com.logicart.sakinah.core.design.SakinahLimeGreen
 import com.logicart.sakinah.core.design.SakinahOrange
+import com.logicart.sakinah.core.design.SakinahOrangeDark
+import com.logicart.sakinah.core.design.SignalLimeDark
 import com.logicart.sakinah.core.prayer.PrayerName
 import java.util.WeakHashMap
 import kotlin.math.cos
@@ -30,13 +35,13 @@ object PrayerColors {
     private const val CORNER_RADIUS_PX = 30f
     private val bitmapCache = WeakHashMap<String, Bitmap>()
 
-    fun colorFor(prayer: PrayerName): Color = when (prayer) {
-        PrayerName.FAJR -> SakinahOrange
-        PrayerName.SUNRISE -> SakinahOrange
-        PrayerName.DHUHR -> SakinahGold
-        PrayerName.ASR -> SakinahLimeGreen
-        PrayerName.MAGHRIB -> ArtMagenta
-        PrayerName.ISHA -> CreativeViolet
+    fun colorFor(prayer: PrayerName, isArtMode: Boolean = true): Color = when (prayer) {
+        PrayerName.FAJR -> if (isArtMode) SakinahOrange else SakinahOrangeDark
+        PrayerName.SUNRISE -> if (isArtMode) SakinahOrange else SakinahOrangeDark
+        PrayerName.DHUHR -> if (isArtMode) SakinahGold else SakinahGoldDark
+        PrayerName.ASR -> if (isArtMode) SakinahLimeGreen else SignalLimeDark
+        PrayerName.MAGHRIB -> if (isArtMode) ArtMagenta else ArtMagentaDark
+        PrayerName.ISHA -> if (isArtMode) CreativeViolet else CreativeVioletDark
     }
 
     fun argbFor(prayer: PrayerName): Int = colorFor(prayer).toArgb()

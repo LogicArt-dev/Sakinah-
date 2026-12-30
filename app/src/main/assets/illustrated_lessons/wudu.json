@@ -1,0 +1,82 @@
+{
+  "id": "wudu",
+  "title_ar": "صفة الوضوء الصحيح",
+  "title_en": "Step-by-Step Guide to Wudu",
+  "subtitle_ar": "خطوات الوضوء الست مع الأذكار والسنن المأثورة",
+  "subtitle_en": "Six clear steps of ablution with authentic supplications",
+  "icon": "water_drop",
+  "steps": [
+    {
+      "step_number": 1,
+      "title_ar": "النية والتسمية",
+      "title_en": "Intention & Saying Bismillah",
+      "description_ar": "تُعقد النية في القلب للوضوء وطلب الطهارة للصلاة من غير تلفظٍ بها، ثم يُقال: بسم الله.",
+      "description_en": "Form the sincere intention in your heart for purification without speaking it aloud, then say Bismillah.",
+      "dua_ar": "بِسْمِ اللَّهِ",
+      "dua_en": "In the name of Allah (Bismillah)",
+      "tip_ar": "يُسن السواك قبل البدء وتجنب الإسراف في الماء.",
+      "tip_en": "Using Siwak beforehand and conserving water are recommended Sunnah practices.",
+      "illustration_res_name": "illustrated_wudu_1"
+    },
+    {
+      "step_number": 2,
+      "title_ar": "غسل الكفين ثلاثاً",
+      "title_en": "Washing Both Hands Three Times",
+      "description_ar": "تُغسل الكفان إلى الرسغين ثلاث مرات مع تخليل ما بين الأصابع وتنظيفها جيداً، والبدء باليمنى.",
+      "description_en": "Wash both hands up to the wrists three times, interlacing the fingers and starting with the right hand.",
+      "dua_ar": "",
+      "dua_en": "",
+      "tip_ar": "إن كان في اليد خاتمٌ ضيق فيُحرك ليصل الماء تحته.",
+      "tip_en": "Rotate rings slightly so water reaches the skin beneath.",
+      "illustration_res_name": "illustrated_wudu_2"
+    },
+    {
+      "step_number": 3,
+      "title_ar": "المضمضة والاستنشاق والاستنثار",
+      "title_en": "Rinsing Mouth & Nose Three Times",
+      "description_ar": "يؤخذ كفٌّ من الماء باليد اليمنى فتُدار في الفم ثم تُخرج، ويُستنشق بماء جديد إلى الأنف ويُستنثر باليد اليسرى ثلاث مرات.",
+      "description_en": "Scoop water with the right hand to rinse the mouth, and inhale water gently into the nose and blow it out with the left hand—three times.",
+      "dua_ar": "",
+      "dua_en": "",
+      "tip_ar": "يُبالغ في الاستنشاق إلا إذا كنت صائماً خشية وصول الماء إلى الحلق.",
+      "tip_en": "Rinse thoroughly unless fasting, in which case inhale gently so water does not enter the throat.",
+      "illustration_res_name": "illustrated_wudu_3"
+    },
+    {
+      "step_number": 4,
+      "title_ar": "غسل الوجه واليدين إلى المرفقين",
+      "title_en": "Washing the Face & Arms to Elbows",
+      "description_ar": "يُغسل الوجه كاملاً من منبت شعر الرأس إلى أسفل الذقن ومن الأذن إلى الأذن ثلاثاً. ثم تُغسل اليد اليمنى من أطراف الأصابع حتى تجاوز المرفق ثلاثاً، ثم اليسرى كذلك.",
+      "description_en": "Wash the entire face from hairline to chin and ear to ear three times. Then wash the right arm from fingertips past the elbow three times, followed by the left.",
+      "dua_ar": "",
+      "dua_en": "",
+      "tip_ar": "تأكد من وصول الماء إلى المرفق نفسه وشعر اللحية بتخليله.",
+      "tip_en": "Make sure the elbow itself is washed and water reaches through facial hair.",
+      "illustration_res_name": "illustrated_wudu_4"
+    },
+    {
+      "step_number": 5,
+      "title_ar": "مسح الرأس والأذنين",
+      "title_en": "Wiping the Head & Ears Once",
+      "description_ar": "تُبلل اليدان بماء جديد ثم يُمسح الرأس كله من مقدمته إلى قفاه ثم يُردّ إلى المقدمة مرة واحدة، وبنفس البلل يُمسح باطن الأذنين بالسبابتين وظاهرهما بالإبهامين.",
+      "description_en": "Wet both hands and wipe the entire head from front to back and back to front once, then wipe inside the ears with the index fingers and behind them with the thumbs.",
+      "dua_ar": "",
+      "dua_en": "",
+      "tip_ar": "مسح الرأس والأذنين يُفعل مرةً واحدة فقط في السنة الصحيحة.",
+      "tip_en": "Wiping the head and ears is performed once only according to the authentic Sunnah.",
+      "illustration_res_name": "illustrated_wudu_5"
+    },
+    {
+      "step_number": 6,
+      "title_ar": "غسل الرجلين إلى الكعبين والذكر بعده",
+      "title_en": "Washing Both Feet & Closing Dua",
+      "description_ar": "تُغسل الرجل اليمنى من أطراف الأصابع حتى تجاوز الكعبين مع تخليل ما بين الأصابع ثلاثاً، ثم الرجل اليسرى كذلك، ويُختم بالذكر المأثور.",
+      "description_en": "Wash the right foot up to and including both ankles three times, cleaning between the toes, then repeat with the left foot, and conclude with the Prophetic supplication.",
+      "dua_ar": "أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ. اللَّهُمَّ اجْعَلْنِي مِنَ التَّوَّابِينَ وَاجْعَلْنِي مِنَ الْمُتَطَهِّرِينَ",
+      "dua_en": "I bear witness that none has the right to be worshipped except Allah alone without partner, and Muhammad is His servant and Messenger. O Allah, make me among those who repent and purify themselves. (Muslim & Tirmidhi)",
+      "tip_ar": "انتبه لغسل العقبين (مؤخرة القدم) وإيصال الماء إليهما.",
+      "tip_en": "Pay close attention to washing the heels thoroughly.",
+      "illustration_res_name": "illustrated_wudu_6"
+    }
+  ]
+}

@@ -553,6 +553,88 @@
           "reference_ar": "القرآن الكريم؛ صحيح البخاري؛ صحيح مسلم؛ سنن أبي داود؛ سنن الترمذي؛ سنن النسائي"
         }
       ]
+    },
+    {
+      "id": "tajweed_basics",
+      "title_ar": "مبادئ التجويد الميسر",
+      "title_en": "Simplified Tajweed Basics",
+      "icon": "mic",
+      "description_ar": "دروس مختصرة وعملية لأهم أحكام التلاوة مع أمثلة قرآنية مضبوطة",
+      "description_en": "Concise, practical lessons on essential Quran recitation rules with Uthmani examples",
+      "articles": [
+        {
+          "id": "tajweed_istiadha_basmalah",
+          "title_ar": "الاستعاذة والبسملة وآداب البداية",
+          "title_en": "Seeking Refuge & Basmalah",
+          "body_ar": "• يُشرع للقارئ عند الشروع في التلاوة أن يستعيذ بالله من الشيطان الرجيم امتثالاً لقوله تعالى:\n﴿فَإِذَا قَرَأۡتَ ٱلۡقُرۡءَانَ فَٱسۡتَعِذۡ بِٱللَّهِ مِنَ ٱلشَّيۡطَٰنِ ٱلرَّجِيمِ﴾ [النحل: 98].\n\n• ثم يبسمل في أوائل السور — عدا سورة التوبة — بقوله:\n﴿بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ﴾ [الفاتحة: 1].\n\n• يُسن الوقف على رؤوس الآيات، وإعطاء كل حرف حقه ومستحقه بتؤدة وخشوع دون تكلف.",
+          "body_en": "• Before beginning recitation, seek refuge in Allah:\n\"Fa-idha qara'ta al-Qur'ana fasta'idh billahi mina ash-shaytani ar-rajim\" (16:98):\n﴿فَإِذَا قَرَأۡتَ ٱلۡقُرۡءَانَ فَٱسۡتَعِذۡ بِٱللَّهِ مِنَ ٱلشَّيۡطَٰنِ ٱلرَّجِيمِ﴾\n\n• Recite the Basmalah at the opening of every Surah except Surah At-Tawbah:\n﴿بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ﴾ (1:1).\n\n• Pause calmly at verse endings and pronounce each letter clearly without rushing.",
+          "reference_ar": "سورة النحل: 98 — سورة الفاتحة: 1"
+        },
+        {
+          "id": "tajweed_ghunnah",
+          "title_ar": "الغنة في النون والميم المشددتين",
+          "title_en": "Al-Ghunnah (Nasalization on Doubled Noon & Meem)",
+          "body_ar": "• إذا جاءت النون المشددة (نّ) أو الميم المشددة (مّ) وجب إظهار غنة كاملة بمقدار حركتين تخرج من الخيشوم.\n\n• مثال النون المشددة:\n﴿إِنَّآ أَعۡطَيۡنَٰكَ ٱلۡكَوۡثَرَ﴾ [الكوثر: 1]\n﴿قُلۡ أَعُوذُ بِرَبِّ ٱلنَّاسِ﴾ [الناس: 1]\n\n• يُقاس زمن الحركتين بقبض الإصبع أو بسطه باعتدال من غير إسراع ولا تمطيط زائد.",
+          "body_en": "• Whenever a doubled Noon (نّ) or doubled Meem (مّ) occurs, hold a nasal resonance (Ghunnah) for two counts.\n\n• Examples from the Quran:\n﴿إِنَّآ أَعۡطَيۡنَٰكَ ٱلۡكَوۡثَرَ﴾ (108:1)\n﴿قُلۡ أَعُوذُ بِرَبِّ ٱلنَّاسِ﴾ (114:1)\n\n• Two counts equals roughly the natural time it takes to gently close or open a finger.",
+          "reference_ar": "تحفة الأطفال — باب النون والميم المشددتين"
+        },
+        {
+          "id": "tajweed_idhhar",
+          "title_ar": "النون الساكنة والتنوين: الإظهار الحلقي",
+          "title_en": "Nun Sakinah & Tanween: Clear Pronunciation (Al-Idhhar)",
+          "body_ar": "• الإظهار يعني نطق النون الساكنة أو التنوين نطقاً واضحاً من مخرجها من غير غنة زائدة إذا أتى بعدها أحد حروف الحلق الستة: (ء، هـ، ع، ح، غ، خ).\n\n• أمثلة قرآنية:\n- الهمزة: ﴿وَلَمۡ يَكُن لَّهُۥ كُفُوًا أَحَدُۢ﴾ [الإخلاص: 4]\n- العين: ﴿صِرَٰطَ ٱلَّذِينَ أَنۡعَمۡتَ عَلَيۡهِمۡ﴾ [الفاتحة: 7]\n- الخاء: ﴿وَءَامَنَهُم مِّنۡ خَوۡفِۭ﴾ [قريش: 4]\n\n• في رسم المصحف توضع علامة السكون (رأس خاء صغيرة ۡ) فوق النون المظهرة.",
+          "body_en": "• Al-Idhhar means pronouncing Nun Sakinah or Tanween clearly without extra nasalization when followed by any of the six throat letters: (ء هـ ع ح غ خ).\n\n• Examples:\n- ﴿وَلَمۡ يَكُن لَّهُۥ كُفُوًا أَحَدُۢ﴾ (112:4 — Tanween before Hamza)\n- ﴿أَنۡعَمۡتَ﴾ (1:7 — Nun before 'Ayn)\n- ﴿مِّنۡ خَوۡفِۭ﴾ (106:4 — Nun before Kha)\n\n• Notice the small sukun sign (ۡ) printed on top of clear Noon in the Uthmani script.",
+          "reference_ar": "تحفة الأطفال — أحكام النون الساكنة والتنوين"
+        },
+        {
+          "id": "tajweed_idgham",
+          "title_ar": "النون الساكنة والتنوين: الإدغام",
+          "title_en": "Nun Sakinah & Tanween: Merging (Al-Idgham)",
+          "body_ar": "• الإدغام هو إدخال النون الساكنة أو التنوين في الحرف الذي يليها بحيث يصيران حرفاً واحداً مشدداً إذا تبعها أحد حروف كلمة (يرملون).\n\n• قسمان:\n1) إدغام بغنة حركتين: مع حروف (ينمو):\n﴿فَمَن يَعۡمَلۡ مِثۡقَالَ ذَرَّةٍ خَيۡرٗا يَرَهُۥ﴾ [الزلزلة: 7]\n﴿أَطۡعَمَهُم مِّن جُوعٖ وَءَامَنَهُم﴾ [قريش: 4]\n\n2) إدغام بغير غنة: مع اللام والراء (ل، ر):\n﴿وَلَمۡ يَكُن لَّهُۥ كُفُوًا أَحَدُۢ﴾ [الإخلاص: 4]",
+          "body_en": "• Al-Idgham merges Nun Sakinah or Tanween into the following letter from the set (ي ر م ل و ن).\n\n• Two types:\n1) With 2-count Ghunnah (letters ي ن م و):\n﴿فَمَن يَعۡمَلۡ مِثۡقَالَ ذَرَّةٍ خَيۡرٗا يَرَهُۥ﴾ (99:7)\n\n2) Without Ghunnah (letters ل ر):\n﴿وَلَمۡ يَكُن لَّهُۥ كُفُوًا أَحَدُۢ﴾ (112:4 — merging completely into Lam).",
+          "reference_ar": "سورة الزلزلة: 7 — سورة الإخلاص: 4"
+        },
+        {
+          "id": "tajweed_iqlab",
+          "title_ar": "النون الساكنة والتنوين: الإقلاب",
+          "title_en": "Nun Sakinah & Tanween: Conversion (Al-Iqlab)",
+          "body_ar": "• الإقلاب هو قلب النون الساكنة أو التنوين ميماً مخفاة بغنة بمقدار حركتين إذا جاء بعدها حرف الباء (ب).\n\n• أمثلة قرآنية:\n﴿إِلَّا مِنۢ بَعۡدِ مَا جَآءَتۡهُمُ ٱلۡبَيِّنَةُ﴾ [البينة: 4]\n﴿ٱلَّذِينَ يَنقُضُونَ عَهۡدَ ٱللَّهِ مِنۢ بَعۡدِ مِيثَٰقِهِۦ﴾ [البقرة: 27]\n\n• علامته في المصحف وضع ميم صغيرة (ۢ) فوق النون أو مع حركة التنوين، وتُطبق الشفتان برفق دون كزٍّ شديد.",
+          "body_en": "• Al-Iqlab converts Nun Sakinah or Tanween into a light hidden Meem with 2-count Ghunnah when followed by Baa (ب).\n\n• Quran examples:\n﴿إِلَّا مِنۢ بَعۡدِ مَا جَآءَتۡهُمُ ٱلۡبَيِّنَةُ﴾ (98:4)\n﴿مِنۢ بَعۡدِ مِيثَٰقِهِۦ﴾ (2:27)\n\n• Marked in the Mushaf by a small raised Meem (ۢ) above the Noon.",
+          "reference_ar": "سورة البينة: 4 — سورة البقرة: 27"
+        },
+        {
+          "id": "tajweed_ikhfa",
+          "title_ar": "النون الساكنة والتنوين: الإخفاء الحقيقي",
+          "title_en": "Nun Sakinah & Tanween: Concealment (Al-Ikhfa)",
+          "body_ar": "• الإخفاء الحقيقي هو النطق بالنون الساكنة أو التنوين بصفة متوسطة بين الإظهار والإدغام مع بقاء الغنة بمقدار حركتين عند الحروف الخمسة عشر الباقية (ص ذ ث ك ج ش ق س د ط ز ف ت ض ظ).\n\n• أمثلة قرآنية:\n﴿مِن شَرِّ مَا خَلَقَ﴾ [الفلق: 2]\n﴿ٱلَّذِيٓ أَطۡعَمَهُم مِّن جُوعٖ﴾ [قريش: 4]\n\n• يراعى تفخيم الغنة إذا تلاها حرف استعلاء (ص، ض، ط، ظ، ق) وترقيقها مع بقية الحروف، مع عدم إلصاق طرف اللسان باللثة العليا.",
+          "body_en": "• Al-Ikhfa pronounces Nun Sakinah or Tanween halfway between clear and merged, keeping a 2-count Ghunnah before the remaining 15 letters (ص ذ ث ك ج ش ق س د ط ز ف ت ض ظ).\n\n• Examples:\n﴿مِن شَرِّ مَا خَلَقَ﴾ (113:2)\n﴿مِّن جُوعٖ﴾ (106:4)\n\n• Keep the tip of the tongue slightly away from the upper gums while holding the Ghunnah.",
+          "reference_ar": "سورة الفلق: 2 — سورة قريش: 4"
+        },
+        {
+          "id": "tajweed_meem_sakinah",
+          "title_ar": "أحكام الميم الساكنة",
+          "title_en": "Rules of Meem Sakinah",
+          "body_ar": "• للميم الساكنة (مۡ) ثلاثة أحكام:\n1) الإخفاء الشفوي: إذا جاء بعدها باء (ب) مع غنة حركتين:\n﴿تَرۡمِيهِم بِحِجَارَةٖ مِّن سِجِّيلٖ﴾ [الفيل: 4]\n\n2) الإدغام الشفوي (إدغام مثلين): إذا جاء بعدها ميم أخرى مع غنة حركتين:\n﴿أَطۡعَمَهُم مِّن جُوعٖ﴾ [قريش: 4]\n\n3) الإظهار الشفوي: عند بقية الحروف كلها بلا غنة زائدة، ويُنتبه لتشديد الإظهار عند الواو والفاء:\n﴿عَلَيۡهِمۡ غَيۡرِ ٱلۡمَغۡضُوبِ عَلَيۡهِمۡ وَلَا ٱلضَّآلِّينَ﴾ [الفاتحة: 7]",
+          "body_en": "• Meem Sakinah has three rules:\n1) Labial Concealment (before ب, 2-count Ghunnah):\n﴿تَرۡمِيهِم بِحِجَارَةٖ مِّن سِجِّيلٖ﴾ (105:4)\n\n2) Labial Merging (before another م, 2-count Ghunnah):\n﴿أَطۡعَمَهُم مِّن جُوعٖ﴾ (106:4)\n\n3) Clear Pronunciation (before all other 26 letters, especially careful around و and ف):\n﴿عَلَيۡهِمۡ وَلَا ٱلضَّآلِّينَ﴾ (1:7).",
+          "reference_ar": "سورة الفيل: 4 — سورة الفاتحة: 7"
+        },
+        {
+          "id": "tajweed_qalqalah",
+          "title_ar": "القلقلة ومراتبها",
+          "title_en": "Al-Qalqalah (Echoing Consonants)",
+          "body_ar": "• القلقلة هي اضطراب الصوت في مخرج الحرف الساكن حتى يُسمع له نبرة واضحة، وحروفها خمسة مجموعة في (قطب جد): (ق، ط، ب، ج، د).\n\n• أمثلة القلقلة الصغرى (وسط الكلمة أو الآية):\n﴿أَطۡعَمَهُم مِّن جُوعٖ﴾ [قريش: 4]\n\n• أمثلة القلقلة الكبرى (عند الوقف على آخر الآية):\n﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ﴾ [الإخلاص: 1]\n﴿قُلۡ أَعُوذُ بِرَبِّ ٱلۡفَلَقِ﴾ [الفلق: 1]\n\n• لا تُخلط القلقلة بالفتح أو الضم، بل تبقى تابعةً للساكن الصافي.",
+          "body_en": "• Al-Qalqalah is a slight echoing release when pronouncing any of the five letters (ق ط ب ج د) in a sukun state.\n\n• Minor (mid-word/mid-verse): ﴿أَطۡعَمَهُم﴾ (106:4)\n• Major (pausing at verse end): ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ﴾ (112:1) and ﴿بِرَبِّ ٱلۡفَلَقِ﴾ (113:1).\n\n• Do not turn the bounce into a short vowel (Fatha or Damma).",
+          "reference_ar": "سورة الإخلاص: 1 — سورة الفلق: 1"
+        },
+        {
+          "id": "tajweed_madd_taa",
+          "title_ar": "المدود الأساسية وتفخيم لفظ الجلالة والراء",
+          "title_en": "Basic Madd, Allah's Name & Raa Rules",
+          "body_ar": "• المد الطبيعي (الأصلي): يُمد بمقدار حركتين فقط عند الألف الساكنة المفتوح ما قبلها، والواو الساكنة المضموم ما قبلها، والياء الساكنة المكسور ما قبلها، نحو: ﴿قُلۡ أَعُوذُ﴾.\n\n• المد بسبب الهمزة أو السكون:\n- المد المنفصل والمد المتصل: يُمد ٤ أو ٥ حركات عند حفص، مثل: ﴿إِنَّآ أَعۡطَيۡنَٰكَ ٱلۡكَوۡثَرَ﴾ [الكوثر: 1].\n- المد اللازم الكلمي المثقل: يُمد ٦ حركات، مثل: ﴿وَلَا ٱلضَّآلِّينَ﴾ [الفاتحة: 7].\n\n• لام لفظ الجلالة (الله): تُفخم بعد الفتح أو الضم نحو ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ﴾ [الإخلاص: 1]، وتُرقق بعد الكسر نحو ﴿بِسۡمِ ٱللَّهِ﴾ [الفاتحة: 1].\n• الراء: تُفخم مفتوحة أو مضمومة نحو ﴿ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ﴾ [الفاتحة: 1] و﴿وَٱلۡعَصۡرِ﴾ [العصر: 1] وقفاً، وتُرقق إذا كُسرت.",
+          "body_en": "• Natural Madd (2 counts): lengthen natural vowels clearly without clipping, as in ﴿قُلۡ أَعُوذُ﴾.\n• Secondary Madd before Hamza (4–5 counts in Hafs): ﴿إِنَّآ أَعۡطَيۡنَٰكَ﴾ (108:1).\n• Heavy Necessary Madd (6 counts): ﴿وَلَا ٱلضَّآلِّينَ﴾ (1:7).\n• Allah's Name (الله): pronounced heavy after Fatha/Damma (﴿هُوَ ٱللَّهُ﴾ 112:1) and light after Kasra (﴿بِسۡمِ ٱللَّهِ﴾ 1:1).\n• Letter Raa: heavy when carrying Fatha/Damma or pausing after them (﴿وَٱلۡعَصۡرِ﴾ 103:1), and light with Kasra.",
+          "reference_ar": "سورة الفاتحة: 1، 7 — سورة الكوثر: 1 — سورة العصر: 1"
+        }
+      ]
     }
   ]
 }

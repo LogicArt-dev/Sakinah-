@@ -251,6 +251,22 @@ class RamadanAlarmReceiver : BroadcastReceiver() {
                                 adhanPostActionHandler.startTawashihService("MAGHRIB")
                             }
                         }
+
+                        RamadanScheduler.RamadanEventType.SUHOOR_ALERT -> {
+                            if (settingsRepository.isSuhoorAlertEnabled() &&
+                                settingsRepository.areNotificationsEnabled()
+                            ) {
+                                prayerNotifier.notifyRamadanSuhoor(settingsRepository.getSuhoorAlertMinutes())
+                            }
+                        }
+
+                        RamadanScheduler.RamadanEventType.IFTAR_ALERT -> {
+                            if (settingsRepository.isIftarAlertEnabled() &&
+                                settingsRepository.areNotificationsEnabled()
+                            ) {
+                                prayerNotifier.notifyRamadanIftarAlert(settingsRepository.getIftarAlertMinutes())
+                            }
+                        }
                     }
                 }
             } catch (err: Exception) {

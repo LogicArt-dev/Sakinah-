@@ -30,8 +30,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,14 +51,22 @@ import com.logicart.sakinah.core.design.CairoFamily
 import com.logicart.sakinah.core.design.LocalSakinahColors2
 import com.logicart.sakinah.core.hadith.HadithLoader
 import com.logicart.sakinah.core.hadith.RiyadHadith
+import com.logicart.sakinah.core.packs.PackIds
+import com.logicart.sakinah.core.packs.PackState
+import com.logicart.sakinah.core.packs.ui.PackDownloadCard
+import com.logicart.sakinah.core.packs.ui.rememberPackManager
+import com.logicart.sakinah.core.packs.ui.rememberSettingsRepository
+import com.logicart.sakinah.core.packs.ui.triggerPackDownload
 import com.logicart.sakinah.core.ui.SakinahCard
 import com.logicart.sakinah.core.ui.isArabicLocale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private data class ChapterHadithsState(
     val title: String,
-    val hadiths: List<RiyadHadith>
+    val hadiths: List<RiyadHadith>,
+    val packAvailable: Boolean = true
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,12 +81,27 @@ fun RiyadChapterHadithsScreen(
     val isArabic = isArabicLocale()
     val accent = tokens.accentGold
 
-    val state by produceState<ChapterHadithsState?>(initialValue = null, key1 = chapterId, key2 = isArabic) {
-        value = withContext(Dispatchers.IO) {
-            ChapterHadithsState(
-                title = HadithLoader.riyadChapterTitle(context, chapterId, isArabic),
-                hadiths = HadithLoader.riyadHadithsByChapter(context, chapterId)
-            )
+    val coroutineScope = rememberCoroutineScope()
+    val packManager = rememberPackManager()
+    val settingsRepo = rememberSettingsRepository()
+    val packStates = packManager?.states?.collectAsState()?.value ?: emptyMap()
+    val packState = packStates[PackIds.HADITH_RIYAD] ?: PackState.NotInstalled
+    val packTick = packManager?.packChangedTick?.collectAsState()?.value ?: 0L
+
+    var state by remember { mutableStateOf<ChapterHadithsState?>(null) }
+
+    LaunchedEffect(chapterId, isArabic, packTick, packState is PackState.Installed) {
+        state = withContext(Dispatchers.IO) {
+            val file = HadithLoader.loadRiyad(context)
+            if (file == null) {
+                ChapterHadithsState(title = "", hadiths = emptyList(), packAvailable = false)
+            } else {
+                ChapterHadithsState(
+                    title = HadithLoader.riyadChapterTitle(context, chapterId, isArabic),
+                    hadiths = HadithLoader.riyadHadithsByChapter(context, chapterId),
+                    packAvailable = true
+                )
+            }
         }
     }
 
@@ -123,6 +151,35 @@ fun RiyadChapterHadithsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(color = accent)
+                }
+            } else if (!loaded.packAvailable) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    PackDownloadCard(
+                        packId = PackIds.HADITH_RIYAD,
+                        packState = packState,
+                        packMeta = packManager?.resolveMeta(PackIds.HADITH_RIYAD),
+                        titleOverride = stringResource(
+                            R.string.pack_hadith_missing_title,
+                            stringResource(R.string.hadith_riyad_title)
+                        ),
+                        bodyOverride = stringResource(R.string.pack_hadith_missing_body),
+                        onDownload = {
+                            coroutineScope.launch {
+                                triggerPackDownload(packManager, settingsRepo, PackIds.HADITH_RIYAD)
+                            }
+                        },
+                        onCancel = { packManager?.cancelDownload(PackIds.HADITH_RIYAD) },
+                        onRetry = {
+                            coroutineScope.launch {
+                                triggerPackDownload(packManager, settingsRepo, PackIds.HADITH_RIYAD)
+                            }
+                        }
+                    )
                 }
             } else {
                 LazyColumn(

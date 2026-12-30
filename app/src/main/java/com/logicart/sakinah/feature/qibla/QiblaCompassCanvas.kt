@@ -29,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.logicart.sakinah.core.design.SakinahGold
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.qibla.QiblaCalculator
 import kotlin.math.cos
@@ -100,6 +99,7 @@ fun QiblaCompassCanvas(
             kotlin.math.abs(QiblaCalculator.angularDifference(deviceAzimuth, qiblaBearing)) <= 5.0
     }
     val successColor = colors.success
+    val goldAccent = SakinahThemeExt.tokens.accentGold
 
     Canvas(
         modifier = modifier
@@ -113,7 +113,7 @@ fun QiblaCompassCanvas(
         if (qiblaBearing != null) {
             val arcRadius = radius * 0.85f
             drawArc(
-                color = (if (isAligned) successColor else SakinahGold).copy(alpha = if (isAligned) 0.22f else 0.15f),
+                color = (if (isAligned) successColor else goldAccent).copy(alpha = if (isAligned) 0.22f else 0.15f),
                 startAngle = animatedAngle - marginDegrees - 90f,
                 sweepAngle = marginDegrees * 2f,
                 useCenter = true,
@@ -213,7 +213,7 @@ fun QiblaCompassCanvas(
                 center.y + (radius * 0.85f * sin(qiblaRad)).toFloat()
             )
             drawLine(
-                color = SakinahGold,
+                color = goldAccent,
                 start = center,
                 end = pointerEnd,
                 strokeWidth = 4.dp.toPx(),
@@ -221,7 +221,7 @@ fun QiblaCompassCanvas(
             )
             // Outer gold medallion
             drawCircle(
-                color = SakinahGold,
+                color = goldAccent,
                 radius = 12.dp.toPx(),
                 center = pointerEnd
             )
@@ -238,7 +238,7 @@ fun QiblaCompassCanvas(
                 cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
             )
             drawLine(
-                color = SakinahGold,
+                color = goldAccent,
                 start = Offset(kaabaTopLeft.x + 1.dp.toPx(), kaabaTopLeft.y + kaabaSize * 0.35f),
                 end = Offset(kaabaTopLeft.x + kaabaSize - 1.dp.toPx(), kaabaTopLeft.y + kaabaSize * 0.35f),
                 strokeWidth = 1.5.dp.toPx()
@@ -270,6 +270,7 @@ fun QiblaBearingMapCanvas(
     modifier: Modifier = Modifier
 ) {
     val colors = SakinahThemeExt.colors
+    val goldAccent = SakinahThemeExt.tokens.accentGold
     val outlineColor = colors.outline
     val mutedColor = colors.muted
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -342,7 +343,7 @@ fun QiblaBearingMapCanvas(
                 center.y + (radius * 0.85f * sin(rad)).toFloat()
             )
             drawLine(
-                color = SakinahGold,
+                color = goldAccent,
                 start = center,
                 end = targetEnd,
                 strokeWidth = 3.dp.toPx(),
@@ -354,7 +355,7 @@ fun QiblaBearingMapCanvas(
             val arcRadius = radius * 0.32f
             val sweep = ((qiblaBearing + 360.0) % 360.0).toFloat()
             drawArc(
-                color = SakinahGold.copy(alpha = 0.25f),
+                color = goldAccent.copy(alpha = 0.25f),
                 startAngle = -90f,
                 sweepAngle = sweep,
                 useCenter = true,
@@ -363,7 +364,7 @@ fun QiblaBearingMapCanvas(
             )
 
             // Kaaba destination marker
-            drawCircle(color = SakinahGold, radius = 12.dp.toPx(), center = targetEnd)
+            drawCircle(color = goldAccent, radius = 12.dp.toPx(), center = targetEnd)
             val kaabaSize = 10.dp.toPx()
             drawRoundRect(
                 color = surfaceColor,

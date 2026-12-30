@@ -40,14 +40,14 @@ val LocalSakinahColors = staticCompositionLocalOf {
 }
 
 private val LogicColorScheme = lightColorScheme(
-    primary = LogicCyan,
-    onPrimary = LogicBlack,
-    primaryContainer = LogicCyan.copy(alpha = 0.15f),
+    primary = LogicCyanDark,
+    onPrimary = PureWhite,
+    primaryContainer = LogicCyan.copy(alpha = 0.14f),
     onPrimaryContainer = LogicBlack,
-    secondary = SakinahLimeGreen,
-    onSecondary = LogicBlack,
-    tertiary = SakinahOrange,
-    onTertiary = LogicBlack,
+    secondary = SignalLimeDark,
+    onSecondary = PureWhite,
+    tertiary = SakinahOrangeDark,
+    onTertiary = PureWhite,
     background = PureWhite,
     onBackground = LogicBlack,
     surface = PureWhite,
@@ -55,7 +55,7 @@ private val LogicColorScheme = lightColorScheme(
     surfaceVariant = SurfaceLight,
     onSurfaceVariant = LogicBlack,
     outline = OutlineLight,
-    error = ErrorLight,
+    error = ErrorLogicDark,
     onError = PureWhite
 )
 
@@ -65,11 +65,11 @@ private val LogicExtendedColors = SakinahExtendedColors(
     surfaceVariant = SurfaceLight,
     card = SurfaceLight,
     outline = OutlineLight,
-    primaryAccent = LogicCyan,
-    secondaryAccent = SakinahLimeGreen,
-    tertiaryAccent = SakinahOrange,
-    muted = MutedGrayDark,
-    success = SignalLime
+    primaryAccent = LogicCyanDark,
+    secondaryAccent = SignalLimeDark,
+    tertiaryAccent = SakinahOrangeDark,
+    muted = MutedGrayDarker,
+    success = SignalLimeDark
 )
 
 private val ArtColorScheme = darkColorScheme(

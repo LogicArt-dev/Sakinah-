@@ -1,0 +1,35 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Outer decorative eight-fold subtle frame -->
+    <path
+        android:pathData="M48,6 L60,18 L78,18 L78,36 L90,48 L78,60 L78,78 L60,78 L48,90 L36,78 L18,78 L18,60 L6,48 L18,36 L18,18 L36,18 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="@android:color/white"
+        android:fillAlpha="0.06"
+        android:fillColor="@android:color/white" />
+    <path
+        android:pathData="M28,54 Q48,68 68,54 L64,62 Q48,72 32,62 Z"
+        android:fillColor="@android:color/white"
+        android:fillAlpha="0.22"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="@android:color/white" />
+    <path
+        android:pathData="M48,26 C48,26 40,36 40,42 A8,8 0 1,0 56,42 C56,36 48,26 48,26 Z"
+        android:fillColor="@android:color/white"
+        android:fillAlpha="0.22"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="@android:color/white" />
+    <path
+        android:pathData="M35,34 Q38,38 35,44 M61,34 Q58,38 61,44"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="@android:color/white" />
+</vector>

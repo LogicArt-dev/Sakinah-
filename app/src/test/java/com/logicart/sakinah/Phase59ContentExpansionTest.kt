@@ -41,33 +41,59 @@ class Phase59ContentExpansionTest {
 
     @Test
     fun `all six hadith collections load cleanly and four sunan collections include real scholarly grades`() {
-        val bukhari = HadithLoader.loadBukhari(context)
-        val muslim = HadithLoader.loadMuslim(context)
-        assertTrue(bukhari.hadiths.size >= 7000)
-        assertTrue(muslim.hadiths.size >= 7000)
-
-        val sunanCollections = listOf(
-            "abudawud" to HadithLoader.loadAbuDawud(context),
-            "tirmidhi" to HadithLoader.loadTirmidhi(context),
-            "nasai" to HadithLoader.loadNasai(context),
-            "ibnmajah" to HadithLoader.loadIbnMajah(context)
+        val packsDir = listOf(java.io.File("../packs"), java.io.File("packs")).first { it.exists() }
+        val packIds = listOf(
+            com.logicart.sakinah.core.packs.PackIds.HADITH_BUKHARI,
+            com.logicart.sakinah.core.packs.PackIds.HADITH_MUSLIM,
+            com.logicart.sakinah.core.packs.PackIds.HADITH_SUNAN_4
         )
+        val stagingRoot = java.nio.file.Files.createTempDirectory("phase59_packs").toFile()
+        try {
+            packIds.forEach { packId ->
+                val zip = java.io.File(packsDir, "$packId.zip")
+                val tmpZip = java.io.File(stagingRoot, "$packId.zip").also { zip.copyTo(it, overwrite = true) }
+                val spec = com.logicart.sakinah.core.packs.PackCatalog.byId(packId)!!
+                assertTrue(
+                    "Failed installing $packId",
+                    com.logicart.sakinah.core.packs.PackStorage.installZip(context, packId, tmpZip, spec.defaultSha256)
+                )
+                HadithLoader.invalidateForPack(packId)
+            }
 
-        sunanCollections.forEach { (name, collection) ->
-            assertTrue("$name should have hadiths", collection.hadiths.isNotEmpty())
-            val gradedCount = collection.hadiths.count { it.grade.isNotBlank() }
-            val sourcedCount = collection.hadiths.count { it.gradeSource.isNotBlank() }
-            assertEquals("$name should have 100% graded entries", collection.hadiths.size, gradedCount)
-            assertEquals("$name should have 100% grade_source entries", collection.hadiths.size, sourcedCount)
-            assertTrue("$name should contain Sahih hadiths", collection.hadiths.any { it.grade.contains("Sahih", ignoreCase = true) })
-            assertTrue("$name should contain Hasan hadiths", collection.hadiths.any { it.grade.contains("Hasan", ignoreCase = true) })
-            assertTrue("$name should contain Daif hadiths", collection.hadiths.any { it.grade.contains("Da", ignoreCase = true) })
+            val bukhari = HadithLoader.loadBukhari(context)!!
+            val muslim = HadithLoader.loadMuslim(context)!!
+            assertTrue(bukhari.hadiths.size >= 7000)
+            assertTrue(muslim.hadiths.size >= 7000)
+
+            val sunanCollections = listOf(
+                "abudawud" to HadithLoader.loadAbuDawud(context)!!,
+                "tirmidhi" to HadithLoader.loadTirmidhi(context)!!,
+                "nasai" to HadithLoader.loadNasai(context)!!,
+                "ibnmajah" to HadithLoader.loadIbnMajah(context)!!
+            )
+
+            sunanCollections.forEach { (name, collection) ->
+                assertTrue("$name should have hadiths", collection.hadiths.isNotEmpty())
+                val gradedCount = collection.hadiths.count { it.grade.isNotBlank() }
+                val sourcedCount = collection.hadiths.count { it.gradeSource.isNotBlank() }
+                assertEquals("$name should have 100% graded entries", collection.hadiths.size, gradedCount)
+                assertEquals("$name should have 100% grade_source entries", collection.hadiths.size, sourcedCount)
+                assertTrue("$name should contain Sahih hadiths", collection.hadiths.any { it.grade.contains("Sahih", ignoreCase = true) })
+                assertTrue("$name should contain Hasan hadiths", collection.hadiths.any { it.grade.contains("Hasan", ignoreCase = true) })
+                assertTrue("$name should contain Daif hadiths", collection.hadiths.any { it.grade.contains("Da", ignoreCase = true) })
+            }
+
+            assertEquals(5272, sunanCollections.first { it.first == "abudawud" }.second.hadiths.size)
+            assertEquals(3924, sunanCollections.first { it.first == "tirmidhi" }.second.hadiths.size)
+            assertEquals(5679, sunanCollections.first { it.first == "nasai" }.second.hadiths.size)
+            assertEquals(4338, sunanCollections.first { it.first == "ibnmajah" }.second.hadiths.size)
+        } finally {
+            packIds.forEach { packId ->
+                com.logicart.sakinah.core.packs.PackStorage.deletePack(context, packId)
+                HadithLoader.invalidateForPack(packId)
+            }
+            stagingRoot.deleteRecursively()
         }
-
-        assertEquals(5272, sunanCollections.first { it.first == "abudawud" }.second.hadiths.size)
-        assertEquals(3924, sunanCollections.first { it.first == "tirmidhi" }.second.hadiths.size)
-        assertEquals(5679, sunanCollections.first { it.first == "nasai" }.second.hadiths.size)
-        assertEquals(4338, sunanCollections.first { it.first == "ibnmajah" }.second.hadiths.size)
     }
 
     @Test

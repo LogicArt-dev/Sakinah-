@@ -38,7 +38,7 @@ class AthkarCounterTest {
         database = Room.inMemoryDatabaseBuilder(context, SakinahDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = AthkarRepository(context, database.athkarProgressDao())
+        repository = AthkarRepository(context, database.athkarProgressDao(), database.customDhikrDao())
     }
 
     @After

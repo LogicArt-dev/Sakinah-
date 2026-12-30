@@ -18,6 +18,7 @@ import com.logicart.sakinah.core.quran.QuranReadingPreferences
 import com.logicart.sakinah.core.quran.QuranSurah
 import com.logicart.sakinah.core.quran.QuranViewMode
 import com.logicart.sakinah.core.quran.TafseerLoader
+import com.logicart.sakinah.core.quran.TafseerSource
 import com.logicart.sakinah.core.quran.WordSpacing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -46,6 +47,7 @@ data class TafseerState(
     val ayahNumber: Int? = null,
     val ayahText: String = "",
     val tafseerText: String = "",
+    val source: TafseerSource = TafseerSource.MUYASSAR,
     val isLoading: Boolean = false,
     val hasTafseer: Boolean = false
 )
@@ -268,27 +270,63 @@ class SurahReadingViewModel @Inject constructor(
         }
     }
 
-    fun openTafseer(ayah: QuranAyah) {
+    fun openTafseer(
+        ayah: QuranAyah,
+        source: TafseerSource = _tafseerState.value.source
+    ) {
         viewModelScope.launch {
             _tafseerState.value = TafseerState(
                 surahNumber = surahNumber,
                 ayahNumber = ayah.number,
                 ayahText = ayah.text,
+                source = source,
                 isLoading = true
             )
             val text = withContext(Dispatchers.IO) {
-                TafseerLoader.getTafseer(appContext, surahNumber, ayah.number)
+                TafseerLoader.getTafseer(appContext, surahNumber, ayah.number, source)
             }
-            _tafseerState.value = _tafseerState.value.copy(
-                tafseerText = text.orEmpty(),
-                isLoading = false,
-                hasTafseer = !text.isNullOrBlank()
+            if (_tafseerState.value.surahNumber == surahNumber &&
+                _tafseerState.value.ayahNumber == ayah.number &&
+                _tafseerState.value.source == source
+            ) {
+                _tafseerState.value = _tafseerState.value.copy(
+                    tafseerText = text.orEmpty(),
+                    isLoading = false,
+                    hasTafseer = !text.isNullOrBlank()
+                )
+            }
+        }
+    }
+
+    fun selectTafseerSource(source: TafseerSource) {
+        val current = _tafseerState.value
+        val s = current.surahNumber ?: return
+        val a = current.ayahNumber ?: return
+        viewModelScope.launch {
+            _tafseerState.value = current.copy(
+                source = source,
+                tafseerText = "",
+                isLoading = true,
+                hasTafseer = false
             )
+            val text = withContext(Dispatchers.IO) {
+                TafseerLoader.getTafseer(appContext, s, a, source)
+            }
+            if (_tafseerState.value.surahNumber == s &&
+                _tafseerState.value.ayahNumber == a &&
+                _tafseerState.value.source == source
+            ) {
+                _tafseerState.value = _tafseerState.value.copy(
+                    tafseerText = text.orEmpty(),
+                    isLoading = false,
+                    hasTafseer = !text.isNullOrBlank()
+                )
+            }
         }
     }
 
     fun closeTafseer() {
-        _tafseerState.value = TafseerState()
+        _tafseerState.value = TafseerState(source = _tafseerState.value.source)
     }
 
     companion object {

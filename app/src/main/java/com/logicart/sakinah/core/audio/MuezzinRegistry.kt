@@ -3,6 +3,8 @@ package com.logicart.sakinah.core.audio
 import android.content.Context
 import androidx.annotation.StringRes
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.packs.PackIds
+import com.logicart.sakinah.core.packs.PackStorage
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
@@ -14,7 +16,8 @@ data class Muezzin(
     val cacheFileName: String,
     val videoAssetPath: String = "",
     val videoCacheFileName: String = "",
-    val phraseJsonPath: String = ""
+    val phraseJsonPath: String = "",
+    val isEssential: Boolean = false
 )
 
 data class ResolvedMuezzinMedia(
@@ -31,7 +34,8 @@ object MuezzinRegistry {
         cacheFileName = "tobar_adhan.mp3",
         videoAssetPath = "video/adhan_tobar.mp4",
         videoCacheFileName = "adhan_tobar.mp4",
-        phraseJsonPath = "video/adhan_phrases_tobar.json"
+        phraseJsonPath = "video/adhan_phrases_tobar.json",
+        isEssential = true
     )
 
     val WARDA = Muezzin(
@@ -41,7 +45,8 @@ object MuezzinRegistry {
         cacheFileName = "warda_adhan.mp3",
         videoAssetPath = "video/adhan_warda.mp4",
         videoCacheFileName = "adhan_warda.mp4",
-        phraseJsonPath = "video/adhan_phrases_warda.json"
+        phraseJsonPath = "video/adhan_phrases_warda.json",
+        isEssential = false
     )
 
     val JAZI = Muezzin(
@@ -51,49 +56,56 @@ object MuezzinRegistry {
         cacheFileName = "jazi_adhan.mp3",
         videoAssetPath = "video/adhan_jazi.mp4",
         videoCacheFileName = "adhan_jazi.mp4",
-        phraseJsonPath = "video/adhan_phrases_jazi.json"
+        phraseJsonPath = "video/adhan_phrases_jazi.json",
+        isEssential = false
     )
 
     val ABDULBASIT = Muezzin(
         id = "abdulbasit",
         nameRes = R.string.muezzin_abdulbasit,
         assetPath = "audio/abdulbasit_adhan.mp3",
-        cacheFileName = "abdulbasit_adhan.mp3"
+        cacheFileName = "abdulbasit_adhan.mp3",
+        isEssential = false
     )
 
     val BANNA = Muezzin(
         id = "banna",
         nameRes = R.string.muezzin_banna,
         assetPath = "audio/banna_adhan.mp3",
-        cacheFileName = "banna_adhan.mp3"
+        cacheFileName = "banna_adhan.mp3",
+        isEssential = false
     )
 
     val YASSER = Muezzin(
         id = "yasser",
         nameRes = R.string.muezzin_yasser,
         assetPath = "audio/yasser_adhan.mp3",
-        cacheFileName = "yasser_adhan.mp3"
+        cacheFileName = "yasser_adhan.mp3",
+        isEssential = false
     )
 
     val MANSOUR = Muezzin(
         id = "mansour",
         nameRes = R.string.muezzin_mansour,
         assetPath = "audio/mansour_adhan.mp3",
-        cacheFileName = "mansour_adhan.mp3"
+        cacheFileName = "mansour_adhan.mp3",
+        isEssential = false
     )
 
     val RIFAAT = Muezzin(
         id = "rifaat",
         nameRes = R.string.muezzin_rifaat,
         assetPath = "audio/rifaat_adhan.mp3",
-        cacheFileName = "rifaat_adhan.mp3"
+        cacheFileName = "rifaat_adhan.mp3",
+        isEssential = true
     )
 
     val MINSHAWI = Muezzin(
         id = "minshawi",
         nameRes = R.string.muezzin_minshawi,
         assetPath = "audio/minshawi_adhan.mp3",
-        cacheFileName = "minshawi_adhan.mp3"
+        cacheFileName = "minshawi_adhan.mp3",
+        isEssential = true
     )
 
     val ALL: List<Muezzin> = listOf(
@@ -119,11 +131,19 @@ object MuezzinRegistry {
         return files.contains(fileName)
     }
 
+    private fun hasPackOrAsset(context: Context, assetPath: String, isEssential: Boolean): Boolean {
+        if (assetPath.isBlank()) return false
+        if (!isEssential && PackStorage.packFile(context, PackIds.ADHAN_EXTRA, assetPath) != null) {
+            return true
+        }
+        return hasAsset(context, assetPath)
+    }
+
     fun hasVideo(context: Context, muezzin: Muezzin): Boolean =
-        hasAsset(context, muezzin.videoAssetPath)
+        hasPackOrAsset(context, muezzin.videoAssetPath, muezzin.isEssential)
 
     fun resolveMediaSource(context: Context, muezzin: Muezzin): ResolvedMuezzinMedia? {
-        if (hasAsset(context, muezzin.videoAssetPath)) {
+        if (hasPackOrAsset(context, muezzin.videoAssetPath, muezzin.isEssential)) {
             return ResolvedMuezzinMedia(
                 assetPath = muezzin.videoAssetPath,
                 cacheFileName = muezzin.videoCacheFileName.ifBlank {
@@ -132,7 +152,7 @@ object MuezzinRegistry {
                 isVideo = true
             )
         }
-        if (hasAsset(context, muezzin.assetPath)) {
+        if (hasPackOrAsset(context, muezzin.assetPath, muezzin.isEssential)) {
             return ResolvedMuezzinMedia(
                 assetPath = muezzin.assetPath,
                 cacheFileName = muezzin.cacheFileName.ifBlank {
@@ -153,6 +173,12 @@ object MuezzinRegistry {
         cacheFileName: String,
         minValidBytes: Long = MIN_VALID_CACHE_BYTES
     ): File? {
+        if (assetPath.isBlank()) return null
+        PackStorage.packFile(context, PackIds.ADHAN_EXTRA, assetPath)?.let { packFile ->
+            if (packFile.length() > minValidBytes) {
+                return packFile
+            }
+        }
         if (!hasAsset(context, assetPath)) return null
         val safeName = cacheFileName.ifBlank { assetPath.substringAfterLast('/') }
         val outFile = File(context.cacheDir, safeName)

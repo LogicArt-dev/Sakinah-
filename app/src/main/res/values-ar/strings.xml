@@ -782,4 +782,184 @@
     <string name="hadith_grade_label">الدرجة: %1$s</string>
     <string name="hadith_grade_with_source">%1$s — %2$s</string>
     <string name="stories_section_events">أحداث وسيرة</string>
+
+    <!-- Phase 60: Downloadable Content Packs & Content Management -->
+    <string name="pack_channel_name">تنزيل المحتوى</string>
+    <string name="pack_channel_desc">تنزيل حزم الأحاديث والتفسير والصوتيات في الخلفية</string>
+    <string name="pack_notif_downloading_title">جارٍ تنزيل محتوى سَكينة</string>
+    <string name="pack_notif_downloading_body">%1$d/%2$d حزم · %3$d%%</string>
+    <string name="pack_notif_complete_title">محتوى سَكينة جاهز</string>
+    <string name="pack_notif_complete_body">المحتوى المحمّل يعمل بدون إنترنت بالكامل.</string>
+    <string name="pack_notif_paused_wifi">بانتظار الواي فاي لاستكمال التنزيل</string>
+
+    <string name="pack_hadith_riyad_title">رياض الصالحين</string>
+    <string name="pack_hadith_riyad_desc">١٨٩٦ حديثًا مع الفصول والبحث الكامل</string>
+    <string name="pack_hadith_bukhari_title">صحيح البخاري</string>
+    <string name="pack_hadith_bukhari_desc">الجامع الصحيح كاملًا مع الكتب والبحث</string>
+    <string name="pack_hadith_muslim_title">صحيح مسلم</string>
+    <string name="pack_hadith_muslim_desc">صحيح مسلم كاملًا مع الكتب والبحث</string>
+    <string name="pack_hadith_sunan_4_title">السنن الأربعة</string>
+    <string name="pack_hadith_sunan_4_desc">أبو داود والترمذي والنسائي وابن ماجه مع التقييم</string>
+    <string name="pack_tafseer_muyassar_title">التفسير الميسر</string>
+    <string name="pack_tafseer_muyassar_desc">تفسير ميسر لآيات القرآن الكريم كاملًا</string>
+    <string name="pack_ruqyah_maher_title">الرقية الصوتية (المعيقلي)</string>
+    <string name="pack_ruqyah_maher_desc">تلاوة الرقية الشرعية بصوت الشيخ ماهر المعيقلي</string>
+    <string name="pack_adhan_extra_title">مؤذنون إضافيون (٦ أصوات)</string>
+    <string name="pack_adhan_extra_desc">عبد الباسط والبنا وياسر ومنصور ووردة وجازي</string>
+    <string name="pack_iftar_cannon_title">مدفع الإفطار الرمضاني</string>
+    <string name="pack_iftar_cannon_desc">صوت مدفع الإفطار التراثي عند أذان المغرب</string>
+
+    <string name="pack_badge_essential">أساسي</string>
+    <string name="pack_badge_optional">اختياري</string>
+    <string name="pack_badge_installed">مُثبت</string>
+    <string name="pack_badge_needs_download">يحتاج تحميل</string>
+    <string name="pack_action_download">تنزيل الحزمة</string>
+    <string name="pack_action_retry">إعادة المحاولة</string>
+    <string name="pack_action_cancel">إلغاء</string>
+    <string name="pack_action_pause">إيقاف مؤقت</string>
+    <string name="pack_action_delete">حذف</string>
+    <string name="pack_action_download_missing">تنزيل الناقص</string>
+    <string name="pack_action_download_essential">تنزيل الحزم الأساسية</string>
+    <string name="pack_action_download_later">لاحقًا</string>
+    <string name="pack_action_manage">إدارة المحتوى</string>
+    <string name="pack_action_refresh_catalog">تحديث القائمة</string>
+
+    <string name="pack_hadith_missing_title">%1$s غير محمّل بعد</string>
+    <string name="pack_hadith_missing_body">حمّل هذه المجموعة مرة واحدة للقراءة والبحث بدون إنترنت.</string>
+    <string name="pack_tafseer_missing_title">التفسير الميسر غير محمّل بعد</string>
+    <string name="pack_tafseer_missing_body">حمّله مرة واحدة (~١.٥ ميجا) لقراءة التفسير في أي وقت بدون إنترنت.</string>
+    <string name="pack_ruqyah_missing_title">الرقية الصوتية غير محمّلة بعد</string>
+    <string name="pack_ruqyah_missing_body">الآيات المكتوبة تعمل دائمًا. حمّل التلاوة الصوتية (~٣٠ ميجا) للاستماع بدون إنترنت.</string>
+    <string name="pack_muezzin_missing_body">حمّل حزمة المؤذنين الإضافيين لمعاينة واختيار هذا الصوت. طوبار والمنشاوي ورفعت جاهزون دائمًا.</string>
+    <string name="pack_ruqyah_notif_download_title">حمّل حزمة الرقية الصوتية</string>
+    <string name="pack_ruqyah_notif_download_body">افتح الرقية في سَكينة لتنزيل التلاوة الصوتية.</string>
+
+    <string name="pack_banner_downloading">جارٍ تنزيل %1$d حزم (%2$d%%)</string>
+    <string name="pack_banner_details">التفاصيل</string>
+    <string name="pack_welcome_title">مرحبًا بك في سَكينة</string>
+    <string name="pack_welcome_body">القرآن والأذكار والأربعون النووية والمواقيت و٣ مؤذنين تعمل فورًا. هل تريد تنزيل الكتب والصوتيات الأساسية الآن لتعمل بدون إنترنت؟</string>
+    <string name="pack_welcome_wifi_hint">عبر الواي فاي افتراضيًا. يمكنك إدارة التنزيلات في أي وقت من الإعدادات.</string>
+
+    <string name="settings_content_management_title">إدارة المحتوى</string>
+    <string name="settings_content_management_subtitle">%1$d من %2$d حزم مثبتة (%3$s)</string>
+    <string name="pack_mgmt_storage_summary">مساحة الحزم المثبتة: %1$s</string>
+    <string name="pack_mgmt_wifi_only_title">التنزيل عبر الواي فاي فقط</string>
+    <string name="pack_mgmt_wifi_only_subtitle">إيقاف التنزيل التلقائي والخلفي مؤقتًا عند استخدام بيانات الهاتف</string>
+    <string name="pack_mgmt_auto_download_title">تنزيل الحزم الأساسية تلقائيًا</string>
+    <string name="pack_mgmt_auto_download_subtitle">جلب حزم الحديث والتفسير والرقية الأساسية تلقائيًا في الخلفية</string>
+    <string name="pack_mgmt_delete_confirm_title">حذف %1$s؟</string>
+    <string name="pack_mgmt_delete_confirm_body">سيوفر %1$s من مساحة الجهاز. يمكنك إعادة تنزيلها في أي وقت.</string>
+    <string name="pack_mgmt_catalog_updated">تم تحديث قائمة الحزم</string>
+    <string name="pack_size_mb">%1$.1f م.ب</string>
+    <string name="pack_progress_percent">%1$d%% · %2$s</string>
+    <string name="pack_verifying">جارٍ التحقق من سلامة الملف…</string>
+
+    <string name="pack_error_no_internet">لا يوجد اتصال بالإنترنت. سيستأنف التنزيل عند الاتصال.</string>
+    <string name="pack_error_wifi_only">متوقف مؤقتًا — التنزيل عبر الواي فاي فقط مفعّل. اتصل بالواي فاي أو غيّر الإعداد.</string>
+    <string name="pack_error_checksum">الملف المحمّل لم يجتز فحص السلامة. يرجى المحاولة مرة أخرى.</string>
+    <string name="pack_error_server">خادم التنزيل غير متاح مؤقتًا. حاول لاحقًا.</string>
+    <string name="pack_error_not_found">الحزمة غير متاحة بعد. تحقق من التحديثات.</string>
+    <string name="pack_error_disk_full">لا توجد مساحة تخزين كافية لتثبيت هذه الحزمة.</string>
+    <string name="pack_error_timeout">انتهت مهلة الاتصال. اضغط إعادة للاستكمال.</string>
+    <string name="pack_error_max_retries">فشل التنزيل بعد عدة محاولات. اضغط إعادة للمحاولة.</string>
+    <string name="pack_error_manifest">تعذر تحديث قائمة الحزم. يتم استخدام البيانات المخزنة.</string>
+
+    <!-- Phase 62: Periodic Adhkar Notifications -->
+    <string name="periodic_dhikr_notif_title">تذكير بالذكر</string>
+    <string name="periodic_dhikr_action_next">التالي</string>
+    <string name="periodic_dhikr_action_snooze">تأجيل ١٥ د</string>
+    <string name="settings_section_periodic_dhikr">تذكيرات الأذكار</string>
+    <string name="settings_periodic_dhikr_title">إشعارات الأذكار الدورية</string>
+    <string name="settings_periodic_dhikr_subtitle">تذكيرات لطيفة بالأذكار خلال ساعات نشاطك بدون إنترنت</string>
+    <string name="settings_periodic_dhikr_interval">الفاصل الزمني للتذكير</string>
+    <string name="settings_periodic_dhikr_interval_value">كل %1$d دقيقة</string>
+    <string name="settings_periodic_dhikr_categories">أبواب الأذكار</string>
+    <string name="settings_periodic_dhikr_categories_count">%1$d أبواب محددة</string>
+    <string name="settings_periodic_dhikr_hours">ساعات التفعيل</string>
+    <string name="settings_periodic_dhikr_style">نمط الإشعار</string>
+    <string name="settings_periodic_dhikr_style_card">بطاقة مصممة</string>
+    <string name="settings_periodic_dhikr_style_text">نص فقط</string>
+    <string name="settings_periodic_dhikr_style_full">إشعار كامل بعدّاد</string>
+    <string name="settings_periodic_dhikr_count_title">عدّاد التكرار في الإشعار</string>
+    <string name="settings_periodic_dhikr_count_subtitle">إظهار زر +١ والتقدم مباشرة داخل الإشعار</string>
+    <string name="settings_periodic_dhikr_test">اختبار إشعار الذكر الآن</string>
+    <string name="settings_periodic_dhikr_test_sent">تم إرسال إشعار الذكر</string>
+    <string name="periodic_dhikr_cat_salawat">الصلاة على النبي ﷺ</string>
+    <string name="periodic_dhikr_cat_custom">أذكاري الخاصة</string>
+
+    <!-- Phase 62: Custom User Adhkar -->
+    <string name="custom_athkar_empty_title">لا توجد أذكار خاصة بعد</string>
+    <string name="custom_athkar_empty_body">أضف أذكارك أو أدعيتك الشخصية لترديدها ومتابعتها بدون إنترنت.</string>
+    <string name="custom_athkar_add_button">إضافة ذكر خاص</string>
+    <string name="custom_athkar_edit_title">تعديل الذكر الخاص</string>
+    <string name="custom_athkar_new_title">ذكر خاص جديد</string>
+    <string name="custom_athkar_text_label">نص الذكر (بالعربية)</string>
+    <string name="custom_athkar_target_label">العدد المستهدف</string>
+    <string name="custom_athkar_note_label">المصدر أو ملاحظة (اختياري)</string>
+    <string name="custom_athkar_save">حفظ</string>
+    <string name="custom_athkar_delete_title">حذف الذكر؟</string>
+    <string name="custom_athkar_delete_body">سيتم حذف هذا الذكر الخاص مع سجل تكراره.</string>
+    <string name="custom_athkar_delete_confirm">حذف</string>
+    <string name="custom_athkar_edit_action">تعديل</string>
+    <string name="custom_athkar_delete_action">حذف</string>
+
+    <!-- Phase 62: Fasting Tracker & Qada -->
+    <string name="fasting_tab_voluntary">صيام التطوع</string>
+    <string name="fasting_tab_qada">قضاء رمضان</string>
+    <string name="fasting_tab_log">السجل</string>
+    <string name="fasting_today_card_title">صيام اليوم</string>
+    <string name="fasting_today_toggle_on">صُمت اليوم ✓</string>
+    <string name="fasting_today_toggle_off">تسجيل صيام اليوم</string>
+    <string name="fasting_type_qada">قضاء</string>
+    <string name="fasting_type_voluntary">تطوع</string>
+    <string name="fasting_qada_year_label">السنة الهجرية</string>
+    <string name="fasting_qada_owed_label">الأيام المطلوبة</string>
+    <string name="fasting_qada_progress_format">تم قضاء %1$d من %2$d يوم</string>
+    <string name="fasting_qada_remaining_format">المتبقي %1$d يوم</string>
+    <string name="fasting_qada_log_today">تسجيل يوم قضاء لليوم</string>
+    <string name="fasting_qada_reminder_title">تذكير أسبوعي بالقضاء</string>
+    <string name="fasting_qada_reminder_subtitle">تذكير مرة أسبوعيًا حتى إتمام الأيام المطلوبة</string>
+    <string name="fasting_qada_reminder_day">يوم التذكير</string>
+    <string name="fasting_qada_notif_title">تذكير صيام القضاء</string>
+    <string name="fasting_qada_notif_body">تذكير لطيف بأيام القضاء المتبقية عليك (%1$d يومًا).</string>
+    <string name="fasting_log_summary_total">الإجمالي: %1$d</string>
+    <string name="fasting_log_summary_voluntary">تطوع: %1$d</string>
+    <string name="fasting_log_summary_qada">قضاء: %1$d</string>
+    <string name="fasting_log_empty">لم يتم تسجيل أيام صيام بعد. استخدم \"صُمت اليوم\" أو سجل القضاء للاحتفاظ بسجلك الشخصي.</string>
+    <string name="fasting_log_delete_cd">حذف سجل الصيام</string>
+
+    <!-- Phase 62: Illustrated Lessons -->
+    <string name="illustrated_lessons_title">دروس مصورة خطوة بخطوة</string>
+    <string name="illustrated_lessons_subtitle">شرح مرئي للوضوء والصلاة والعمرة مع الأذكار المأثورة</string>
+    <string name="illustrated_lessons_card_cta">دروس مصورة (الوضوء والصلاة والعمرة)</string>
+    <string name="illustrated_lesson_step_format">الخطوة %1$d من %2$d</string>
+    <string name="illustrated_lesson_dua_label">الدعاء والذكر</string>
+    <string name="illustrated_lesson_tips_label">ملاحظات عملية</string>
+    <string name="illustrated_lesson_prev">السابق</string>
+    <string name="illustrated_lesson_next">التالي</string>
+
+    <!-- Phase 62: Ramadan Suhoor & Iftar Alerts -->
+    <string name="ramadan_suhoor_notif_title">تذكير السحور</string>
+    <string name="ramadan_suhoor_notif_body">تبقّى %1$d دقيقة على الفجر — تسحروا فإن في السحور بركة.</string>
+    <string name="ramadan_iftar_alert_notif_title">اقترب موعد الإفطار</string>
+    <string name="ramadan_iftar_alert_notif_body">تبقّى %1$d دقيقة على أذان المغرب — استعد للإفطار والدعاء.</string>
+
+    <!-- Phase 62: Share Hadith / Dhikr as Image -->
+    <string name="share_image_hadith_action">مشاركة كصورة</string>
+    <string name="share_image_dhikr_action">مشاركة كصورة</string>
+    <string name="athkar_copy_action">نسخ</string>
+    <string name="athkar_share_text_action">مشاركة كنص</string>
+    <string name="athkar_copied_toast">تم النسخ</string>
+    <string name="athkar_more_options_cd">خيارات إضافية</string>
+
+    <!-- Phase 62: Extra Tafsirs -->
+    <string name="pack_tafseer_sadi_title">تفسير السعدي</string>
+    <string name="pack_tafseer_sadi_desc">تيسير الكريم الرحمن — تفسير ميسر وواضح للعمل بدون إنترنت</string>
+    <string name="pack_tafseer_ibnkathir_title">تفسير ابن كثير</string>
+    <string name="pack_tafseer_ibnkathir_desc">تفسير القرآن العظيم للإمام ابن كثير للقراءة بدون إنترنت</string>
+    <string name="tafseer_source_muyassar">الميسر</string>
+    <string name="tafseer_source_sadi">السعدي</string>
+    <string name="tafseer_source_ibnkathir">ابن كثير</string>
+    <string name="tafseer_pack_required_title">حزمة %1$s غير محمّلة</string>
+    <string name="tafseer_pack_required_body">حمّل هذا التفسير مرة واحدة لقراءته بدون إنترنت في جميع السور والآيات.</string>
 </resources>

@@ -23,12 +23,23 @@ class AthkarDetailViewModel @Inject constructor(
 
     val categoryId: String = savedStateHandle.get<String>("categoryId").orEmpty()
 
+    val isCustomCategory: Boolean = categoryId == AthkarRepository.CUSTOM_CATEGORY_ID
+
     val category: AthkarCategory? = repository.getCategories()
         .firstOrNull { it.id == categoryId }
 
-    val items: List<AthkarItem> = category?.let {
-        repository.getCategoryFile(it).items
-    }.orEmpty()
+    val items: List<AthkarItem> = if (isCustomCategory) {
+        emptyList()
+    } else {
+        category?.let { repository.getCategoryFile(it).items }.orEmpty()
+    }
+
+    val itemsState: StateFlow<List<AthkarItem>> = if (isCustomCategory) {
+        repository.observeCustomAthkarItems()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    } else {
+        kotlinx.coroutines.flow.MutableStateFlow(items)
+    }
 
     val progress: StateFlow<Map<String, AthkarProgressEntity>> =
         repository.observeCategoryProgress(categoryId).map { list ->
@@ -44,6 +55,24 @@ class AthkarDetailViewModel @Inject constructor(
     fun resetItem(item: AthkarItem) {
         viewModelScope.launch {
             repository.resetItem(categoryId, item.id)
+        }
+    }
+
+    fun addCustomDhikr(arabicText: String, targetCount: Int, note: String) {
+        viewModelScope.launch {
+            repository.addCustomDhikr(arabicText, targetCount, note)
+        }
+    }
+
+    fun updateCustomDhikr(itemId: String, arabicText: String, targetCount: Int, note: String) {
+        viewModelScope.launch {
+            repository.updateCustomDhikr(itemId, arabicText, targetCount, note)
+        }
+    }
+
+    fun deleteCustomDhikr(itemId: String) {
+        viewModelScope.launch {
+            repository.deleteCustomDhikr(itemId)
         }
     }
 }

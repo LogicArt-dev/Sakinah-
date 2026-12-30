@@ -96,6 +96,8 @@ import com.logicart.sakinah.core.design.PureWhite
 import com.logicart.sakinah.core.design.QuranFontFamily
 import com.logicart.sakinah.core.design.SakinahGold
 import com.logicart.sakinah.core.design.SakinahThemeExt
+import com.logicart.sakinah.core.packs.PackIds
+import com.logicart.sakinah.core.packs.ui.PackDownloadCard
 import com.logicart.sakinah.core.ui.SakinahCard
 import com.logicart.sakinah.core.ui.isArabicLocale
 import java.util.Locale
@@ -113,6 +115,7 @@ fun RuqyahPlayerScreen(
     viewModel: RuqyahViewModel = hiltViewModel()
 ) {
     val playback by viewModel.playbackState.collectAsStateWithLifecycle()
+    val ruqyahPackState by viewModel.ruqyahPackState.collectAsStateWithLifecycle()
     val settings by viewModel.ruqyahSettings.collectAsStateWithLifecycle()
     val sections by viewModel.sections.collectAsStateWithLifecycle()
 
@@ -179,38 +182,51 @@ fun RuqyahPlayerScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
-                    RuqyahHeroPlayerCard(
-                        playback = playback,
-                        displayedPosMs = displayedPosMs,
-                        effectiveSpeed = effectiveSpeed,
-                        effectiveLoop = effectiveLoop,
-                        selectedSleepMinutes = selectedSleepMinutes,
-                        onTogglePlayPause = { viewModel.togglePlayPause() },
-                        onStop = {
-                            selectedSleepMinutes = 0
-                            viewModel.stop()
-                        },
-                        onSeekTo = { viewModel.seekTo(it) },
-                        onSkipBack = {
-                            val target = (displayedPosMs - SKIP_STEP_MS).coerceAtLeast(0L)
-                            viewModel.seekTo(target.toInt())
-                        },
-                        onSkipForward = {
-                            val maxDur = playback.durationMs.coerceAtLeast(0L)
-                            val target = if (maxDur > 0L) {
-                                (displayedPosMs + SKIP_STEP_MS).coerceAtMost(maxDur)
-                            } else {
-                                displayedPosMs + SKIP_STEP_MS
+                    if (playback.assetAvailable) {
+                        RuqyahHeroPlayerCard(
+                            playback = playback,
+                            displayedPosMs = displayedPosMs,
+                            effectiveSpeed = effectiveSpeed,
+                            effectiveLoop = effectiveLoop,
+                            selectedSleepMinutes = selectedSleepMinutes,
+                            onTogglePlayPause = { viewModel.togglePlayPause() },
+                            onStop = {
+                                selectedSleepMinutes = 0
+                                viewModel.stop()
+                            },
+                            onSeekTo = { viewModel.seekTo(it) },
+                            onSkipBack = {
+                                val target = (displayedPosMs - SKIP_STEP_MS).coerceAtLeast(0L)
+                                viewModel.seekTo(target.toInt())
+                            },
+                            onSkipForward = {
+                                val maxDur = playback.durationMs.coerceAtLeast(0L)
+                                val target = if (maxDur > 0L) {
+                                    (displayedPosMs + SKIP_STEP_MS).coerceAtMost(maxDur)
+                                } else {
+                                    displayedPosMs + SKIP_STEP_MS
+                                }
+                                viewModel.seekTo(target.toInt())
+                            },
+                            onSelectSpeed = { viewModel.setSpeed(it) },
+                            onToggleLoop = { viewModel.setLoopEnabled(!effectiveLoop) },
+                            onSelectSleepMinutes = { mins ->
+                                selectedSleepMinutes = mins
+                                viewModel.setSleepTimerMinutes(mins)
                             }
-                            viewModel.seekTo(target.toInt())
-                        },
-                        onSelectSpeed = { viewModel.setSpeed(it) },
-                        onToggleLoop = { viewModel.setLoopEnabled(!effectiveLoop) },
-                        onSelectSleepMinutes = { mins ->
-                            selectedSleepMinutes = mins
-                            viewModel.setSleepTimerMinutes(mins)
-                        }
-                    )
+                        )
+                    } else {
+                        PackDownloadCard(
+                            packId = PackIds.RUQYAH_MAHER,
+                            packState = ruqyahPackState,
+                            packMeta = viewModel.ruqyahPackMeta,
+                            titleOverride = stringResource(R.string.pack_ruqyah_missing_title),
+                            bodyOverride = stringResource(R.string.pack_ruqyah_missing_body),
+                            onDownload = { viewModel.downloadRuqyahAudio() },
+                            onCancel = { viewModel.cancelRuqyahDownload() },
+                            onRetry = { viewModel.retryRuqyahDownload() }
+                        )
+                    }
                 }
 
                 item {

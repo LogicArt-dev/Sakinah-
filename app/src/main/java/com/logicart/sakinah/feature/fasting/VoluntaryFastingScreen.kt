@@ -33,19 +33,23 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +89,7 @@ fun VoluntaryFastingScreen(
     val coroutineScope = rememberCoroutineScope()
     val permissionDeniedMsg = stringResource(R.string.settings_notifications_permission_denied)
 
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showTimeDialog by remember { mutableStateOf(false) }
     var pendingEnableType by remember { mutableStateOf<VoluntaryFastType?>(null) }
 
@@ -131,231 +136,104 @@ fun VoluntaryFastingScreen(
             )
         }
     ) { innerPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            LazyColumn(
+            PrimaryTabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = tokens.background,
+                contentColor = accent,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 640.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .widthIn(max = 640.dp)
             ) {
-                item {
-                    SakinahCard(
-                        showPattern = true,
-                        patternColor = accent,
-                        accentBorderColor = accent.copy(alpha = 0.45f)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                SakinahIconBadge(
-                                    icon = Icons.Outlined.NightsStay,
-                                    tint = accent,
-                                    size = 42.dp,
-                                    iconSize = 22.dp
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.voluntary_fasting_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = accent
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.voluntary_fasting_ramadan_note),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = tokens.textSecondary
-                                    )
-                                }
-                            }
-                            HorizontalDivider(color = tokens.cardBorder)
-                            val formattedTime = String.format(
-                                Locale.US,
-                                "%02d:%02d",
-                                state.settings.reminderHour,
-                                state.settings.reminderMinute
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { showTimeDialog = true }
-                                    .padding(horizontal = 4.dp, vertical = 8.dp)
-                                    .testTag("voluntary_fasting_time_item"),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Schedule,
-                                    contentDescription = null,
-                                    tint = accent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = stringResource(R.string.voluntary_fasting_reminder_time),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = tokens.textPrimary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = accent.copy(alpha = 0.16f),
-                                    border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
-                                ) {
-                                    Text(
-                                        text = formattedTime,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = accent,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = {
+                        Text(
+                            text = stringResource(R.string.fasting_tab_voluntary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    modifier = Modifier.testTag("fasting_tab_voluntary")
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = {
+                        Text(
+                            text = stringResource(R.string.fasting_tab_qada),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    modifier = Modifier.testTag("fasting_tab_qada")
+                )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = {
+                        Text(
+                            text = stringResource(R.string.fasting_tab_log),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    modifier = Modifier.testTag("fasting_tab_log")
+                )
+            }
 
-                items(
-                    items = VoluntaryFastType.entries,
-                    key = { it.name }
-                ) { fastType ->
-                    val enabled = fastType in state.settings.enabledTypes
-                    SakinahCard(
-                        showPattern = false,
-                        accentBorderColor = if (enabled) accent.copy(alpha = 0.5f) else tokens.cardBorder
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 60.dp)
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                                .testTag("fast_item_${fastType.name.lowercase(Locale.ROOT)}"),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(fastType.titleRes()),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = tokens.textPrimary
-                                )
-                                Text(
-                                    text = stringResource(fastType.descRes()),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = tokens.textSecondary
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Switch(
-                                checked = enabled,
-                                onCheckedChange = { wantEnabled ->
-                                    if (!wantEnabled) {
-                                        viewModel.setFastEnabled(fastType, false)
-                                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        val granted = ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.POST_NOTIFICATIONS
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        if (granted) {
-                                            viewModel.setFastEnabled(fastType, true)
-                                        } else {
-                                            pendingEnableType = fastType
-                                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        }
-                                    } else {
-                                        viewModel.setFastEnabled(fastType, true)
-                                    }
-                                },
-                                modifier = Modifier.testTag("fast_switch_${fastType.name.lowercase(Locale.ROOT)}")
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    SakinahCard(
-                        showPattern = false,
-                        accentBorderColor = tokens.accentCyan.copy(alpha = 0.4f)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                SakinahIconBadge(
-                                    icon = Icons.Outlined.CalendarMonth,
-                                    tint = tokens.accentCyan,
-                                    size = 38.dp,
-                                    iconSize = 20.dp
-                                )
-                                Text(
-                                    text = stringResource(R.string.voluntary_fasting_upcoming_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = tokens.textPrimary
-                                )
-                            }
-                            if (state.isRamadanNow || state.upcomingFasts.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.voluntary_fasting_no_upcoming),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = tokens.textSecondary
-                                )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                when (selectedTab) {
+                    0 -> VoluntaryTabContent(
+                        state = state,
+                        isArabic = isArabic,
+                        onToggleToday = viewModel::toggleTodayVoluntaryFast,
+                        onOpenTimeDialog = { showTimeDialog = true },
+                        onToggleFastType = { fastType, wantEnabled ->
+                            if (!wantEnabled) {
+                                viewModel.setFastEnabled(fastType, false)
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (granted) {
+                                    viewModel.setFastEnabled(fastType, true)
+                                } else {
+                                    pendingEnableType = fastType
+                                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
                             } else {
-                                state.upcomingFasts.take(10).forEachIndexed { idx, upcoming ->
-                                    if (idx > 0) HorizontalDivider(color = tokens.cardBorder)
-                                    val hijriLabel = IslamicDateHelper.formatHijri(
-                                        gregorian = upcoming.date,
-                                        dayOffset = state.hijriOffset,
-                                        isArabic = isArabic
-                                    )
-                                    val gregLabel = IslamicDateHelper.formatGregorian(
-                                        gregorian = upcoming.date,
-                                        isArabic = isArabic
-                                    )
-                                    val labels = upcoming.types.joinToString(" · ") {
-                                        context.getString(it.titleRes())
-                                    }
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = labels,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = tokens.accentCyan
-                                        )
-                                        Text(
-                                            text = "$hijriLabel • $gregLabel",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = tokens.textSecondary
-                                        )
-                                    }
-                                }
+                                viewModel.setFastEnabled(fastType, true)
                             }
                         }
-                    }
+                    )
+
+                    1 -> QadaTrackingTab(
+                        state = state,
+                        snackbarHostState = snackbarHostState,
+                        onSelectYear = viewModel::selectQadaYear,
+                        onAdjustOwed = viewModel::adjustQadaOwed,
+                        onToggleTodayQada = viewModel::logTodayQadaFast,
+                        onSetReminderEnabled = viewModel::setQadaReminderEnabled,
+                        onSetReminderDay = viewModel::setQadaReminderDayOfWeek
+                    )
+
+                    else -> FastingLogTab(
+                        state = state,
+                        onDeleteLog = viewModel::deleteLog
+                    )
                 }
             }
         }
@@ -369,6 +247,232 @@ fun VoluntaryFastingScreen(
             onDismiss = { showTimeDialog = false },
             titleRes = R.string.voluntary_fasting_reminder_time
         )
+    }
+}
+
+@Composable
+private fun VoluntaryTabContent(
+    state: VoluntaryFastingUiState,
+    isArabic: Boolean,
+    onToggleToday: () -> Unit,
+    onOpenTimeDialog: () -> Unit,
+    onToggleFastType: (VoluntaryFastType, Boolean) -> Unit
+) {
+    val tokens = SakinahThemeExt.tokens
+    val accent = tokens.accentGold
+    val context = LocalContext.current
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 640.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            TodayFastingToggleCard(
+                todayLogged = state.todayVoluntaryLogged,
+                hijriOffset = state.hijriOffset,
+                onToggleToday = onToggleToday
+            )
+        }
+
+        item {
+            SakinahCard(
+                showPattern = true,
+                patternColor = accent,
+                accentBorderColor = accent.copy(alpha = 0.45f)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SakinahIconBadge(
+                            icon = Icons.Outlined.NightsStay,
+                            tint = accent,
+                            size = 42.dp,
+                            iconSize = 22.dp
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.voluntary_fasting_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = accent
+                            )
+                            Text(
+                                text = stringResource(R.string.voluntary_fasting_ramadan_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = tokens.textSecondary
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = tokens.cardBorder)
+                    val formattedTime = String.format(
+                        Locale.US,
+                        "%02d:%02d",
+                        state.settings.reminderHour,
+                        state.settings.reminderMinute
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onOpenTimeDialog)
+                            .padding(horizontal = 4.dp, vertical = 8.dp)
+                            .testTag("voluntary_fasting_time_item"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Schedule,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(R.string.voluntary_fasting_reminder_time),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = accent.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = formattedTime,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = accent,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        items(
+            items = VoluntaryFastType.entries,
+            key = { it.name }
+        ) { fastType ->
+            val enabled = fastType in state.settings.enabledTypes
+            SakinahCard(
+                showPattern = false,
+                accentBorderColor = if (enabled) accent.copy(alpha = 0.5f) else tokens.cardBorder
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 60.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .testTag("fast_item_${fastType.name.lowercase(Locale.ROOT)}"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(fastType.titleRes()),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = tokens.textPrimary
+                        )
+                        Text(
+                            text = stringResource(fastType.descRes()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.textSecondary
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = { wantEnabled -> onToggleFastType(fastType, wantEnabled) },
+                        modifier = Modifier.testTag("fast_switch_${fastType.name.lowercase(Locale.ROOT)}")
+                    )
+                }
+            }
+        }
+
+        item {
+            SakinahCard(
+                showPattern = false,
+                accentBorderColor = tokens.accentCyan.copy(alpha = 0.4f)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SakinahIconBadge(
+                            icon = Icons.Outlined.CalendarMonth,
+                            tint = tokens.accentCyan,
+                            size = 38.dp,
+                            iconSize = 20.dp
+                        )
+                        Text(
+                            text = stringResource(R.string.voluntary_fasting_upcoming_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.textPrimary
+                        )
+                    }
+                    if (state.isRamadanNow || state.upcomingFasts.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.voluntary_fasting_no_upcoming),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.textSecondary
+                        )
+                    } else {
+                        state.upcomingFasts.take(10).forEachIndexed { idx, upcoming ->
+                            if (idx > 0) HorizontalDivider(color = tokens.cardBorder)
+                            val hijriLabel = IslamicDateHelper.formatHijri(
+                                gregorian = upcoming.date,
+                                dayOffset = state.hijriOffset,
+                                isArabic = isArabic
+                            )
+                            val gregLabel = IslamicDateHelper.formatGregorian(
+                                gregorian = upcoming.date,
+                                isArabic = isArabic
+                            )
+                            val labels = upcoming.types.joinToString(" · ") {
+                                context.getString(it.titleRes())
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = labels,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = tokens.accentCyan
+                                )
+                                Text(
+                                    text = "$hijriLabel • $gregLabel",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = tokens.textSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

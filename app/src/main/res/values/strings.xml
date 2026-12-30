@@ -782,4 +782,184 @@
     <string name="hadith_grade_label">Grade: %1$s</string>
     <string name="hadith_grade_with_source">%1$s — %2$s</string>
     <string name="stories_section_events">Seerah &amp; Historical Events</string>
+
+    <!-- Phase 60: Downloadable Content Packs & Content Management -->
+    <string name="pack_channel_name">Content Downloads</string>
+    <string name="pack_channel_desc">Background downloads for optional Hadith, Tafseer, and Audio packs</string>
+    <string name="pack_notif_downloading_title">Downloading Sakinah content</string>
+    <string name="pack_notif_downloading_body">%1$d/%2$d packs · %3$d%%</string>
+    <string name="pack_notif_complete_title">Sakinah content is ready</string>
+    <string name="pack_notif_complete_body">Downloaded content works completely offline.</string>
+    <string name="pack_notif_paused_wifi">Waiting for Wi-Fi to continue downloads</string>
+
+    <string name="pack_hadith_riyad_title">Riyad as-Salihin</string>
+    <string name="pack_hadith_riyad_desc">Full 1,896 authentic hadiths with chapters &amp; search</string>
+    <string name="pack_hadith_bukhari_title">Sahih al-Bukhari</string>
+    <string name="pack_hadith_bukhari_desc">Complete Sahih al-Bukhari collection</string>
+    <string name="pack_hadith_muslim_title">Sahih Muslim</string>
+    <string name="pack_hadith_muslim_desc">Complete Sahih Muslim collection</string>
+    <string name="pack_hadith_sunan_4_title">The Four Sunan</string>
+    <string name="pack_hadith_sunan_4_desc">Abu Dawud, at-Tirmidhi, an-Nasa\'i &amp; Ibn Majah with scholarly grades</string>
+    <string name="pack_tafseer_muyassar_title">Al-Tafsir Al-Muyassar</string>
+    <string name="pack_tafseer_muyassar_desc">Simplified verse-by-verse Quran explanation</string>
+    <string name="pack_ruqyah_maher_title">Audio Ruqyah (Al-Muaiqly)</string>
+    <string name="pack_ruqyah_maher_desc">Full audio recitation by Sheikh Maher Al-Muaiqly</string>
+    <string name="pack_adhan_extra_title">Extra Muezzins (6 Voices)</string>
+    <string name="pack_adhan_extra_desc">Abdul Basit, El-Banna, Yasser, Mansour, Warda &amp; Jazi</string>
+    <string name="pack_iftar_cannon_title">Ramadan Iftar Cannon</string>
+    <string name="pack_iftar_cannon_desc">Traditional cannon sound for Ramadan Iftar time</string>
+
+    <string name="pack_badge_essential">Essential</string>
+    <string name="pack_badge_optional">Optional</string>
+    <string name="pack_badge_installed">Installed</string>
+    <string name="pack_badge_needs_download">Needs Download</string>
+    <string name="pack_action_download">Download Pack</string>
+    <string name="pack_action_retry">Retry</string>
+    <string name="pack_action_cancel">Cancel</string>
+    <string name="pack_action_pause">Pause</string>
+    <string name="pack_action_delete">Delete</string>
+    <string name="pack_action_download_missing">Download Missing</string>
+    <string name="pack_action_download_essential">Download Essential Packs</string>
+    <string name="pack_action_download_later">Later</string>
+    <string name="pack_action_manage">Manage Content</string>
+    <string name="pack_action_refresh_catalog">Refresh Catalog</string>
+
+    <string name="pack_hadith_missing_title">%1$s isn\'t downloaded yet</string>
+    <string name="pack_hadith_missing_body">Download this collection once to read and search completely offline.</string>
+    <string name="pack_tafseer_missing_title">Al-Tafsir Al-Muyassar isn\'t downloaded yet</string>
+    <string name="pack_tafseer_missing_body">Download once (~1.5 MB) to read verse explanations anytime offline.</string>
+    <string name="pack_ruqyah_missing_title">Audio Ruqyah isn\'t downloaded yet</string>
+    <string name="pack_ruqyah_missing_body">Written Ruqyah verses work anytime. Download audio (~30 MB) to listen offline.</string>
+    <string name="pack_muezzin_missing_body">Download the Extra Muezzins pack to preview and select this voice. Tobar, Minshawi &amp; Rifaat are always ready.</string>
+    <string name="pack_ruqyah_notif_download_title">Download Audio Ruqyah pack</string>
+    <string name="pack_ruqyah_notif_download_body">Open Ruqyah in Sakinah to download the audio recitation.</string>
+
+    <string name="pack_banner_downloading">Downloading %1$d packs (%2$d%%)</string>
+    <string name="pack_banner_details">Details</string>
+    <string name="pack_welcome_title">Welcome to Sakinah</string>
+    <string name="pack_welcome_body">The Quran, Athkar, 40 Nawawi, Prayer Times &amp; 3 Muezzins work right away. Download essential books &amp; audio now to unlock everything offline?</string>
+    <string name="pack_welcome_wifi_hint">Only via Wi-Fi by default. You can manage downloads anytime in Settings.</string>
+
+    <string name="settings_content_management_title">Content Management</string>
+    <string name="settings_content_management_subtitle">%1$d of %2$d packs installed (%3$s)</string>
+    <string name="pack_mgmt_storage_summary">Installed Packs Storage: %1$s</string>
+    <string name="pack_mgmt_wifi_only_title">Wi-Fi Only Downloads</string>
+    <string name="pack_mgmt_wifi_only_subtitle">Pause automatic and background downloads on mobile data</string>
+    <string name="pack_mgmt_auto_download_title">Auto-Download Essential Packs</string>
+    <string name="pack_mgmt_auto_download_subtitle">Automatically fetch essential Hadith, Tafseer &amp; Ruqyah in background</string>
+    <string name="pack_mgmt_delete_confirm_title">Delete %1$s?</string>
+    <string name="pack_mgmt_delete_confirm_body">Frees %1$s of device storage. You can re-download it anytime.</string>
+    <string name="pack_mgmt_catalog_updated">Pack catalog refreshed</string>
+    <string name="pack_size_mb">%1$.1f MB</string>
+    <string name="pack_progress_percent">%1$d%% · %2$s</string>
+    <string name="pack_verifying">Verifying integrity…</string>
+
+    <string name="pack_error_no_internet">No internet connection. Download will resume when online.</string>
+    <string name="pack_error_wifi_only">Paused — Wi-Fi only is enabled. Connect to Wi-Fi or change in Content Management.</string>
+    <string name="pack_error_checksum">Downloaded file didn\'t pass integrity check. Please retry.</string>
+    <string name="pack_error_server">Download server is temporarily unavailable. Please try again later.</string>
+    <string name="pack_error_not_found">Pack isn\'t published yet. Check for updates.</string>
+    <string name="pack_error_disk_full">Not enough storage space to install this pack.</string>
+    <string name="pack_error_timeout">Connection timed out. Tap retry to resume from where it stopped.</string>
+    <string name="pack_error_max_retries">Download failed after multiple attempts. Tap retry to try again.</string>
+    <string name="pack_error_manifest">Couldn\'t refresh pack catalog. Using cached info.</string>
+
+    <!-- Phase 62: Periodic Adhkar Notifications -->
+    <string name="periodic_dhikr_notif_title">Dhikr Reminder</string>
+    <string name="periodic_dhikr_action_next">Next</string>
+    <string name="periodic_dhikr_action_snooze">Snooze 15m</string>
+    <string name="settings_section_periodic_dhikr">Dhikr Reminders</string>
+    <string name="settings_periodic_dhikr_title">Periodic Dhikr Notifications</string>
+    <string name="settings_periodic_dhikr_subtitle">Gentle offline dhikr reminders during your active hours</string>
+    <string name="settings_periodic_dhikr_interval">Reminder Interval</string>
+    <string name="settings_periodic_dhikr_interval_value">Every %1$d min</string>
+    <string name="settings_periodic_dhikr_categories">Dhikr Categories</string>
+    <string name="settings_periodic_dhikr_categories_count">%1$d selected</string>
+    <string name="settings_periodic_dhikr_hours">Active Hours</string>
+    <string name="settings_periodic_dhikr_style">Notification Style</string>
+    <string name="settings_periodic_dhikr_style_card">Designed Card</string>
+    <string name="settings_periodic_dhikr_style_text">Text Only</string>
+    <string name="settings_periodic_dhikr_style_full">Full Card with Counter</string>
+    <string name="settings_periodic_dhikr_count_title">Repeat Counter in Notification</string>
+    <string name="settings_periodic_dhikr_count_subtitle">Show +1 count progress when reciting from notification</string>
+    <string name="settings_periodic_dhikr_test">Test Dhikr Notification Now</string>
+    <string name="settings_periodic_dhikr_test_sent">Dhikr notification sent</string>
+    <string name="periodic_dhikr_cat_salawat">Salawat on the Prophet ﷺ</string>
+    <string name="periodic_dhikr_cat_custom">My Custom Adhkar</string>
+
+    <!-- Phase 62: Custom User Adhkar -->
+    <string name="custom_athkar_empty_title">No custom adhkar yet</string>
+    <string name="custom_athkar_empty_body">Add personal adhkar or supplications to recite and track anytime offline.</string>
+    <string name="custom_athkar_add_button">Add Custom Dhikr</string>
+    <string name="custom_athkar_edit_title">Edit Custom Dhikr</string>
+    <string name="custom_athkar_new_title">New Custom Dhikr</string>
+    <string name="custom_athkar_text_label">Dhikr text (Arabic)</string>
+    <string name="custom_athkar_target_label">Target count</string>
+    <string name="custom_athkar_note_label">Source or note (optional)</string>
+    <string name="custom_athkar_save">Save</string>
+    <string name="custom_athkar_delete_title">Delete Dhikr?</string>
+    <string name="custom_athkar_delete_body">This will remove the custom dhikr and its counter progress.</string>
+    <string name="custom_athkar_delete_confirm">Delete</string>
+    <string name="custom_athkar_edit_action">Edit</string>
+    <string name="custom_athkar_delete_action">Delete</string>
+
+    <!-- Phase 62: Fasting Tracker & Qada -->
+    <string name="fasting_tab_voluntary">Voluntary Fasting</string>
+    <string name="fasting_tab_qada">Ramadan Qada</string>
+    <string name="fasting_tab_log">Log</string>
+    <string name="fasting_today_card_title">Today\'s Fast</string>
+    <string name="fasting_today_toggle_on">I Fasted Today ✓</string>
+    <string name="fasting_today_toggle_off">Mark Today Fasted</string>
+    <string name="fasting_type_qada">Qada</string>
+    <string name="fasting_type_voluntary">Voluntary</string>
+    <string name="fasting_qada_year_label">Hijri Year</string>
+    <string name="fasting_qada_owed_label">Days Owed</string>
+    <string name="fasting_qada_progress_format">Completed %1$d of %2$d days</string>
+    <string name="fasting_qada_remaining_format">%1$d days remaining</string>
+    <string name="fasting_qada_log_today">Log Qada Fast for Today</string>
+    <string name="fasting_qada_reminder_title">Weekly Qada Reminder</string>
+    <string name="fasting_qada_reminder_subtitle">Remind once a week until owed days are completed</string>
+    <string name="fasting_qada_reminder_day">Reminder Day</string>
+    <string name="fasting_qada_notif_title">Qada Fasting Reminder</string>
+    <string name="fasting_qada_notif_body">A gentle reminder for your remaining Qada fasting days (%1$d remaining).</string>
+    <string name="fasting_log_summary_total">Total: %1$d</string>
+    <string name="fasting_log_summary_voluntary">Voluntary: %1$d</string>
+    <string name="fasting_log_summary_qada">Qada: %1$d</string>
+    <string name="fasting_log_empty">No fasting days logged yet. Use \"I Fasted Today\" or log Qada days to keep a personal record.</string>
+    <string name="fasting_log_delete_cd">Delete fasting entry</string>
+
+    <!-- Phase 62: Illustrated Lessons -->
+    <string name="illustrated_lessons_title">Illustrated Step-by-Step Guides</string>
+    <string name="illustrated_lessons_subtitle">Visual guides for Wudu, Prayer &amp; Umrah with authentic supplications</string>
+    <string name="illustrated_lessons_card_cta">Illustrated Guides (Wudu, Prayer &amp; Umrah)</string>
+    <string name="illustrated_lesson_step_format">Step %1$d of %2$d</string>
+    <string name="illustrated_lesson_dua_label">Supplication &amp; Dhikr</string>
+    <string name="illustrated_lesson_tips_label">Practical Notes</string>
+    <string name="illustrated_lesson_prev">Previous</string>
+    <string name="illustrated_lesson_next">Next</string>
+
+    <!-- Phase 62: Ramadan Suhoor & Iftar Alerts -->
+    <string name="ramadan_suhoor_notif_title">Suhoor Reminder</string>
+    <string name="ramadan_suhoor_notif_body">%1$d minutes remaining until Fajr — take Suhoor for blessing.</string>
+    <string name="ramadan_iftar_alert_notif_title">Iftar Approaching</string>
+    <string name="ramadan_iftar_alert_notif_body">%1$d minutes until Maghrib — prepare for Iftar and Dua.</string>
+
+    <!-- Phase 62: Share Hadith / Dhikr as Image -->
+    <string name="share_image_hadith_action">Share as Image</string>
+    <string name="share_image_dhikr_action">Share as Image</string>
+    <string name="athkar_copy_action">Copy</string>
+    <string name="athkar_share_text_action">Share Text</string>
+    <string name="athkar_copied_toast">Copied</string>
+    <string name="athkar_more_options_cd">More options</string>
+
+    <!-- Phase 62: Extra Tafsirs -->
+    <string name="pack_tafseer_sadi_title">Tafsir As-Sa\'di</string>
+    <string name="pack_tafseer_sadi_desc">Taysir Al-Karim Al-Rahman — clear, accessible Quran explanation offline</string>
+    <string name="pack_tafseer_ibnkathir_title">Tafsir Ibn Kathir</string>
+    <string name="pack_tafseer_ibnkathir_desc">Classic Quranic exegesis by Imam Ibn Kathir for offline reading</string>
+    <string name="tafseer_source_muyassar">Al-Muyassar</string>
+    <string name="tafseer_source_sadi">As-Sa\'di</string>
+    <string name="tafseer_source_ibnkathir">Ibn Kathir</string>
+    <string name="tafseer_pack_required_title">%1$s pack not downloaded</string>
+    <string name="tafseer_pack_required_body">Download this tafsir once to read it offline for all surahs and verses.</string>
 </resources>

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.AlarmOn
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Info
@@ -98,6 +99,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
+import com.logicart.sakinah.core.data.prefs.PeriodicDhikrStyle
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.design.ArtColors
@@ -109,6 +111,9 @@ import com.logicart.sakinah.core.location.CitiesLoader
 import com.logicart.sakinah.core.notifications.ExactAlarmHelper
 import com.logicart.sakinah.core.notifications.PowerReliabilityHelper
 import com.logicart.sakinah.core.notifications.PrayerColors
+import com.logicart.sakinah.core.packs.PackCatalog
+import com.logicart.sakinah.core.packs.PackState
+import com.logicart.sakinah.core.packs.ui.formatPackSizeText
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.quran.AutoPageTurnLogic
 import com.logicart.sakinah.core.quran.DailyWirdUnit
@@ -133,6 +138,7 @@ fun SettingsScreen(
     onOpenPrayerSettings: (PrayerName) -> Unit = {},
     onOpenFridaySettings: () -> Unit = {},
     onOpenVoluntaryFasting: () -> Unit = {},
+    onOpenContentManagement: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -153,6 +159,7 @@ fun SettingsScreen(
     val dailyDhikrEnabled by viewModel.dailyDhikrEnabled.collectAsStateWithLifecycle()
     val dailyDhikrHour by viewModel.dailyDhikrHour.collectAsStateWithLifecycle()
     val dailyDhikrMinute by viewModel.dailyDhikrMinute.collectAsStateWithLifecycle()
+    val periodicDhikr by viewModel.periodicDhikrSettings.collectAsStateWithLifecycle()
     val sukunDailyEnabled by viewModel.sukunDailyNotifEnabled.collectAsStateWithLifecycle()
     val sukunDailyHour by viewModel.sukunDailyNotifHour.collectAsStateWithLifecycle()
     val sukunDailyMinute by viewModel.sukunDailyNotifMinute.collectAsStateWithLifecycle()
@@ -166,6 +173,7 @@ fun SettingsScreen(
     val duhaReminderEnabled by viewModel.duhaReminderEnabled.collectAsStateWithLifecycle()
     val ongoingPrayersEnabled by viewModel.ongoingPrayersEnabled.collectAsStateWithLifecycle()
     val quranReadingPrefs by viewModel.quranReadingPrefs.collectAsStateWithLifecycle()
+    val packStates by viewModel.packStates.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -185,6 +193,10 @@ fun SettingsScreen(
     val isArabic = isArabicLocale()
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showDhikrTimeDialog by remember { mutableStateOf(false) }
+    var showPeriodicIntervalSheet by remember { mutableStateOf(false) }
+    var showPeriodicCategoriesSheet by remember { mutableStateOf(false) }
+    var showPeriodicHoursSheet by remember { mutableStateOf(false) }
+    var showPeriodicStyleSheet by remember { mutableStateOf(false) }
     var showSukunTimeDialog by remember { mutableStateOf(false) }
     var showReliabilityDialog by remember { mutableStateOf(false) }
     var showSalawatIntervalSheet by remember { mutableStateOf(false) }
@@ -271,6 +283,19 @@ fun SettingsScreen(
             viewModel.setDailyDhikrEnabled(true)
         } else {
             viewModel.setDailyDhikrEnabled(false)
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(permissionDeniedMsg)
+            }
+        }
+    }
+
+    val periodicDhikrPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setPeriodicDhikrEnabled(true)
+        } else {
+            viewModel.setPeriodicDhikrEnabled(false)
             coroutineScope.launch {
                 snackbarHostState.showSnackbar(permissionDeniedMsg)
             }
@@ -659,7 +684,7 @@ fun SettingsScreen(
                 key = { it.name }
             ) { prayer ->
                 val prayerSettings = allPerPrayerSettings[prayer] ?: PerPrayerSettings()
-                val prayerColor = PrayerColors.colorFor(prayer)
+                val prayerColor = PrayerColors.colorFor(prayer, isArtMode = tokens.isArtMode)
                 val muezzinName = stringResource(MuezzinRegistry.byId(prayerSettings.muezzinId).nameRes)
                 val adhanSourceLabel = if (
                     prayerSettings.source == PerPrayerSettings.SOURCE_CUSTOM &&
@@ -965,6 +990,139 @@ fun SettingsScreen(
                 }
             }
 
+            // Item E2: Periodic Adhkar Reminders
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_periodic_dhikr), tokens.accentSuccess) }
+            item {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.NotificationsActive,
+                    accent = tokens.accentSuccess,
+                    title = stringResource(R.string.settings_periodic_dhikr_title),
+                    subtitle = stringResource(R.string.settings_periodic_dhikr_subtitle),
+                    checked = periodicDhikr.enabled,
+                    enabled = true,
+                    showComingSoonBadge = false,
+                    testTag = "settings_periodic_dhikr_item",
+                    switchTestTag = "settings_periodic_dhikr_switch",
+                    onCheckedChange = { wantEnabled ->
+                        if (!wantEnabled) {
+                            viewModel.setPeriodicDhikrEnabled(false)
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                viewModel.setPeriodicDhikrEnabled(true)
+                            } else {
+                                periodicDhikrPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        } else {
+                            viewModel.setPeriodicDhikrEnabled(true)
+                        }
+                    }
+                )
+            }
+            if (periodicDhikr.enabled) {
+                item {
+                    SettingsItemRow(
+                        icon = Icons.Outlined.Timer,
+                        accent = tokens.accentSuccess,
+                        title = stringResource(R.string.settings_periodic_dhikr_interval),
+                        trailingText = stringResource(
+                            R.string.settings_periodic_dhikr_interval_value,
+                            periodicDhikr.intervalMinutes
+                        ),
+                        showChevron = true,
+                        testTag = "settings_periodic_dhikr_interval_item",
+                        onClick = { showPeriodicIntervalSheet = true }
+                    )
+                }
+                item {
+                    SettingsItemRow(
+                        icon = Icons.Outlined.AutoStories,
+                        accent = tokens.accentSuccess,
+                        title = stringResource(R.string.settings_periodic_dhikr_categories),
+                        trailingText = stringResource(
+                            R.string.settings_periodic_dhikr_categories_count,
+                            periodicDhikr.categories.size
+                        ),
+                        showChevron = true,
+                        testTag = "settings_periodic_dhikr_categories_item",
+                        onClick = { showPeriodicCategoriesSheet = true }
+                    )
+                }
+                item {
+                    SettingsItemRow(
+                        icon = Icons.Outlined.AccessTime,
+                        accent = tokens.accentSuccess,
+                        title = stringResource(R.string.settings_periodic_dhikr_hours),
+                        trailingText = formatHourRange(periodicDhikr.startHour, periodicDhikr.endHour),
+                        showChevron = true,
+                        testTag = "settings_periodic_dhikr_hours_item",
+                        onClick = { showPeriodicHoursSheet = true }
+                    )
+                }
+                item {
+                    val styleLabelRes = when (periodicDhikr.style) {
+                        PeriodicDhikrStyle.CARD -> R.string.settings_periodic_dhikr_style_card
+                        PeriodicDhikrStyle.TEXT_ONLY -> R.string.settings_periodic_dhikr_style_text
+                        PeriodicDhikrStyle.FULL_NOTIF -> R.string.settings_periodic_dhikr_style_full
+                    }
+                    SettingsItemRow(
+                        icon = Icons.Outlined.Notifications,
+                        accent = tokens.accentSuccess,
+                        title = stringResource(R.string.settings_periodic_dhikr_style),
+                        trailingText = stringResource(styleLabelRes),
+                        showChevron = true,
+                        testTag = "settings_periodic_dhikr_style_item",
+                        onClick = { showPeriodicStyleSheet = true }
+                    )
+                }
+                item {
+                    SettingsSwitchRow(
+                        icon = Icons.Outlined.Spa,
+                        accent = tokens.accentSuccess,
+                        title = stringResource(R.string.settings_periodic_dhikr_count_title),
+                        subtitle = stringResource(R.string.settings_periodic_dhikr_count_subtitle),
+                        checked = periodicDhikr.countEnabled,
+                        enabled = true,
+                        showComingSoonBadge = false,
+                        testTag = "settings_periodic_dhikr_count_item",
+                        switchTestTag = "settings_periodic_dhikr_count_switch",
+                        onCheckedChange = { viewModel.setPeriodicDhikrCountEnabled(it) }
+                    )
+                }
+                item {
+                    val testSentMsg = stringResource(R.string.settings_periodic_dhikr_test_sent)
+                    Button(
+                        onClick = {
+                            viewModel.testPeriodicDhikrNotification()
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar(testSentMsg)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = tokens.accentSuccess.copy(alpha = 0.16f),
+                            contentColor = tokens.accentSuccess
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_periodic_dhikr_test_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.NotificationsActive,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_periodic_dhikr_test))
+                    }
+                }
+            }
+
             // Item F: Daily Sukun Advice
             item {
                 SettingsSwitchRow(
@@ -1127,6 +1285,29 @@ fun SettingsScreen(
                 }
             }
             item {
+                val installedStates = packStates.values.filterIsInstance<PackState.Installed>()
+                val installedBytes = installedStates.sumOf { it.sizeBytes }
+                val sizeLabel = if (installedBytes > 0L) {
+                    formatPackSizeText(context, installedBytes)
+                } else {
+                    stringResource(R.string.pack_size_mb, 0.0)
+                }
+                SettingsItemRow(
+                    icon = Icons.Outlined.CloudDownload,
+                    accent = tokens.accentGold,
+                    title = stringResource(R.string.settings_content_management_title),
+                    subtitle = stringResource(
+                        R.string.settings_content_management_subtitle,
+                        installedStates.size,
+                        PackCatalog.ALL_IDS.size,
+                        sizeLabel
+                    ),
+                    showChevron = true,
+                    testTag = "settings_content_management_item",
+                    onClick = onOpenContentManagement
+                )
+            }
+            item {
                 SettingsItemRow(
                     icon = Icons.Outlined.Info,
                     accent = tokens.accentGold,
@@ -1223,6 +1404,39 @@ fun SettingsScreen(
             initialMinute = dailyDhikrMinute,
             onConfirm = { hour, minute -> viewModel.setDailyDhikrTime(hour, minute) },
             onDismiss = { showDhikrTimeDialog = false }
+        )
+    }
+
+    if (showPeriodicIntervalSheet) {
+        PeriodicDhikrIntervalBottomSheet(
+            selectedMinutes = periodicDhikr.intervalMinutes,
+            onSelect = { viewModel.setPeriodicDhikrIntervalMinutes(it) },
+            onDismiss = { showPeriodicIntervalSheet = false }
+        )
+    }
+
+    if (showPeriodicCategoriesSheet) {
+        PeriodicDhikrCategoriesBottomSheet(
+            selectedCategories = periodicDhikr.categories,
+            onConfirm = { viewModel.setPeriodicDhikrCategories(it) },
+            onDismiss = { showPeriodicCategoriesSheet = false }
+        )
+    }
+
+    if (showPeriodicHoursSheet) {
+        PeriodicDhikrHoursBottomSheet(
+            startHour = periodicDhikr.startHour,
+            endHour = periodicDhikr.endHour,
+            onSelect = { s, e -> viewModel.setPeriodicDhikrHours(s, e) },
+            onDismiss = { showPeriodicHoursSheet = false }
+        )
+    }
+
+    if (showPeriodicStyleSheet) {
+        PeriodicDhikrStyleBottomSheet(
+            selectedStyle = periodicDhikr.style,
+            onSelect = { viewModel.setPeriodicDhikrStyle(it) },
+            onDismiss = { showPeriodicStyleSheet = false }
         )
     }
 

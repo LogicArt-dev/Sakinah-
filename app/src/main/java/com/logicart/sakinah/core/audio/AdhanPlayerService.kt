@@ -77,6 +77,12 @@ class AdhanPlayerService : Service() {
     @Inject
     lateinit var audioCoordinator: SakinahAudioCoordinator
 
+    @Inject
+    lateinit var audioOutputRouter: AudioOutputRouter
+
+    @Inject
+    lateinit var volumeKeySync: VolumeKeySync
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
     private var mediaSession: MediaSessionCompat? = null
@@ -88,6 +94,7 @@ class AdhanPlayerService : Service() {
     private var overlayManager: AdhanOverlayManager? = null
     private val isPreparingOrPlaying = AtomicBoolean(false)
     private val duaTriggeredForSession = AtomicBoolean(false)
+    private val rerouting = AtomicBoolean(false)
     @Volatile
     private var isPlayingDua: Boolean = false
     @Volatile
@@ -96,6 +103,16 @@ class AdhanPlayerService : Service() {
     private var duaEnabledForCurrentAdhan: Boolean = false
     @Volatile
     private var preCachedDuaFile: File? = null
+    @Volatile
+    private var activeSourceFile: File? = null
+    @Volatile
+    private var activeContentType: Int = AudioAttributes.CONTENT_TYPE_MUSIC
+    @Volatile
+    private var activeForceMedia: Boolean = false
+    @Volatile
+    private var activePreviewMode: Boolean = false
+    @Volatile
+    private var activeHasHeadset: Boolean = false
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
@@ -357,14 +374,15 @@ class AdhanPlayerService : Service() {
                     owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE
                 )
 
+                audioOutputRouter.normalizeAudioMode()
                 val useMedia = runCatching { settingsRepository.getAdhanUseMediaUsage() }
                     .getOrDefault(false)
-                val usage = if (useMedia) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM
-                val audioAttributes = SakinahAudioCoordinator.buildAudioAttributes(
-                    kind = AudioKind.ADHAN,
-                    usageOverride = usage,
-                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_MUSIC
+                val hasHeadset = audioOutputRouter.hasHeadsetConnected()
+                val audioAttributes = audioOutputRouter.buildAttributes(
+                    contentType = AudioAttributes.CONTENT_TYPE_MUSIC,
+                    forceMedia = useMedia
                 )
+                val usage = audioAttributes.usage
 
                 audioCoordinator.requestAudioFocus(
                     kind = AudioKind.ADHAN,
@@ -417,44 +435,19 @@ class AdhanPlayerService : Service() {
                     )
                 }
 
-                player = MediaPlayer().apply {
-                    setAudioAttributes(audioAttributes)
-                    isLooping = false
-                    setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
-                    setOnCompletionListener { completedPlayer ->
-                        Timber.d("Adhan playback completed naturally")
-                        val cachedDua = preCachedDuaFile
-                        val action = resolveCompletionAction(
-                            previewMode = previewMode,
-                            duaAfterAdhanEnabled = duaEnabledForCurrentAdhan,
-                            duaAssetAvailable = cachedDua != null && cachedDua.exists() && cachedDua.length() > 0L,
-                            duaAlreadyPlayed = duaTriggeredForSession.get()
-                        )
-                        if (action == AdhanCompletionAction.PLAY_DUA && cachedDua != null &&
-                            !AdhanAudioPolicy.isCallActive(this@AdhanPlayerService) &&
-                            duaTriggeredForSession.compareAndSet(false, true)
-                        ) {
-                            chainToDuaPlayback(
-                                completedAdhanPlayer = completedPlayer,
-                                duaFile = cachedDua,
-                                prayer = prayer
-                            )
-                        } else {
-                            stopAndSelf()
-                            if (!previewMode) {
-                                postActionHandler.onAdhanCompleted(prayer)
-                            }
-                        }
-                    }
-                    setOnErrorListener { _, what, extra ->
-                        Timber.e("MediaPlayer error during Adhan playback (what=%d, extra=%d)", what, extra)
-                        postErrorNotification()
-                        stopAndSelf()
-                        true
-                    }
-                }
+                activeSourceFile = playableFile
+                activeContentType = AudioAttributes.CONTENT_TYPE_MUSIC
+                activeForceMedia = useMedia
+                activePreviewMode = previewMode
+                activeHasHeadset = hasHeadset
 
-                player.setDataSource(playableFile.absolutePath)
+                player = createConfiguredPlayer(
+                    sourceFile = playableFile,
+                    audioAttributes = audioAttributes,
+                    previewMode = previewMode,
+                    prayer = prayer,
+                    isDua = false
+                )
                 player.prepare()
 
                 if (!isPreparingOrPlaying.get()) {
@@ -462,11 +455,12 @@ class AdhanPlayerService : Service() {
                     return@launch
                 }
 
-                val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                if (audioManager != null) {
-                    AudioOutputRouter.applyPreferredDevice(audioManager, player)
-                }
                 mediaPlayer = player
+                if (usage == AudioAttributes.USAGE_ALARM) {
+                    volumeKeySync.start()
+                } else {
+                    volumeKeySync.stop()
+                }
                 registerAudioDeviceCallback()
                 val adhanTitle = getString(R.string.adhan_playing_title)
                 val adhanDurationMs = runCatching { player.duration.toLong() }.getOrDefault(0L)
@@ -479,14 +473,17 @@ class AdhanPlayerService : Service() {
                     )
                 }
                 player.start()
+                player.setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
                 Timber.d(
-                    "Adhan playback started from=%s (%d bytes). custom=%s, duration=%d, preview=%s, duaAfter=%s",
+                    "Adhan playback started from=%s (%d bytes). custom=%s, duration=%d, preview=%s, duaAfter=%s, headset=%s, usage=%d",
                     playableFile.absolutePath,
                     playableFile.length(),
                     usingCustomFile,
                     adhanDurationMs,
                     previewMode,
-                    adhanDuaEnabled
+                    adhanDuaEnabled,
+                    hasHeadset,
+                    usage
                 )
 
                 if (!previewMode && AdhanOverlayManager.canDrawOverlays(this@AdhanPlayerService)) {
@@ -546,32 +543,33 @@ class AdhanPlayerService : Service() {
 
         var duaPlayer: MediaPlayer? = null
         try {
-            val duaAttrs = SakinahAudioCoordinator.buildAudioAttributes(
+            audioOutputRouter.normalizeAudioMode()
+            val hasHeadset = audioOutputRouter.hasHeadsetConnected()
+            val duaAttrs = audioOutputRouter.buildAttributes(
+                contentType = AudioAttributes.CONTENT_TYPE_SPEECH,
+                forceMedia = activeForceMedia
+            )
+            activeSourceFile = duaFile
+            activeContentType = AudioAttributes.CONTENT_TYPE_SPEECH
+            activePreviewMode = false
+            activeHasHeadset = hasHeadset
+
+            audioCoordinator.requestAudioFocus(
                 kind = AudioKind.ADHAN,
-                usageOverride = AudioAttributes.USAGE_ALARM,
-                contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH
+                owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE,
+                usageOverride = duaAttrs.usage,
+                contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
+                listener = audioFocusListener
             )
 
-            duaPlayer = MediaPlayer().apply {
-                setAudioAttributes(duaAttrs)
-                isLooping = false
-                setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
-                setOnCompletionListener {
-                    Timber.d("Dua after Adhan playback completed naturally")
-                    duaTimeoutJob?.cancel()
-                    stopAndSelf()
-                    postActionHandler.onAdhanCompleted(prayer)
-                }
-                setOnErrorListener { _, what, extra ->
-                    Timber.e("MediaPlayer error during Dua after Adhan playback (what=%d, extra=%d)", what, extra)
-                    duaTimeoutJob?.cancel()
-                    stopAndSelf()
-                    postActionHandler.onAdhanCompleted(prayer)
-                    true
-                }
-                setDataSource(duaFile.absolutePath)
-                prepare()
-            }
+            duaPlayer = createConfiguredPlayer(
+                sourceFile = duaFile,
+                audioAttributes = duaAttrs,
+                previewMode = false,
+                prayer = prayer,
+                isDua = true
+            )
+            duaPlayer.prepare()
 
             if (!isPreparingOrPlaying.get()) {
                 runCatching { duaPlayer.release() }
@@ -579,9 +577,10 @@ class AdhanPlayerService : Service() {
                 return
             }
 
-            val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            if (audioManager != null) {
-                AudioOutputRouter.applyPreferredDevice(audioManager, duaPlayer)
+            if (duaAttrs.usage == AudioAttributes.USAGE_ALARM) {
+                volumeKeySync.start()
+            } else {
+                volumeKeySync.stop()
             }
 
             val duaDurationMs = runCatching { duaPlayer.duration.toLong() }.getOrDefault(0L)
@@ -599,14 +598,16 @@ class AdhanPlayerService : Service() {
 
             mediaPlayer = duaPlayer
             duaPlayer.start()
+            duaPlayer.setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
             scheduleDuaSafetyTimeout(safetyTimeoutMs, prayer)
             runCatching { completedAdhanPlayer.release() }
 
             Timber.d(
-                "Seamless chain started Dua after Adhan (%s, duration=%dms, timeout=%dms)",
+                "Seamless chain started Dua after Adhan (%s, duration=%dms, timeout=%dms, headset=%s)",
                 duaFile.absolutePath,
                 duaDurationMs,
-                safetyTimeoutMs
+                safetyTimeoutMs,
+                hasHeadset
             )
         } catch (err: Exception) {
             Timber.e(err, "Failed chaining to Dua after Adhan; stopping cleanly")
@@ -649,6 +650,14 @@ class AdhanPlayerService : Service() {
                     return@launch
                 }
 
+                audioOutputRouter.normalizeAudioMode()
+                val useMedia = runCatching { settingsRepository.getAdhanUseMediaUsage() }.getOrDefault(false)
+                val hasHeadset = audioOutputRouter.hasHeadsetConnected()
+                val duaAttrs = audioOutputRouter.buildAttributes(
+                    contentType = AudioAttributes.CONTENT_TYPE_SPEECH,
+                    forceMedia = useMedia
+                )
+
                 // Keep/claim ADHAN ownership continuously so paused Ruqyah / deferred Salawat stay paused until dua ends
                 audioCoordinator.requestStart(
                     kind = AudioKind.ADHAN,
@@ -657,7 +666,7 @@ class AdhanPlayerService : Service() {
                 audioCoordinator.requestAudioFocus(
                     kind = AudioKind.ADHAN,
                     owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE,
-                    usageOverride = AudioAttributes.USAGE_ALARM,
+                    usageOverride = duaAttrs.usage,
                     contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
                     listener = audioFocusListener
                 )
@@ -676,43 +685,32 @@ class AdhanPlayerService : Service() {
                     return@launch
                 }
 
-                val duaAttrs = SakinahAudioCoordinator.buildAudioAttributes(
-                    kind = AudioKind.ADHAN,
-                    usageOverride = AudioAttributes.USAGE_ALARM,
-                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH
-                )
+                activeSourceFile = duaFile
+                activeContentType = AudioAttributes.CONTENT_TYPE_SPEECH
+                activeForceMedia = useMedia
+                activePreviewMode = false
+                activeHasHeadset = hasHeadset
 
-                player = MediaPlayer().apply {
-                    setAudioAttributes(duaAttrs)
-                    isLooping = false
-                    setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
-                    setOnCompletionListener {
-                        Timber.d("Standalone Dua after Adhan completed naturally")
-                        duaTimeoutJob?.cancel()
-                        stopAndSelf()
-                        postActionHandler.onAdhanCompleted(prayer)
-                    }
-                    setOnErrorListener { _, what, extra ->
-                        Timber.e("MediaPlayer error during standalone Dua (what=%d, extra=%d)", what, extra)
-                        duaTimeoutJob?.cancel()
-                        stopAndSelf()
-                        postActionHandler.onAdhanCompleted(prayer)
-                        true
-                    }
-                    setDataSource(duaFile.absolutePath)
-                    prepare()
-                }
+                player = createConfiguredPlayer(
+                    sourceFile = duaFile,
+                    audioAttributes = duaAttrs,
+                    previewMode = false,
+                    prayer = prayer,
+                    isDua = true
+                )
+                player.prepare()
 
                 if (!isPreparingOrPlaying.get()) {
                     runCatching { player.release() }
                     return@launch
                 }
 
-                val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                if (audioManager != null) {
-                    AudioOutputRouter.applyPreferredDevice(audioManager, player)
-                }
                 mediaPlayer = player
+                if (duaAttrs.usage == AudioAttributes.USAGE_ALARM) {
+                    volumeKeySync.start()
+                } else {
+                    volumeKeySync.stop()
+                }
                 registerAudioDeviceCallback()
 
                 val duaDurationMs = runCatching { player.duration.toLong() }.getOrDefault(0L)
@@ -729,10 +727,12 @@ class AdhanPlayerService : Service() {
                     scheduleDuaSafetyTimeout(safetyTimeoutMs, prayer)
                 }
                 player.start()
+                player.setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
                 Timber.d(
-                    "Standalone Dua after Adhan started from VideoAlarmActivity handoff (duration=%dms, timeout=%dms)",
+                    "Standalone Dua after Adhan started from VideoAlarmActivity handoff (duration=%dms, timeout=%dms, headset=%s)",
                     duaDurationMs,
-                    safetyTimeoutMs
+                    safetyTimeoutMs,
+                    hasHeadset
                 )
             } catch (err: Exception) {
                 Timber.e(err, "Failed starting standalone Dua after Adhan")
@@ -880,9 +880,154 @@ class AdhanPlayerService : Service() {
         }
     }
 
+    private fun createConfiguredPlayer(
+        sourceFile: File,
+        audioAttributes: AudioAttributes,
+        previewMode: Boolean,
+        prayer: PrayerName?,
+        isDua: Boolean
+    ): MediaPlayer {
+        return MediaPlayer().apply {
+            setAudioAttributes(audioAttributes)
+            isLooping = false
+            setOnCompletionListener { completedPlayer ->
+                if (isDua) {
+                    Timber.d("Dua after Adhan playback completed naturally")
+                    duaTimeoutJob?.cancel()
+                    stopAndSelf()
+                    postActionHandler.onAdhanCompleted(prayer)
+                } else {
+                    Timber.d("Adhan playback completed naturally")
+                    val cachedDua = preCachedDuaFile
+                    val action = resolveCompletionAction(
+                        previewMode = previewMode,
+                        duaAfterAdhanEnabled = duaEnabledForCurrentAdhan,
+                        duaAssetAvailable = cachedDua != null && cachedDua.exists() && cachedDua.length() > 0L,
+                        duaAlreadyPlayed = duaTriggeredForSession.get()
+                    )
+                    if (action == AdhanCompletionAction.PLAY_DUA && cachedDua != null &&
+                        !AdhanAudioPolicy.isCallActive(this@AdhanPlayerService) &&
+                        duaTriggeredForSession.compareAndSet(false, true)
+                    ) {
+                        chainToDuaPlayback(
+                            completedAdhanPlayer = completedPlayer,
+                            duaFile = cachedDua,
+                            prayer = prayer
+                        )
+                    } else {
+                        stopAndSelf()
+                        if (!previewMode) {
+                            postActionHandler.onAdhanCompleted(prayer)
+                        }
+                    }
+                }
+            }
+            setOnErrorListener { _, what, extra ->
+                Timber.e("MediaPlayer error during Adhan/Dua playback (what=%d, extra=%d)", what, extra)
+                if (isDua) {
+                    duaTimeoutJob?.cancel()
+                    stopAndSelf()
+                    postActionHandler.onAdhanCompleted(prayer)
+                } else {
+                    postErrorNotification()
+                    stopAndSelf()
+                }
+                true
+            }
+            setDataSource(sourceFile.absolutePath)
+            audioOutputRouter.applyRouting(this)
+        }
+    }
+
+    private fun handleAudioRouteChanged() {
+        val current = mediaPlayer ?: return
+        val nowHasHeadset = audioOutputRouter.hasHeadsetConnected()
+        if (nowHasHeadset == activeHasHeadset) {
+            audioOutputRouter.applyRouting(current)
+            return
+        }
+        val sourceFile = activeSourceFile ?: run {
+            audioOutputRouter.applyRouting(current)
+            return
+        }
+        if (!isPreparingOrPlaying.get() || !rerouting.compareAndSet(false, true)) return
+
+        val savedPos = runCatching { current.currentPosition }.getOrDefault(0).coerceAtLeast(0)
+        val contentType = activeContentType
+        val forceMedia = activeForceMedia
+        val previewMode = activePreviewMode
+        val prayer = currentPrayer
+        val playingDuaNow = isPlayingDua
+
+        serviceScope.launch(Dispatchers.IO) {
+            try {
+                audioOutputRouter.normalizeAudioMode()
+                val newHasHeadset = audioOutputRouter.hasHeadsetConnected()
+                val newAttrs = audioOutputRouter.buildAttributes(
+                    contentType = contentType,
+                    forceMedia = forceMedia
+                )
+                activeHasHeadset = newHasHeadset
+
+                val oldPlayer = mediaPlayer
+                mediaPlayer = null
+                if (oldPlayer != null) {
+                    runCatching { if (oldPlayer.isPlaying) oldPlayer.stop() }
+                    runCatching { oldPlayer.reset() }
+                    runCatching { oldPlayer.release() }
+                }
+
+                if (!isPreparingOrPlaying.get()) return@launch
+
+                audioCoordinator.requestAudioFocus(
+                    kind = AudioKind.ADHAN,
+                    owner = SakinahAudioCoordinator.OWNER_ADHAN_SERVICE,
+                    usageOverride = newAttrs.usage,
+                    contentTypeOverride = contentType,
+                    listener = audioFocusListener
+                )
+
+                val newPlayer = createConfiguredPlayer(
+                    sourceFile = sourceFile,
+                    audioAttributes = newAttrs,
+                    previewMode = previewMode,
+                    prayer = prayer,
+                    isDua = playingDuaNow
+                )
+                newPlayer.prepare()
+                if (!isPreparingOrPlaying.get()) {
+                    runCatching { newPlayer.release() }
+                    return@launch
+                }
+                if (savedPos > 0) {
+                    runCatching { newPlayer.seekTo(savedPos) }
+                }
+                mediaPlayer = newPlayer
+                if (newAttrs.usage == AudioAttributes.USAGE_ALARM) {
+                    volumeKeySync.start()
+                } else {
+                    volumeKeySync.stop()
+                }
+                newPlayer.start()
+                newPlayer.setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
+                Timber.i(
+                    "AdhanPlayerService hot-switched audio attributes mid-playback: headset=%s, usage=%d, resumeMs=%d",
+                    newHasHeadset,
+                    newAttrs.usage,
+                    savedPos
+                )
+            } catch (err: Exception) {
+                Timber.w(err, "Failed hot-switching AdhanPlayerService audio attributes on route change")
+            } finally {
+                rerouting.set(false)
+            }
+        }
+    }
+
     private fun stopPlayback(isReplacing: Boolean = false) {
         isPreparingOrPlaying.set(false)
         isPlayingDua = false
+        activeSourceFile = null
         if (!isReplacing) {
             duaTriggeredForSession.set(false)
             duaEnabledForCurrentAdhan = false
@@ -899,6 +1044,7 @@ class AdhanPlayerService : Service() {
 
         overlayManager?.dismiss()
         unregisterAudioDeviceCallback()
+        volumeKeySync.stop()
 
         val player = mediaPlayer
         mediaPlayer = null
@@ -929,15 +1075,13 @@ class AdhanPlayerService : Service() {
 
     private fun registerAudioDeviceCallback() {
         unregisterAudioDeviceCallback()
-        audioDeviceCallback = AudioOutputRouter.registerCallback(this) {
-            val active = mediaPlayer ?: return@registerCallback
-            val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return@registerCallback
-            AudioOutputRouter.applyPreferredDevice(audioManager, active)
+        audioDeviceCallback = audioOutputRouter.registerListener {
+            handleAudioRouteChanged()
         }
     }
 
     private fun unregisterAudioDeviceCallback() {
-        AudioOutputRouter.unregisterCallback(this, audioDeviceCallback)
+        audioOutputRouter.unregisterListener(audioDeviceCallback)
         audioDeviceCallback = null
     }
 

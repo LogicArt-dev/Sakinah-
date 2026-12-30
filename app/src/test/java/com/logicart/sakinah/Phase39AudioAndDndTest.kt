@@ -245,6 +245,9 @@ class Phase39AudioAndDndTest {
 
         assertTrue(router.contains("setPreferredDevice("))
         assertTrue(router.contains("AudioDeviceCallback"))
+        assertTrue(router.contains("buildAttributes"))
+        assertTrue(router.contains("normalizeAudioMode"))
+        assertTrue(router.contains("applyRouting"))
         assertTrue(router.contains("TYPE_WIRED_HEADSET"))
         assertTrue(router.contains("TYPE_WIRED_HEADPHONES"))
         assertTrue(router.contains("TYPE_USB_HEADSET"))
@@ -253,18 +256,18 @@ class Phase39AudioAndDndTest {
         assertTrue(router.contains("TYPE_BLE_HEADSET"))
         assertTrue(router.contains("TYPE_BLE_SPEAKER"))
 
-        assertTrue(adhanService.contains("AudioOutputRouter.applyPreferredDevice"))
-        assertTrue(adhanService.contains("AudioOutputRouter.registerCallback"))
-        assertTrue(adhanService.contains("AudioOutputRouter.unregisterCallback"))
-        assertTrue(videoActivity.contains("AudioOutputRouter.applyPreferredDevice"))
-        assertTrue(videoActivity.contains("AudioOutputRouter.registerCallback"))
-        assertTrue(videoActivity.contains("AudioOutputRouter.unregisterCallback"))
+        assertTrue(adhanService.contains("audioOutputRouter.applyRouting"))
+        assertTrue(adhanService.contains("audioOutputRouter.registerListener"))
+        assertTrue(adhanService.contains("audioOutputRouter.unregisterListener"))
+        assertTrue(videoActivity.contains("audioOutputRouter.applyRouting"))
+        assertTrue(videoActivity.contains("audioOutputRouter.registerListener"))
+        assertTrue(videoActivity.contains("audioOutputRouter.unregisterListener"))
     }
 
     // ─── General Invariants ───
 
     @Test
-    fun enAndArStringsParityAndZeroInternetOrTts() {
+    fun enAndArStringsParityAndPackPermissionsAndZeroTts() {
         val en = readProjectFile("app/src/main/res/values/strings.xml")
         val ar = readProjectFile("app/src/main/res/values-ar/strings.xml")
         val manifest = readProjectFile("app/src/main/AndroidManifest.xml")
@@ -272,7 +275,8 @@ class Phase39AudioAndDndTest {
         val enKeys = regex.findAll(en).map { it.groupValues[1] }.toSet()
         val arKeys = regex.findAll(ar).map { it.groupValues[1] }.toSet()
         assertEquals("EN/AR string keys must match exactly", enKeys, arKeys)
-        assertFalse(manifest.contains("android.permission.INTERNET"))
+        assertTrue(manifest.contains("android.permission.INTERNET"))
+        assertTrue(manifest.contains("android.permission.ACCESS_NETWORK_STATE"))
         assertFalse(en.contains("TextToSpeech"))
     }
 }

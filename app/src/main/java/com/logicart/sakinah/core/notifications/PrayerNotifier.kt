@@ -654,6 +654,78 @@ class PrayerNotifier @Inject constructor(
         postSafely(NOTIFICATION_ID_VOLUNTARY_FAST, notification)
     }
 
+    fun notifyQadaFastingReminder(remainingDays: Int) {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForRamadan()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "qada_fast", accentColor)
+        val title = context.getString(R.string.fasting_qada_notif_title)
+        val body = context.getString(R.string.fasting_qada_notif_body, remainingDays.coerceAtLeast(0))
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRE_ADHAN)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 120L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_QADA_FAST, notification)
+    }
+
+    fun notifyRamadanSuhoor(minutesBefore: Int) {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForRamadan()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "ramadan_suhoor", accentColor)
+        val title = context.getString(R.string.ramadan_suhoor_notif_title)
+        val body = context.getString(R.string.ramadan_suhoor_notif_body, minutesBefore)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRE_ADHAN)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 150L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_RAMADAN_SUHOOR, notification)
+    }
+
+    fun notifyRamadanIftarAlert(minutesBefore: Int) {
+        if (!hasNotificationPermission()) return
+        val accentColor = PrayerColors.argbForRamadan()
+        val largeIcon = PrayerColors.renderBrandedLargeIcon(context, "ramadan_iftar_alert", accentColor)
+        val title = context.getString(R.string.ramadan_iftar_alert_notif_title)
+        val body = context.getString(R.string.ramadan_iftar_alert_notif_body, minutesBefore)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_PRE_ADHAN)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setLargeIcon(largeIcon)
+            .setColor(accentColor)
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setVibrate(longArrayOf(0L, 150L))
+            .setContentIntent(createLaunchPendingIntent())
+            .build()
+        postSafely(NOTIFICATION_ID_RAMADAN_IFTAR_ALERT, notification)
+    }
+
     private fun postSafely(id: Int, notification: android.app.Notification) {
         try {
             manager.notify(id, notification)
@@ -718,6 +790,9 @@ class PrayerNotifier @Inject constructor(
         private const val NOTIFICATION_ID_EID_FITR_TAKBEER = 2401
         private const val NOTIFICATION_ID_EID_ADHA_TAKBEER = 2402
         private const val NOTIFICATION_ID_VOLUNTARY_FAST = 2403
+        private const val NOTIFICATION_ID_QADA_FAST = 2404
+        private const val NOTIFICATION_ID_RAMADAN_SUHOOR = 2210
+        private const val NOTIFICATION_ID_RAMADAN_IFTAR_ALERT = 2211
         private const val FULLSCREEN_REQUEST_CODE_BASE = 3000
         private const val STOP_FULLSCREEN_REQUEST_CODE_BASE = 3100
         private const val NOTIFICATION_ID_PRE_PRAYER_FULLSCREEN_BASE = 3200

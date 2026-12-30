@@ -11,6 +11,8 @@ import com.logicart.sakinah.core.audio.ReminderAudioService
 import com.logicart.sakinah.core.audio.SakinahAudioCoordinator
 import com.logicart.sakinah.core.audio.ShortAudioPlayer
 import com.logicart.sakinah.core.audio.ShortKind
+import com.logicart.sakinah.core.data.db.FastingLogDao
+import com.logicart.sakinah.core.data.db.FastingLogEntity
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.VoluntaryFastType
 import com.logicart.sakinah.core.fasting.VoluntaryFastingEngine
@@ -24,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -52,42 +55,72 @@ class VoluntaryFastingScheduler @Inject constructor(
         cancelAllLocked(manager)
 
         val settings = settingsRepository.getVoluntaryFastingSettings()
-        if (settings.enabledTypes.isEmpty()) return@withLock
-
-        val hijriOffset = settingsRepository.getHijriDayOffset()
         val zone = ZoneId.systemDefault()
         val now = LocalDateTime.now(zone)
 
-        val triggers = computeTriggers(
-            now = now,
-            zone = zone,
-            hijriOffset = hijriOffset,
-            enabledTypes = settings.enabledTypes,
-            reminderHour = settings.reminderHour,
-            reminderMinute = settings.reminderMinute
-        )
+        if (settings.enabledTypes.isNotEmpty()) {
+            val hijriOffset = settingsRepository.getHijriDayOffset()
+            val triggers = computeTriggers(
+                now = now,
+                zone = zone,
+                hijriOffset = hijriOffset,
+                enabledTypes = settings.enabledTypes,
+                reminderHour = settings.reminderHour,
+                reminderMinute = settings.reminderMinute
+            )
 
-        for (trigger in triggers) {
-            val intent = Intent(context, VoluntaryFastingReceiver::class.java).apply {
-                putExtra(EXTRA_FAST_TYPE, trigger.primaryType.name)
-                putExtra(EXTRA_FAST_DATE_ISO, trigger.fastDate.toString())
+            for (trigger in triggers) {
+                val intent = Intent(context, VoluntaryFastingReceiver::class.java).apply {
+                    putExtra(EXTRA_MODE, MODE_VOLUNTARY)
+                    putExtra(EXTRA_FAST_TYPE, trigger.primaryType.name)
+                    putExtra(EXTRA_FAST_DATE_ISO, trigger.fastDate.toString())
+                }
+                val pi = PendingIntent.getBroadcast(
+                    context,
+                    trigger.requestCode,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                AlarmSchedulingUtils.scheduleReliableAlarm(
+                    context = context,
+                    alarmManager = manager,
+                    triggerAtMillis = trigger.triggerMillis,
+                    operation = pi,
+                    showIntentRequestCode = SHOW_INTENT_REQUEST_CODE,
+                    tag = "VoluntaryFast_${trigger.primaryType.name}"
+                )
             }
-            val pi = PendingIntent.getBroadcast(
+            Timber.d("Scheduled %d voluntary fasting reminders", triggers.size)
+        }
+
+        if (settingsRepository.isQadaReminderEnabled()) {
+            val dayOfWeek = settingsRepository.getQadaReminderDayOfWeek()
+            val qadaMillis = computeNextQadaTriggerMillis(
+                now = now,
+                zone = zone,
+                dayOfWeek = dayOfWeek,
+                hour = settings.reminderHour,
+                minute = settings.reminderMinute
+            )
+            val qadaIntent = Intent(context, VoluntaryFastingReceiver::class.java).apply {
+                putExtra(EXTRA_MODE, MODE_QADA)
+            }
+            val qadaPi = PendingIntent.getBroadcast(
                 context,
-                trigger.requestCode,
-                intent,
+                QADA_REQUEST_CODE,
+                qadaIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             AlarmSchedulingUtils.scheduleReliableAlarm(
                 context = context,
                 alarmManager = manager,
-                triggerAtMillis = trigger.triggerMillis,
-                operation = pi,
-                showIntentRequestCode = SHOW_INTENT_REQUEST_CODE,
-                tag = "VoluntaryFast_${trigger.primaryType.name}"
+                triggerAtMillis = qadaMillis,
+                operation = qadaPi,
+                showIntentRequestCode = QADA_SHOW_INTENT_REQUEST_CODE,
+                tag = "QadaFastReminder"
             )
+            Timber.d("Scheduled weekly Qada reminder for dayOfWeek=%d at %d", dayOfWeek, qadaMillis)
         }
-        Timber.d("Scheduled %d voluntary fasting reminders", triggers.size)
     }
 
     suspend fun cancelAll() = mutex.withLock {
@@ -109,6 +142,16 @@ class VoluntaryFastingScheduler @Inject constructor(
                 pending.cancel()
             }
         }
+        val qadaExisting = PendingIntent.getBroadcast(
+            context,
+            QADA_REQUEST_CODE,
+            baseIntent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        qadaExisting?.let {
+            manager.cancel(it)
+            it.cancel()
+        }
     }
 
     companion object {
@@ -116,8 +159,32 @@ class VoluntaryFastingScheduler @Inject constructor(
         const val REQUEST_CODE_BASE = 11000
         private const val MAX_REQUEST_CODE = 11200
         private const val SHOW_INTENT_REQUEST_CODE = 11299
+        const val QADA_REQUEST_CODE = 11250
+        private const val QADA_SHOW_INTENT_REQUEST_CODE = 11298
+        const val EXTRA_MODE = "extra_mode"
+        const val MODE_VOLUNTARY = "VOLUNTARY"
+        const val MODE_QADA = "QADA"
         const val EXTRA_FAST_TYPE = "extra_fast_type"
         const val EXTRA_FAST_DATE_ISO = "extra_fast_date_iso"
+
+        fun computeNextQadaTriggerMillis(
+            now: LocalDateTime,
+            zone: ZoneId,
+            dayOfWeek: Int,
+            hour: Int,
+            minute: Int
+        ): Long {
+            val targetDow = DayOfWeek.of(dayOfWeek.coerceIn(1, 7))
+            val safeHour = hour.coerceIn(0, 23)
+            val safeMinute = minute.coerceIn(0, 59)
+            var candidate = now.toLocalDate().atTime(safeHour, safeMinute)
+            var daysAhead = (targetDow.value - candidate.dayOfWeek.value + 7) % 7
+            if (daysAhead == 0 && !candidate.isAfter(now)) {
+                daysAhead = 7
+            }
+            candidate = candidate.plusDays(daysAhead.toLong())
+            return candidate.atZone(zone).toInstant().toEpochMilli()
+        }
 
         fun computeTriggers(
             now: LocalDateTime,
@@ -170,7 +237,34 @@ class VoluntaryFastingReceiver : BroadcastReceiver() {
     @Inject
     lateinit var voluntaryFastingScheduler: VoluntaryFastingScheduler
 
+    @Inject
+    lateinit var fastingLogDao: FastingLogDao
+
     override fun onReceive(context: Context, intent: Intent) {
+        val mode = intent.getStringExtra(VoluntaryFastingScheduler.EXTRA_MODE) ?: VoluntaryFastingScheduler.MODE_VOLUNTARY
+
+        if (mode == VoluntaryFastingScheduler.MODE_QADA) {
+            val pendingResult = goAsync()
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try {
+                    if (settingsRepository.isQadaReminderEnabled()) {
+                        val owedTotal = settingsRepository.getQadaOwedByYear().values.sum()
+                        val completedQada = fastingLogDao.getAll().count { it.type == FastingLogEntity.TYPE_QADA }
+                        val remaining = (owedTotal - completedQada).coerceAtLeast(0)
+                        if (owedTotal == 0 || remaining > 0) {
+                            prayerNotifier.notifyQadaFastingReminder(remaining)
+                        }
+                    }
+                    voluntaryFastingScheduler.rescheduleAll()
+                } catch (err: Exception) {
+                    Timber.w(err, "VoluntaryFastingReceiver Qada handling failed")
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+            return
+        }
+
         val typeRaw = intent.getStringExtra(VoluntaryFastingScheduler.EXTRA_FAST_TYPE) ?: return
         val fastType = runCatching { VoluntaryFastType.valueOf(typeRaw) }.getOrNull() ?: return
         val dateRaw = intent.getStringExtra(VoluntaryFastingScheduler.EXTRA_FAST_DATE_ISO)

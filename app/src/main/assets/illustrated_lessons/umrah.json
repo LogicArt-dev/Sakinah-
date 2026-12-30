@@ -1,0 +1,70 @@
+{
+  "id": "umrah",
+  "title_ar": "مناسك العمرة خطوة بخطوة",
+  "title_en": "Step-by-Step Guide to Umrah",
+  "subtitle_ar": "أركان وواجبات العمرة من الإحرام إلى التحلل",
+  "subtitle_en": "Five clear stages of Umrah from Ihram to completion",
+  "icon": "public",
+  "steps": [
+    {
+      "step_number": 1,
+      "title_ar": "الإحرام من الميقات والتلبية",
+      "title_en": "Entering Ihram at the Miqat",
+      "description_ar": "يغتسل المعتمر ويتطيب في بدنه قبل الإحرام، ويلبس الرجل إزاراً ورداءً وتلبس المرأة ملابسها الساترة دون نقاب أو قفازين، ثم ينوي العمرة عند الميقات ويلبي.",
+      "description_en": "Perform Ghusl before the Miqat, wear Ihram garments (two white unsewn sheets for men; modest regular attire without niqab/gloves for women), make intention for Umrah, and recite Talbiyah.",
+      "dua_ar": "لَبَّيْكَ اللَّهُمَّ عُمْرَةً\nلَبَّيْكَ اللَّهُمَّ لَبَّيْكَ، لَبَّيْكَ لَا شَرِيكَ لَكَ لَبَّيْكَ، إِنَّ الْحَمْدَ وَالنِّعْمَةَ لَكَ وَالْمُلْكَ، لَا شَرِيكَ لَكَ",
+      "dua_en": "Labbayka Allahumma 'Umrah. Labbayka Allahumma labbayk, labbayka la sharika laka labbayk...",
+      "tip_ar": "اجتنب محظورات الإحرام كالطيب وقص الشعر والأظفار.",
+      "tip_en": "Avoid Ihram restrictions such as perfume and cutting hair or nails once initiated.",
+      "illustration_res_name": "illustrated_umrah_1"
+    },
+    {
+      "step_number": 2,
+      "title_ar": "الطواف بالبيت سبعة أشواط",
+      "title_en": "Tawaf (Seven Circuits Around the Kaaba)",
+      "description_ar": "عند دخول المسجد الحرام يُقطع التلبية، ويبدأ الطواف من الحجر الأسود جاعلاً الكعبة عن يساره، فيطوف سبعة أشواط كاملة بالذكر والدعاء مع الإخلاص والسكينة.",
+      "description_en": "Begin at the Black Stone line with the Kaaba on your left, and complete seven full counterclockwise circuits in humble remembrance and supplication.",
+      "dua_ar": "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ (بين الركن اليماني والحجر الأسود)",
+      "dua_en": "Rabbana atina fid-dunya hasanatan wa fil-akhirati hasanatan wa qina 'adhaban-nar (between the Yemeni Corner and Black Stone).",
+      "tip_ar": "اضطباع الكتف الأيمن للرجال يكون في طواف القدوم فقط، وتُصان الألسنة عن إيذاء الزوار.",
+      "tip_en": "Maintain calm, avoid pushing in crowds, and keep the tongue busy in dhikr.",
+      "illustration_res_name": "illustrated_umrah_2"
+    },
+    {
+      "step_number": 3,
+      "title_ar": "صلاة ركعتين خلف المقام والشرب من زمزم",
+      "title_en": "Two Rak'ahs at Maqam Ibrahim & Zamzam",
+      "description_ar": "بعد الفراغ من الطواف يغطي الرجل كتفه ويصلي ركعتين خلف مقام إبراهيم — أو في أي موضع من المسجد عند الزحام — يقرأ فيهما بالكافرون والإخلاص، ثم يشرب من ماء زمزم ويدعو.",
+      "description_en": "Pray two brief rak'ahs behind Maqam Ibrahim (or anywhere inside Al-Masjid Al-Haram if crowded), reciting Al-Kafirun and Al-Ikhlas, then drink Zamzam water with heartfelt dua.",
+      "dua_ar": "وَاتَّخِذُوا مِن مَّقَامِ إِبْرَاهِيمَ مُصَلًّى\n(تُشرب زمزم بنية الخير والشفاء والبركة)",
+      "dua_en": "Recite Surah Al-Kafirun in the 1st rak'ah and Al-Ikhlas in the 2nd; make sincere dua when drinking Zamzam.",
+      "tip_ar": "لا يُشترط القرب المباشر من المقام؛ تجنب إغلاق ممرات الطائفين.",
+      "tip_en": "Do not block Tawaf traffic if the area near Maqam Ibrahim is busy; praying anywhere in the Haram is valid.",
+      "illustration_res_name": "illustrated_umrah_3"
+    },
+    {
+      "step_number": 4,
+      "title_ar": "السعي بين الصفا والمروة سبعة أشواط",
+      "title_en": "Sa'i Between Safa & Marwah (Seven Laps)",
+      "description_ar": "يُقبل إلى الصفا قائلاً الآية، ويستقبل القبلة مكبراً وداعياً، ثم يمشي نحو المروة (شوط 1)، ومن المروة إلى الصفا (شوط 2) حتى يتم سبعة أشواط تنتهي بالمروة.",
+      "description_en": "Start at As-Safa facing the Kaaba in dua, walk to Al-Marwah (lap 1), return to As-Safa (lap 2), and continue until completing 7 laps ending at Al-Marwah.",
+      "dua_ar": "إِنَّ الصَّفَا وَالْمَرْوَةَ مِن شَعَائِرِ اللَّهِ\nلَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+      "dua_en": "Inna as-Safa wal-Marwata min sha'a'irillah... Recite tahleel and personal duas atop Safa & Marwah.",
+      "tip_ar": "يُهرول الرجال بين العلمين الأخضرين إن تيسر ذلك دون إيذاء أحد.",
+      "tip_en": "Men jog briskly between the two green lights if space permits.",
+      "illustration_res_name": "illustrated_umrah_4"
+    },
+    {
+      "step_number": 5,
+      "title_ar": "الحلق أو التقصير والتحلل",
+      "title_en": "Shaving/Trimming Hair & Completion",
+      "description_ar": "بعد الشوط السابع عند المروة يحلق الرجل رأسه كاملاً — وهو الأفضل — أو يقصر من جميع أنحاء الرأس، وتقصر المرأة قدر أنملة من أطراف شعرها، وبذلك تتم العمرة ويحل من إحرامه.",
+      "description_en": "After the 7th lap at Marwah, men shave their head (preferred) or trim hair evenly all around, and women trim a fingertip's length from the ends of their hair. Umrah is now complete!",
+      "dua_ar": "اللَّهُمَّ تَقَبَّلْ مِنَّا إِنَّكَ أَنْتَ السَّمِيعُ الْعَلِيمُ",
+      "dua_en": "Rabbana taqabbal minna innaka Antas-Sami'ul-'Alim (Our Lord, accept this from us).",
+      "tip_ar": "تأكد أن التقصير يعم الرأس ولا يقتصر على جانب واحد.",
+      "tip_en": "Trimming should be done evenly around the entire head, not just one spot.",
+      "illustration_res_name": "illustrated_umrah_5"
+    }
+  ]
+}

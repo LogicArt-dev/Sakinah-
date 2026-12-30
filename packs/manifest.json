@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-29T12:00:00Z",
+  "base_url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/",
+  "packs": [
+    {
+      "id": "hadith_riyad",
+      "version": 1,
+      "essential": true,
+      "size_bytes": 573417,
+      "sha256": "35cb299382bab50e42818c811c31dcd45a13fe3905c1209740d6d8c8fe8736fd",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/hadith_riyad.zip",
+      "files": [
+        "hadith/riyad.json"
+      ]
+    },
+    {
+      "id": "hadith_bukhari",
+      "version": 1,
+      "essential": true,
+      "size_bytes": 1523915,
+      "sha256": "eb72fd4b14aedbaf5393e64f7a2f958adbb6353de1877201349bdf36f262b442",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/hadith_bukhari.zip",
+      "files": [
+        "hadith/bukhari.json"
+      ]
+    },
+    {
+      "id": "hadith_muslim",
+      "version": 1,
+      "essential": true,
+      "size_bytes": 1209279,
+      "sha256": "33d7be682272936a64677a1a38a4e50e31fa6024b25fd1e818ffcd5e84f5019e",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/hadith_muslim.zip",
+      "files": [
+        "hadith/muslim.json"
+      ]
+    },
+    {
+      "id": "hadith_sunan_4",
+      "version": 1,
+      "essential": false,
+      "size_bytes": 3335347,
+      "sha256": "757be69001e0e778db89a7402a46c2e5480428449535a7924463b57c89cd8426",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/hadith_sunan_4.zip",
+      "files": [
+        "hadith/abudawud.json",
+        "hadith/tirmidhi.json",
+        "hadith/nasai.json",
+        "hadith/ibnmajah.json"
+      ]
+    },
+    {
+      "id": "tafseer_muyassar",
+      "version": 1,
+      "essential": true,
+      "size_bytes": 637430,
+      "sha256": "75c19b5dd9c9d27e483289faac255640a177fafefb02e4c8a97aeba817be4064",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/tafseer_muyassar.zip",
+      "files": [
+        "tafseer/muyassar.json"
+      ]
+    },
+    {
+      "id": "ruqyah_maher",
+      "version": 1,
+      "essential": true,
+      "size_bytes": 30040444,
+      "sha256": "61b437c6de630d0c8b420378d129db64df4d533f8f797f82406e26773dd6c29d",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/ruqyah_maher.zip",
+      "files": [
+        "audio/ruqyah/ruqyah_maher.mp3"
+      ]
+    },
+    {
+      "id": "adhan_extra",
+      "version": 1,
+      "essential": false,
+      "size_bytes": 30861606,
+      "sha256": "c3bd19650cd9f336d95e1a61c238bb331bdcd89200b7dd2dc9f71f29ba159e11",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/adhan_extra.zip",
+      "files": [
+        "audio/abdulbasit_adhan.mp3",
+        "audio/banna_adhan.mp3",
+        "audio/yasser_adhan.mp3",
+        "audio/mansour_adhan.mp3",
+        "video/adhan_warda.mp4",
+        "video/adhan_jazi.mp4"
+      ]
+    },
+    {
+      "id": "iftar_cannon",
+      "version": 1,
+      "essential": false,
+      "size_bytes": 456901,
+      "sha256": "58901cac2eed66e471d854d71f09563efbe9cc7f03845104739772f29e07377e",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/iftar_cannon.zip",
+      "files": [
+        "audio/iftar_cannon.mp3"
+      ]
+    },
+    {
+      "id": "tafseer_sadi",
+      "version": 1,
+      "essential": false,
+      "size_bytes": 1610987,
+      "sha256": "65318fe93b0157be869f24cfd43c8dd6b943a5461652f54e4ec662196de4d2f7",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/tafseer_sadi.zip",
+      "files": [
+        "tafseer/sadi.json"
+      ]
+    },
+    {
+      "id": "tafseer_ibnkathir",
+      "version": 1,
+      "essential": false,
+      "size_bytes": 9613836,
+      "sha256": "9f7ef2cc1efb0f222fffe9ee524f3fe2f59c56d5dac05dc1778c9c92943011b9",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/tafseer_ibnkathir.zip",
+      "files": [
+        "tafseer/ibnkathir.json"
+      ]
+    }
+  ]
+}

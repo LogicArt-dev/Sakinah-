@@ -26,6 +26,8 @@ import com.logicart.sakinah.feature.history.HistoryDetailScreen
 import com.logicart.sakinah.feature.home.HomeScreen
 import com.logicart.sakinah.core.islamicinfo.IslamicInfoLoader
 import com.logicart.sakinah.core.knowledge.KnowledgeSearchItem
+import com.logicart.sakinah.feature.islamicinfo.IllustratedLessonDetailScreen
+import com.logicart.sakinah.feature.islamicinfo.IllustratedLessonsListScreen
 import com.logicart.sakinah.feature.islamicinfo.IslamicInfoArticlesScreen
 import com.logicart.sakinah.feature.islamicinfo.IslamicInfoCategoriesScreen
 import com.logicart.sakinah.feature.islamicinfo.IslamicInfoDetailScreen
@@ -50,6 +52,7 @@ import com.logicart.sakinah.feature.quran.ShareImageScreen
 import com.logicart.sakinah.feature.quran.SurahListScreen
 import com.logicart.sakinah.feature.quran.SurahReadingScreen
 import com.logicart.sakinah.feature.ramadan.RamadanImsakiyyaScreen
+import com.logicart.sakinah.feature.settings.ContentManagementScreen
 import com.logicart.sakinah.feature.settings.FridaySettingsScreen
 import com.logicart.sakinah.feature.settings.PerPrayerSettingsScreen
 import com.logicart.sakinah.feature.settings.SettingsScreen
@@ -63,6 +66,8 @@ const val ROUTE_QURAN_PAGE = "quran_page/{initialPage}"
 const val ROUTE_QURAN_BOOKMARKS = "quran_bookmarks"
 const val ROUTE_QURAN_JUZ_LIST = "quran_juz_list"
 const val ROUTE_SHARE_IMAGE = "share_image/{surahNumber}/{ayahNumber}"
+const val ROUTE_SHARE_IMAGE_HADITH = "share_image_hadith/{source}/{id}"
+const val ROUTE_SHARE_IMAGE_DHIKR = "share_image_dhikr/{categoryId}/{itemId}"
 const val ROUTE_QIBLA = "qibla"
 const val ROUTE_HADITH_LIST = "hadith_list"
 const val ROUTE_HADITH_NAWAWI = "hadith_nawawi"
@@ -75,6 +80,8 @@ const val ROUTE_STORY_DETAIL = "story/{storyId}"
 const val ROUTE_ISLAMIC_INFO = "islamic_info"
 const val ROUTE_ISLAMIC_INFO_CATEGORY = "islamic_info_category/{categoryId}"
 const val ROUTE_ISLAMIC_INFO_ARTICLE = "islamic_info_article/{categoryId}/{articleId}"
+const val ROUTE_ILLUSTRATED_LESSONS = "illustrated_lessons"
+const val ROUTE_ILLUSTRATED_LESSON_DETAIL = "illustrated_lessons_detail/{lessonId}"
 const val ROUTE_DUAS = "duas"
 const val ROUTE_DUAS_CATEGORY = "duas_category/{categoryId}"
 const val ROUTE_DUA_DETAIL = "dua_detail/{categoryId}/{duaId}"
@@ -105,6 +112,7 @@ const val ROUTE_WAQFA_DETAIL = "waqfa_detail/{id}"
 const val ROUTE_KNOWLEDGE_CARD = "knowledge_card/{type}/{id}"
 const val ROUTE_SUKUN_LIST = "sukun_list"
 const val ROUTE_SUKUN_DETAIL = "sukun_detail/{id}"
+const val ROUTE_CONTENT_MANAGEMENT = "content_management"
 
 @Composable
 fun SakinahNavHost(navController: NavHostController) {
@@ -239,6 +247,28 @@ fun SakinahNavHost(navController: NavHostController) {
                 onBack = { navController.popBackStack() }
             )
         }
+        composable(
+            route = ROUTE_SHARE_IMAGE_HADITH,
+            arguments = listOf(
+                navArgument("source") { type = NavType.StringType },
+                navArgument("id") { type = NavType.IntType }
+            )
+        ) {
+            ShareImageScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(
+            route = ROUTE_SHARE_IMAGE_DHIKR,
+            arguments = listOf(
+                navArgument("categoryId") { type = NavType.StringType },
+                navArgument("itemId") { type = NavType.StringType }
+            )
+        ) {
+            ShareImageScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
         composable(SakinahDestination.ATHKAR.route) {
             AthkarCategoriesScreen(
                 onCategoryClick = { category ->
@@ -249,9 +279,15 @@ fun SakinahNavHost(navController: NavHostController) {
         composable(
             route = ROUTE_ATHKAR_DETAIL,
             arguments = listOf(navArgument("categoryId") { type = NavType.StringType })
-        ) {
+        ) { backStackEntry ->
+            val categoryId = Uri.decode(backStackEntry.arguments?.getString("categoryId").orEmpty())
             AthkarDetailScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onShareAsImage = { item ->
+                    navController.navigate(
+                        "share_image_dhikr/${Uri.encode(categoryId)}/${Uri.encode(item.id)}"
+                    )
+                }
             )
         }
         composable(SakinahDestination.SETTINGS.route) {
@@ -264,7 +300,15 @@ fun SakinahNavHost(navController: NavHostController) {
                 },
                 onOpenVoluntaryFasting = {
                     navController.navigate(ROUTE_VOLUNTARY_FASTING)
+                },
+                onOpenContentManagement = {
+                    navController.navigate(ROUTE_CONTENT_MANAGEMENT)
                 }
+            )
+        }
+        composable(ROUTE_CONTENT_MANAGEMENT) {
+            ContentManagementScreen(
+                onBack = { navController.popBackStack() }
             )
         }
         composable(
@@ -417,7 +461,10 @@ fun SakinahNavHost(navController: NavHostController) {
             HadithDetailScreen(
                 source = source,
                 hadithId = id,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onShareAsImage = {
+                    navController.navigate("share_image_hadith/${Uri.encode(source)}/$id")
+                }
             )
         }
         composable(ROUTE_STORIES_LIST) {
@@ -450,7 +497,28 @@ fun SakinahNavHost(navController: NavHostController) {
                 onBack = { navController.popBackStack() },
                 onOpenCategory = { categoryId ->
                     navController.navigate("islamic_info_category/${Uri.encode(categoryId)}")
+                },
+                onOpenIllustratedLessons = {
+                    navController.navigate(ROUTE_ILLUSTRATED_LESSONS)
                 }
+            )
+        }
+        composable(ROUTE_ILLUSTRATED_LESSONS) {
+            IllustratedLessonsListScreen(
+                onBack = { navController.popBackStack() },
+                onOpenLesson = { lessonId ->
+                    navController.navigate("illustrated_lessons_detail/${Uri.encode(lessonId)}")
+                }
+            )
+        }
+        composable(
+            route = ROUTE_ILLUSTRATED_LESSON_DETAIL,
+            arguments = listOf(navArgument("lessonId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val lessonId = Uri.decode(backStackEntry.arguments?.getString("lessonId").orEmpty())
+            IllustratedLessonDetailScreen(
+                lessonId = lessonId,
+                onBack = { navController.popBackStack() }
             )
         }
         composable(

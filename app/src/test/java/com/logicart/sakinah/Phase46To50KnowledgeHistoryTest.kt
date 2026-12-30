@@ -78,7 +78,7 @@ class Phase46To50KnowledgeHistoryTest {
     @Test
     fun `islamic info has food_drink, family_marriage, sujud_positions, and preserves all existing categories`() {
         val categories = IslamicInfoLoader.loadAll(context)
-        assertEquals(13, categories.size)
+        assertEquals(14, categories.size)
 
         val expectedCounts = mapOf(
             "pillars_islam" to 5,
@@ -93,7 +93,8 @@ class Phase46To50KnowledgeHistoryTest {
             "prophet_info" to 4,
             "food_drink" to 2,
             "family_marriage" to 3,
-            "adhkar_info" to 1
+            "adhkar_info" to 1,
+            "tajweed_basics" to 9
         )
         expectedCounts.forEach { (id, count) ->
             val cat = IslamicInfoLoader.getCategory(context, id)
@@ -244,14 +245,40 @@ class Phase46To50KnowledgeHistoryTest {
     fun `offline sunan collections load cleanly alongside existing collections`() {
         assertTrue(HadithLoader.loadNawawi(context).size >= 40)
         assertTrue(HadithLoader.loadQudsi(context).size >= 40)
-        assertTrue(HadithLoader.loadRiyad(context).hadiths.size > 1500)
-        assertTrue(HadithLoader.loadBukhari(context).hadiths.size > 7000)
-        assertTrue(HadithLoader.loadMuslim(context).hadiths.size > 5000)
 
-        assertTrue(HadithLoader.loadAbuDawud(context).hadiths.size > 5000)
-        assertTrue(HadithLoader.loadTirmidhi(context).hadiths.size > 3500)
-        assertTrue(HadithLoader.loadNasai(context).hadiths.size > 5000)
-        assertTrue(HadithLoader.loadIbnMajah(context).hadiths.size > 4000)
+        val packsDir = listOf(java.io.File("../packs"), java.io.File("packs")).first { it.exists() }
+        val packIds = listOf(
+            com.logicart.sakinah.core.packs.PackIds.HADITH_RIYAD,
+            com.logicart.sakinah.core.packs.PackIds.HADITH_BUKHARI,
+            com.logicart.sakinah.core.packs.PackIds.HADITH_MUSLIM,
+            com.logicart.sakinah.core.packs.PackIds.HADITH_SUNAN_4
+        )
+        try {
+            packIds.forEach { packId ->
+                val zip = java.io.File(packsDir, "$packId.zip")
+                val tmpZip = tempFolder.newFile("$packId.zip").also { zip.copyTo(it, overwrite = true) }
+                val spec = com.logicart.sakinah.core.packs.PackCatalog.byId(packId)!!
+                assertTrue(
+                    "Failed installing $packId for test",
+                    com.logicart.sakinah.core.packs.PackStorage.installZip(context, packId, tmpZip, spec.defaultSha256)
+                )
+                HadithLoader.invalidateForPack(packId)
+            }
+
+            assertTrue(HadithLoader.loadRiyad(context)!!.hadiths.size > 1500)
+            assertTrue(HadithLoader.loadBukhari(context)!!.hadiths.size > 7000)
+            assertTrue(HadithLoader.loadMuslim(context)!!.hadiths.size > 5000)
+
+            assertTrue(HadithLoader.loadAbuDawud(context)!!.hadiths.size > 5000)
+            assertTrue(HadithLoader.loadTirmidhi(context)!!.hadiths.size > 3500)
+            assertTrue(HadithLoader.loadNasai(context)!!.hadiths.size > 5000)
+            assertTrue(HadithLoader.loadIbnMajah(context)!!.hadiths.size > 4000)
+        } finally {
+            packIds.forEach { packId ->
+                com.logicart.sakinah.core.packs.PackStorage.deletePack(context, packId)
+                HadithLoader.invalidateForPack(packId)
+            }
+        }
     }
 
     @Test

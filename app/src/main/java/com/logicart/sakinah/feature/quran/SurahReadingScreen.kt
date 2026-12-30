@@ -671,7 +671,15 @@ fun SurahReadingScreen(
         TafseerBottomSheet(
             state = tafseerState,
             surahNameAr = loadedSurah?.name ?: "",
-            onDismiss = { viewModel.closeTafseer() }
+            onDismiss = { viewModel.closeTafseer() },
+            onReloadTafseer = { _, ayahNum ->
+                loadedSurah?.ayahs?.firstOrNull { it.number == ayahNum }?.let { ayah ->
+                    viewModel.openTafseer(ayah)
+                }
+            },
+            onSelectSource = { source ->
+                viewModel.selectTafseerSource(source)
+            }
         )
     }
 

@@ -48,17 +48,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.logicart.sakinah.R
-import com.logicart.sakinah.core.design.ArtMagenta
 import com.logicart.sakinah.core.design.CairoFamily
-import com.logicart.sakinah.core.design.CreativeViolet
-import com.logicart.sakinah.core.design.ErrorDark
-import com.logicart.sakinah.core.design.LogicCyan
 import com.logicart.sakinah.core.design.QuranFontFamily
-import com.logicart.sakinah.core.design.SakinahGold
-import com.logicart.sakinah.core.design.SakinahLimeDark
-import com.logicart.sakinah.core.design.SakinahOrange
 import com.logicart.sakinah.core.design.SakinahThemeExt
-import com.logicart.sakinah.core.design.SignalLime
 import com.logicart.sakinah.core.design.TajawalFamily
 import com.logicart.sakinah.core.knowledge.KnowledgeSearchItem
 import com.logicart.sakinah.core.knowledge.TadabburBlock
@@ -71,12 +63,12 @@ import com.logicart.sakinah.core.utils.ArabicNumerals
 fun knowledgeVerdictColor(verdict: TahqiqVerdict): Color {
     val tokens = SakinahThemeExt.tokens
     return when (verdict) {
-        TahqiqVerdict.AUTHENTIC -> if (tokens.isArtMode) SignalLime else SakinahLimeDark
-        TahqiqVerdict.FAMOUS -> SakinahOrange
-        TahqiqVerdict.DISPUTED -> LogicCyan
-        TahqiqVerdict.WEAK -> ErrorDark
-        TahqiqVerdict.MIXED -> CreativeViolet
-        TahqiqVerdict.FABRICATED -> ErrorDark
+        TahqiqVerdict.AUTHENTIC -> tokens.accentSuccess
+        TahqiqVerdict.FAMOUS -> tokens.accentWarm
+        TahqiqVerdict.DISPUTED -> tokens.accentCyan
+        TahqiqVerdict.WEAK -> MaterialTheme.colorScheme.error
+        TahqiqVerdict.MIXED -> tokens.accentViolet
+        TahqiqVerdict.FABRICATED -> MaterialTheme.colorScheme.error
     }
 }
 
@@ -212,7 +204,7 @@ fun KnowledgeVerseCard(
     modifier: Modifier = Modifier
 ) {
     val tokens = SakinahThemeExt.tokens
-    val goldAccent = SakinahGold
+    val goldAccent = tokens.accentGold
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         SakinahCard(
             modifier = modifier.fillMaxWidth(),
@@ -423,10 +415,10 @@ fun TadabburBlockRenderer(
             }
             "callout" -> {
                 val (calloutColor, calloutIcon) = when (block.calloutType?.lowercase()) {
-                    "lesson" -> (if (tokens.isArtMode) SignalLime else SakinahLimeDark) to Icons.Outlined.Verified
-                    "warning" -> SakinahOrange to Icons.Outlined.WarningAmber
-                    "nudge" -> ArtMagenta to Icons.Outlined.Lightbulb
-                    else -> LogicCyan to Icons.Outlined.Info
+                    "lesson" -> tokens.accentSuccess to Icons.Outlined.Verified
+                    "warning" -> tokens.accentWarm to Icons.Outlined.WarningAmber
+                    "nudge" -> tokens.accentMagenta to Icons.Outlined.Lightbulb
+                    else -> tokens.accentCyan to Icons.Outlined.Info
                 }
                 SakinahCard(
                     modifier = modifier.fillMaxWidth(),

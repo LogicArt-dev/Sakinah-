@@ -70,7 +70,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
-import com.logicart.sakinah.core.design.SakinahGold
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.qibla.DevicePosture
 import com.logicart.sakinah.core.qibla.QiblaCalculator
@@ -446,7 +445,7 @@ private fun QiblaInfoCard(
                         Icon(
                             imageVector = Icons.Outlined.Explore,
                             contentDescription = null,
-                            tint = SakinahGold,
+                            tint = SakinahThemeExt.tokens.accentGold,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))

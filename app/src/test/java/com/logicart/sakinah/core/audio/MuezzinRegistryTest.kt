@@ -29,13 +29,17 @@ class MuezzinRegistryTest {
         assertEquals(9, all.map { it.assetPath }.distinct().size)
         assertEquals(9, all.map { it.cacheFileName }.distinct().size)
 
-        val videoMuezzins = listOf(MuezzinRegistry.TOBAR, MuezzinRegistry.WARDA, MuezzinRegistry.JAZI)
-        videoMuezzins.forEach { muezzin ->
-            val videoFile = File("src/main/assets/${muezzin.videoAssetPath}")
-            assertTrue(
-                "Missing or too small muezzin video asset: ${videoFile.path}",
-                videoFile.exists() && videoFile.length() > 1_000_000L
-            )
+        assertEquals(
+            setOf("tobar", "rifaat", "minshawi"),
+            all.filter { it.isEssential }.map { it.id }.toSet()
+        )
+        assertEquals(
+            setOf("warda", "jazi", "abdulbasit", "banna", "yasser", "mansour"),
+            all.filter { !it.isEssential }.map { it.id }.toSet()
+        )
+
+        // All 3 video phrase timelines stay bundled in APK
+        listOf(MuezzinRegistry.TOBAR, MuezzinRegistry.WARDA, MuezzinRegistry.JAZI).forEach { muezzin ->
             val phraseFile = File("src/main/assets/${muezzin.phraseJsonPath}")
             assertTrue(
                 "Missing or empty muezzin phrase JSON: ${phraseFile.path}",
@@ -49,20 +53,33 @@ class MuezzinRegistryTest {
             )
         }
 
-        val audioOnlyMuezzins = listOf(
-            MuezzinRegistry.ABDULBASIT,
-            MuezzinRegistry.BANNA,
-            MuezzinRegistry.YASSER,
-            MuezzinRegistry.MANSOUR,
-            MuezzinRegistry.RIFAAT,
-            MuezzinRegistry.MINSHAWI
-        )
-        audioOnlyMuezzins.forEach { muezzin ->
+        // Essential 3 media files MUST remain in APK assets
+        val tobarVideo = File("src/main/assets/${MuezzinRegistry.TOBAR.videoAssetPath}")
+        assertTrue("Essential Tobar video must remain in APK", tobarVideo.exists() && tobarVideo.length() > 1_000_000L)
+        listOf(MuezzinRegistry.RIFAAT, MuezzinRegistry.MINSHAWI).forEach { muezzin ->
             val audioFile = File("src/main/assets/${muezzin.assetPath}")
-            assertTrue(
-                "Missing or too small muezzin MP3 asset: ${audioFile.path}",
-                audioFile.exists() && audioFile.length() > 1_000_000L
-            )
+            assertTrue("Essential ${muezzin.id} MP3 must remain in APK", audioFile.exists() && audioFile.length() > 1_000_000L)
+        }
+
+        // Optional 6 muezzin media files MUST be in adhan_extra.zip, not in APK assets
+        val packsDir = listOf(File("../packs"), File("packs")).first { it.exists() }
+        val extraZip = java.util.zip.ZipFile(File(packsDir, "adhan_extra.zip"))
+        extraZip.use { zip ->
+            listOf(MuezzinRegistry.WARDA, MuezzinRegistry.JAZI).forEach { muezzin ->
+                assertFalse("${muezzin.id} video must not remain in APK", File("src/main/assets/${muezzin.videoAssetPath}").exists())
+                val entry = zip.getEntry(muezzin.videoAssetPath)
+                assertTrue("Missing ${muezzin.videoAssetPath} in adhan_extra.zip", entry != null && entry.size > 1_000_000L)
+            }
+            listOf(
+                MuezzinRegistry.ABDULBASIT,
+                MuezzinRegistry.BANNA,
+                MuezzinRegistry.YASSER,
+                MuezzinRegistry.MANSOUR
+            ).forEach { muezzin ->
+                assertFalse("${muezzin.id} audio must not remain in APK", File("src/main/assets/${muezzin.assetPath}").exists())
+                val entry = zip.getEntry(muezzin.assetPath)
+                assertTrue("Missing ${muezzin.assetPath} in adhan_extra.zip", entry != null && entry.size > 1_000_000L)
+            }
         }
     }
 

@@ -12,6 +12,7 @@ import com.logicart.sakinah.core.location.City
 import com.logicart.sakinah.core.location.LocationPermissionState
 import com.logicart.sakinah.core.location.LocationProvider
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
+import com.logicart.sakinah.core.packs.PackAutoDownloader
 import com.logicart.sakinah.core.prayer.PrayerMethod
 import com.logicart.sakinah.core.security.AppLockState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,7 +31,8 @@ class OnboardingViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val locationProvider: LocationProvider,
     private val appLockState: AppLockState,
-    private val alarmScheduler: PrayerAlarmScheduler
+    private val alarmScheduler: PrayerAlarmScheduler,
+    private val packAutoDownloader: PackAutoDownloader
 ) : ViewModel() {
 
     data class UiState(
@@ -153,6 +155,7 @@ class OnboardingViewModel @Inject constructor(
             appLockState.markUnlocked()
             settingsRepository.setOnboardingCompleted(true)
             runCatching { alarmScheduler.rescheduleAll() }
+            runCatching { packAutoDownloader.checkAndAutoDownload() }
             onDone()
         }
     }

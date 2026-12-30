@@ -17,7 +17,18 @@ val SakinahLimeGreen  = Color(0xFFB6F13A)
 val SakinahLimeBright = Color(0xFFD4FF5C)
 val SakinahOrange     = Color(0xFFF5A524)
 val SakinahGold       = Color(0xFFFCD34D)
-val SakinahLimeDark   = Color(0xFF4ADE80)
+val SakinahLimeDark   = Color(0xFF3F6212)
+
+// ═══ WCAG AA Dark Accents for Logic Mode (Light Mode) ═══
+val LogicCyanDark      = Color(0xFF006970)
+val LogicCyanDarker    = Color(0xFF004C54)
+val SakinahOrangeDark  = Color(0xFFC2410C)
+val SakinahGoldDark    = Color(0xFFB45309)
+val SignalLimeDark     = Color(0xFF3F6212)
+val CreativeVioletDark = Color(0xFF6B21A8)
+val ArtMagentaDark     = Color(0xFF9D174D)
+val MutedGrayDarker    = Color(0xFF4B5563)
+val ErrorLogicDark     = Color(0xFFB91C1C)
 
 // ═══ Neutrals ═══
 val MutedGray     = Color(0xFF9CA3AF)

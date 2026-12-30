@@ -852,7 +852,13 @@ fun QuranPageScreen(
         TafseerBottomSheet(
             state = tafseerState,
             surahNameAr = tafseerSurahNameAr,
-            onDismiss = { viewModel.closeTafseer() }
+            onDismiss = { viewModel.closeTafseer() },
+            onReloadTafseer = { surahNum, ayahNum ->
+                viewModel.openTafseerForPage(surahNum, ayahNum)
+            },
+            onSelectSource = { source ->
+                viewModel.selectTafseerSource(source)
+            }
         )
     }
 

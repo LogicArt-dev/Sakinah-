@@ -88,6 +88,8 @@ import com.logicart.sakinah.core.design.TajawalFamily
 import com.logicart.sakinah.core.knowledge.KnowledgeLoader
 import com.logicart.sakinah.core.knowledge.SukunLoader
 import com.logicart.sakinah.core.occasions.Occasion
+import com.logicart.sakinah.core.packs.ui.PackProgressBanner
+import com.logicart.sakinah.core.packs.ui.PackWelcomeSheet
 import com.logicart.sakinah.core.prayer.NextPrayerData
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.prayer.PrayerTimesData
@@ -101,6 +103,7 @@ import com.logicart.sakinah.core.ui.rememberBreathingAlpha
 import com.logicart.sakinah.core.ui.rememberPulseScale
 import com.logicart.sakinah.core.utils.AllahName
 import com.logicart.sakinah.core.utils.IslamicDateHelper
+import com.logicart.sakinah.navigation.ROUTE_CONTENT_MANAGEMENT
 import com.logicart.sakinah.navigation.ROUTE_KNOWLEDGE_HUB
 import com.logicart.sakinah.navigation.ROUTE_RUQYAH
 import com.logicart.sakinah.navigation.ROUTE_TASBIH
@@ -127,6 +130,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val packStates by viewModel.packStates.collectAsStateWithLifecycle()
+    val shouldShowWelcomeSheet by viewModel.shouldShowWelcomeSheet.collectAsStateWithLifecycle()
     val tokens = SakinahThemeExt.tokens
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -284,6 +289,15 @@ fun HomeScreen(
                 }
             }
 
+            // ═══ SECTION 1D: PACK DOWNLOAD PROGRESS BANNER ═══
+            item {
+                PackProgressBanner(
+                    packStates = packStates,
+                    onOpenDetails = { navController.navigate(ROUTE_CONTENT_MANAGEMENT) },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                )
+            }
+
             // ═══ SECTION 2: 5 PRAYER TIMES BAR & SHURUQ / DUHA ═══
             item {
                 state.times?.let { times ->
@@ -342,6 +356,14 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (shouldShowWelcomeSheet) {
+        PackWelcomeSheet(
+            essentialTotalBytes = viewModel.essentialTotalBytes,
+            onDownloadNow = { viewModel.onWelcomeDownloadEssential() },
+            onLater = { viewModel.onWelcomeLater() }
+        )
     }
 }
 

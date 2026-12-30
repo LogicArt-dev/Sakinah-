@@ -18,6 +18,7 @@ object NotificationChannels {
     const val CHANNEL_IQAMAH = "prayer_iqamah"
     const val CHANNEL_MEDIA_PLAYBACK = "media_playback"
     const val CHANNEL_DAILY_SUKUN = "daily_sukun"
+    const val CHANNEL_PERIODIC_DHIKR = "periodic_dhikr"
 
     fun createAll(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -54,6 +55,17 @@ object NotificationChannels {
             description = "تذكير يومي بالأذكار"
             setSound(null, null)
             enableVibration(false)
+        }
+
+        val periodicDhikrChannel = NotificationChannel(
+            CHANNEL_PERIODIC_DHIKR,
+            "تذكيرات الأذكار الدورية",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "تذكيرات متكررة بالأذكار خلال اليوم"
+            setSound(null, null)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0L, 90L)
         }
 
         val adhanPlaybackChannel = NotificationChannel(
@@ -152,6 +164,7 @@ object NotificationChannels {
                 prayerChannel,
                 preAdhanChannel,
                 dailyDhikrChannel,
+                periodicDhikrChannel,
                 dailySukunChannel,
                 adhanPlaybackChannel,
                 audioRemindersChannel,

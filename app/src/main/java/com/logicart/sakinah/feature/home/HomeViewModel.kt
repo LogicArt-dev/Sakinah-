@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.location.CitiesLoader
 import com.logicart.sakinah.core.location.LocationProvider
+import com.logicart.sakinah.core.packs.PackCatalog
+import com.logicart.sakinah.core.packs.PackManager
+import com.logicart.sakinah.core.packs.PackState
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
 import kotlinx.coroutines.launch
 import com.logicart.sakinah.core.occasions.Occasion
@@ -36,8 +39,28 @@ class HomeViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val prayerEngine: PrayerEngine,
     private val locationProvider: LocationProvider,
+    private val packManager: PackManager,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
+
+    val packStates: StateFlow<Map<String, PackState>> = packManager.states
+
+    val essentialTotalBytes: Long
+        get() = PackCatalog.ESSENTIAL_IDS.sumOf { id ->
+            packManager.resolveMeta(id)?.sizeBytes
+                ?: PackCatalog.byId(id)?.defaultSizeBytes
+                ?: 0L
+        }
+
+    val shouldShowWelcomeSheet: StateFlow<Boolean> = combine(
+        settingsRepository.packWelcomeShown,
+        packManager.states
+    ) { shown, states ->
+        !shown && PackCatalog.ESSENTIAL_IDS.any { id ->
+            val st = states[id]
+            st !is PackState.Installed && st !is PackState.Downloading && st !is PackState.Queued && st !is PackState.Verifying
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), false)
 
     private val ticker = flow {
         while (true) {
@@ -179,6 +202,20 @@ class HomeViewModel @Inject constructor(
             val resolved = locationProvider.buildUserLocation(deviceLoc, isArabic)
             settingsRepository.setUserLocation(resolved)
             NextPrayerWidgetProvider.requestUpdate(context)
+        }
+    }
+
+    fun onWelcomeDownloadEssential() {
+        viewModelScope.launch {
+            settingsRepository.setPackWelcomeShown(true)
+            val wifiOnly = settingsRepository.isPackWifiOnly()
+            packManager.enqueueMissing(essentialOnly = true, wifiOnly = wifiOnly)
+        }
+    }
+
+    fun onWelcomeLater() {
+        viewModelScope.launch {
+            settingsRepository.setPackWelcomeShown(true)
         }
     }
 

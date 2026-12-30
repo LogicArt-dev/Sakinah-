@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
@@ -50,13 +51,27 @@ class ReminderAudioService : Service() {
     @Inject
     lateinit var audioCoordinator: SakinahAudioCoordinator
 
+    @Inject
+    lateinit var audioOutputRouter: AudioOutputRouter
+
+    @Inject
+    lateinit var volumeKeySync: VolumeKeySync
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
+    private var audioDeviceCallback: AudioDeviceCallback? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var timeoutJob: Job? = null
     private var playbackJob: Job? = null
     private var linkedCancelNotificationId: Int = -1
     private val isActive = AtomicBoolean(false)
+    private val rerouting = AtomicBoolean(false)
+    @Volatile
+    private var activeSourceFile: File? = null
+    @Volatile
+    private var activeForceMedia: Boolean = false
+    @Volatile
+    private var activeHasHeadset: Boolean = false
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
         if (change == AudioManager.AUDIOFOCUS_LOSS ||
@@ -252,41 +267,30 @@ class ReminderAudioService : Service() {
                     return@launch
                 }
 
-                val audioAttributes = SakinahAudioCoordinator.buildAudioAttributes(
-                    kind = AudioKind.SHORT_REMINDER,
-                    usageOverride = audioUsage,
-                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH
+                audioOutputRouter.normalizeAudioMode()
+                val forceMedia = (audioUsage == AudioAttributes.USAGE_MEDIA)
+                val hasHeadset = audioOutputRouter.hasHeadsetConnected()
+                val audioAttributes = audioOutputRouter.buildAttributes(
+                    contentType = AudioAttributes.CONTENT_TYPE_SPEECH,
+                    forceMedia = forceMedia
                 )
+                activeSourceFile = cachedFile
+                activeForceMedia = forceMedia
+                activeHasHeadset = hasHeadset
 
                 audioCoordinator.requestAudioFocus(
                     kind = AudioKind.SHORT_REMINDER,
                     owner = SakinahAudioCoordinator.OWNER_REMINDER_SERVICE,
-                    usageOverride = audioUsage,
+                    usageOverride = audioAttributes.usage,
                     contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
                     listener = audioFocusListener
                 )
 
-                player = MediaPlayer().apply {
-                    setAudioAttributes(audioAttributes)
-                    isLooping = false
-                    setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
-                    setOnCompletionListener {
-                        Timber.d("Reminder audio playback completed: %s", assetPath)
-                        serviceScope.launch { stopAndSelf() }
-                    }
-                    setOnErrorListener { _, what, extra ->
-                        Timber.w(
-                            "Reminder MediaPlayer error (what=%d, extra=%d) for %s",
-                            what,
-                            extra,
-                            assetPath
-                        )
-                        serviceScope.launch { stopAndSelf() }
-                        true
-                    }
-                }
-
-                player.setDataSource(cachedFile.absolutePath)
+                player = createConfiguredPlayer(
+                    sourceFile = cachedFile,
+                    assetPath = assetPath,
+                    audioAttributes = audioAttributes
+                )
                 player.prepare()
 
                 if (!isActive.get()) {
@@ -295,13 +299,22 @@ class ReminderAudioService : Service() {
                 }
 
                 mediaPlayer = player
+                if (audioAttributes.usage == AudioAttributes.USAGE_ALARM) {
+                    volumeKeySync.start()
+                } else {
+                    volumeKeySync.stop()
+                }
+                registerAudioDeviceCallback(assetPath)
                 player.start()
+                player.setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
                 Timber.d(
-                    "Reminder playback started: asset=%s cache=%s (%d bytes) duration=%d",
+                    "Reminder playback started: asset=%s cache=%s (%d bytes) duration=%d headset=%s usage=%d",
                     assetPath,
                     cachedFile.absolutePath,
                     cachedFile.length(),
-                    player.duration
+                    player.duration,
+                    hasHeadset,
+                    audioAttributes.usage
                 )
             } catch (err: Exception) {
                 Timber.w(err, "Failed to play reminder audio %s", assetPath)
@@ -314,6 +327,11 @@ class ReminderAudioService : Service() {
     }
 
     private fun resolvePlayableReminderFile(context: Context, assetPath: String): File? {
+        if (assetPath == CANNON_ASSET_PATH) {
+            com.logicart.sakinah.core.packs.PackStorage
+                .packFile(context, com.logicart.sakinah.core.packs.PackIds.IFTAR_CANNON, assetPath)
+                ?.let { packFile -> return packFile }
+        }
         val fileName = assetPath.substringAfterLast('/')
         val cacheName = assetPath.replace('/', '_')
         val cacheDir = File(context.cacheDir, CACHE_SUBDIR)
@@ -447,13 +465,122 @@ class ReminderAudioService : Service() {
         }.onFailure { Timber.w(it, "Unable to acquire reminder wake lock") }
     }
 
+    private fun createConfiguredPlayer(
+        sourceFile: File,
+        assetPath: String,
+        audioAttributes: AudioAttributes
+    ): MediaPlayer {
+        return MediaPlayer().apply {
+            setAudioAttributes(audioAttributes)
+            isLooping = false
+            setOnCompletionListener {
+                Timber.d("Reminder audio playback completed: %s", assetPath)
+                serviceScope.launch { stopAndSelf() }
+            }
+            setOnErrorListener { _, what, extra ->
+                Timber.w(
+                    "Reminder MediaPlayer error (what=%d, extra=%d) for %s",
+                    what,
+                    extra,
+                    assetPath
+                )
+                serviceScope.launch { stopAndSelf() }
+                true
+            }
+            setDataSource(sourceFile.absolutePath)
+            audioOutputRouter.applyRouting(this)
+        }
+    }
+
+    private fun registerAudioDeviceCallback(assetPath: String) {
+        unregisterAudioDeviceCallback()
+        audioDeviceCallback = audioOutputRouter.registerListener {
+            val current = mediaPlayer ?: return@registerListener
+            val nowHasHeadset = audioOutputRouter.hasHeadsetConnected()
+            if (nowHasHeadset == activeHasHeadset) {
+                audioOutputRouter.applyRouting(current)
+                return@registerListener
+            }
+            val sourceFile = activeSourceFile ?: run {
+                audioOutputRouter.applyRouting(current)
+                return@registerListener
+            }
+            if (!isActive.get() || !rerouting.compareAndSet(false, true)) return@registerListener
+            val savedPos = runCatching { current.currentPosition }.getOrDefault(0).coerceAtLeast(0)
+            val forceMedia = activeForceMedia
+
+            serviceScope.launch(Dispatchers.IO) {
+                try {
+                    audioOutputRouter.normalizeAudioMode()
+                    val newHasHeadset = audioOutputRouter.hasHeadsetConnected()
+                    val newAttrs = audioOutputRouter.buildAttributes(
+                        contentType = AudioAttributes.CONTENT_TYPE_SPEECH,
+                        forceMedia = forceMedia
+                    )
+                    activeHasHeadset = newHasHeadset
+
+                    val old = mediaPlayer
+                    mediaPlayer = null
+                    if (old != null) {
+                        runCatching { if (old.isPlaying) old.stop() }
+                        runCatching { old.reset() }
+                        runCatching { old.release() }
+                    }
+                    if (!isActive.get()) return@launch
+
+                    audioCoordinator.requestAudioFocus(
+                        kind = AudioKind.SHORT_REMINDER,
+                        owner = SakinahAudioCoordinator.OWNER_REMINDER_SERVICE,
+                        usageOverride = newAttrs.usage,
+                        contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
+                        listener = audioFocusListener
+                    )
+                    val newPlayer = createConfiguredPlayer(
+                        sourceFile = sourceFile,
+                        assetPath = assetPath,
+                        audioAttributes = newAttrs
+                    )
+                    newPlayer.prepare()
+                    if (!isActive.get()) {
+                        runCatching { newPlayer.release() }
+                        return@launch
+                    }
+                    if (savedPos > 0) {
+                        runCatching { newPlayer.seekTo(savedPos) }
+                    }
+                    mediaPlayer = newPlayer
+                    if (newAttrs.usage == AudioAttributes.USAGE_ALARM) {
+                        volumeKeySync.start()
+                    } else {
+                        volumeKeySync.stop()
+                    }
+                    newPlayer.start()
+                    newPlayer.setVolume(PLAYBACK_VOLUME, PLAYBACK_VOLUME)
+                } catch (err: Exception) {
+                    Timber.w(err, "ReminderAudioService route switch failed")
+                } finally {
+                    rerouting.set(false)
+                }
+            }
+        }
+    }
+
+    private fun unregisterAudioDeviceCallback() {
+        audioOutputRouter.unregisterListener(audioDeviceCallback)
+        audioDeviceCallback = null
+    }
+
     private fun releaseResources() {
         isActive.set(false)
+        activeSourceFile = null
         linkedCancelNotificationId = -1
         timeoutJob?.cancel()
         timeoutJob = null
         playbackJob?.cancel()
         playbackJob = null
+
+        unregisterAudioDeviceCallback()
+        volumeKeySync.stop()
 
         val player = mediaPlayer
         mediaPlayer = null

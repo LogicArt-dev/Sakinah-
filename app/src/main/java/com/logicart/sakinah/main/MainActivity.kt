@@ -51,13 +51,16 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.logicart.sakinah.R
+import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.design.SakinahTheme
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.core.notifications.SukunDailyNotifier
+import com.logicart.sakinah.core.packs.PackAutoDownloader
 import com.logicart.sakinah.core.security.AppLockState
 import com.logicart.sakinah.core.security.BiometricAuthManager
 import com.logicart.sakinah.core.widget.NextPrayerWidgetProvider
@@ -66,6 +69,8 @@ import com.logicart.sakinah.feature.onboarding.OnboardingScreen
 import com.logicart.sakinah.navigation.SakinahBottomBar
 import com.logicart.sakinah.navigation.SakinahNavHost
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -79,6 +84,12 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var appLockState: AppLockState
 
+    @Inject
+    lateinit var packAutoDownloader: PackAutoDownloader
+
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
     private var isPromptShowing: Boolean = false
     private var pendingNavRoute by mutableStateOf<String?>(null)
 
@@ -91,6 +102,11 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         pendingNavRoute = intent?.getStringExtra(SukunDailyNotifier.EXTRA_NAVIGATE_ROUTE)
         NextPrayerWidgetProvider.requestUpdate(this)
+        lifecycleScope.launch {
+            if (runCatching { settingsRepository.onboardingCompleted.first() }.getOrDefault(false)) {
+                runCatching { packAutoDownloader.checkAndAutoDownload() }
+            }
+        }
         enableEdgeToEdge()
         setContent {
             val themeMode by mainViewModel.themeMode.collectAsStateWithLifecycle()
@@ -205,7 +221,8 @@ class MainActivity : AppCompatActivity() {
                                 currentRoute?.startsWith("waqfa_") != true &&
                                 currentRoute?.startsWith("knowledge_card") != true &&
                                 currentRoute?.startsWith("sukun_list") != true &&
-                                currentRoute?.startsWith("sukun_detail") != true
+                                currentRoute?.startsWith("sukun_detail") != true &&
+                                currentRoute?.startsWith("content_management") != true
 
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),

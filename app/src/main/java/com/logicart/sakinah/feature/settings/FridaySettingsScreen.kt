@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,6 +52,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +77,9 @@ import com.logicart.sakinah.core.audio.MuezzinRegistry
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.notifications.FocusModeHelper
+import com.logicart.sakinah.core.packs.PackIds
+import com.logicart.sakinah.core.packs.PackState
+import com.logicart.sakinah.core.packs.ui.PackDownloadCard
 import com.logicart.sakinah.core.ui.SakinahCard
 import com.logicart.sakinah.core.ui.SakinahIconBadge
 import kotlinx.coroutines.launch
@@ -88,7 +93,8 @@ fun FridaySettingsScreen(
 ) {
     val fridaySettings by viewModel.fridaySettings.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
-    val availability = viewModel.muezzinAvailability
+    val availability by viewModel.muezzinAvailability.collectAsStateWithLifecycle()
+    val extraPackState by viewModel.extraAdhanPackState.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val tokens = SakinahThemeExt.tokens
@@ -107,6 +113,21 @@ fun FridaySettingsScreen(
     var showKhutbahOffsetSheet by remember { mutableStateOf(false) }
     var showKhutbahDurationSheet by remember { mutableStateOf(false) }
     var showFocusPermissionDialog by remember { mutableStateOf(false) }
+    var showAdhanPackDialog by remember { mutableStateOf(false) }
+    var pendingFridayMuezzin by remember { mutableStateOf<Pair<Int, String>?>(null) }
+
+    LaunchedEffect(extraPackState, availability) {
+        val pending = pendingFridayMuezzin
+        if (showAdhanPackDialog && extraPackState is PackState.Installed && pending != null && availability[pending.second] == true) {
+            showAdhanPackDialog = false
+            pendingFridayMuezzin = null
+            if (pending.first == 1) {
+                viewModel.selectFirstAdhanMuezzin(pending.second, preview = true)
+            } else {
+                viewModel.selectSecondAdhanMuezzin(pending.second, preview = true)
+            }
+        }
+    }
 
     val kahfPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -283,6 +304,10 @@ fun FridaySettingsScreen(
                         onOpenMinutesPicker = { showFirstMinutesSheet = true },
                         onToggleMuezzins = { expandFirstMuezzins = !expandFirstMuezzins },
                         onSelectMuezzin = { viewModel.selectFirstAdhanMuezzin(it, preview = true) },
+                        onRequestPackDownload = { id ->
+                            pendingFridayMuezzin = 1 to id
+                            showAdhanPackDialog = true
+                        },
                         onPlayFullMuezzin = {
                             viewModel.selectFirstAdhanMuezzin(it, preview = false)
                             viewModel.playFullMuezzin(it)
@@ -311,6 +336,10 @@ fun FridaySettingsScreen(
                         onOpenMinutesPicker = { showSecondMinutesSheet = true },
                         onToggleMuezzins = { expandSecondMuezzins = !expandSecondMuezzins },
                         onSelectMuezzin = { viewModel.selectSecondAdhanMuezzin(it, preview = true) },
+                        onRequestPackDownload = { id ->
+                            pendingFridayMuezzin = 2 to id
+                            showAdhanPackDialog = true
+                        },
                         onPlayFullMuezzin = {
                             viewModel.selectSecondAdhanMuezzin(it, preview = false)
                             viewModel.playFullMuezzin(it)
@@ -510,6 +539,37 @@ fun FridaySettingsScreen(
             onDismiss = { showFocusPermissionDialog = false }
         )
     }
+
+    if (showAdhanPackDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showAdhanPackDialog = false
+                pendingFridayMuezzin = null
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showAdhanPackDialog = false
+                        pendingFridayMuezzin = null
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.dialog_close))
+                }
+            },
+            text = {
+                PackDownloadCard(
+                    packId = PackIds.ADHAN_EXTRA,
+                    packState = extraPackState,
+                    packMeta = viewModel.extraAdhanPackMeta,
+                    bodyOverride = stringResource(R.string.pack_muezzin_missing_body),
+                    onDownload = { viewModel.downloadExtraAdhanPack() },
+                    onCancel = { viewModel.cancelExtraAdhanDownload() },
+                    onRetry = { viewModel.downloadExtraAdhanPack() }
+                )
+            }
+        )
+    }
 }
 
 @Composable
@@ -531,6 +591,7 @@ private fun FridayAdhanCard(
     onOpenMinutesPicker: () -> Unit,
     onToggleMuezzins: () -> Unit,
     onSelectMuezzin: (String) -> Unit,
+    onRequestPackDownload: (String) -> Unit,
     onPlayFullMuezzin: (String) -> Unit,
     onStopPlayback: () -> Unit
 ) {
@@ -666,19 +727,19 @@ private fun FridayAdhanCard(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .alpha(if (isAvailable) 1f else 0.5f)
+                                        .alpha(if (isAvailable) 1f else 0.78f)
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 52.dp)
-                                            .then(
+                                            .clickable {
                                                 if (isAvailable) {
-                                                    Modifier.clickable { onSelectMuezzin(muezzin.id) }
+                                                    onSelectMuezzin(muezzin.id)
                                                 } else {
-                                                    Modifier
+                                                    onRequestPackDownload(muezzin.id)
                                                 }
-                                            )
+                                            }
                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                             .testTag("${muezzinTagPrefix}_${muezzin.id}"),
                                         verticalAlignment = Alignment.CenterVertically
@@ -700,7 +761,20 @@ private fun FridayAdhanCard(
                                             color = if (isSelected) accent else tokens.textPrimary,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        if (isAvailable) {
+                                        if (!isAvailable) {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = tokens.accentWarm.copy(alpha = 0.16f),
+                                                border = BorderStroke(1.dp, tokens.accentWarm.copy(alpha = 0.45f))
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.pack_badge_needs_download),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = tokens.accentWarm,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                )
+                                            }
+                                        } else if (isAvailable) {
                                             if (isThisPlaying) {
                                                 IconButton(
                                                     onClick = onStopPlayback,

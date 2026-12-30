@@ -1,0 +1,82 @@
+{
+  "id": "prayer",
+  "title_ar": "صفة صلاة النبي ﷺ",
+  "title_en": "Step-by-Step Guide to Prayer",
+  "subtitle_ar": "خطوات الصلاة من تكبيرة الإحرام حتى التسليم باطمئنان",
+  "subtitle_en": "Six practical stages of Salah from Takbir to Taslim",
+  "icon": "mosque",
+  "steps": [
+    {
+      "step_number": 1,
+      "title_ar": "استقبال القبلة وتكبيرة الإحرام",
+      "title_en": "Facing Qiblah & Opening Takbir",
+      "description_ar": "يستقبل المصلي القبلة قائماً مع النية في القلب، ويرفع يديه حذو منكبيه أو أذنيه قائلاً: الله أكبر، ثم يضع يده اليمنى على اليسرى على الصدر.",
+      "description_en": "Stand facing the Qiblah with the prayer intention in the heart, raise both hands to shoulder or ear level saying 'Allahu Akbar', then place the right hand over the left on the chest.",
+      "dua_ar": "اللَّهُ أَكْبَرُ\nسُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ، وَتَبَارَكَ اسْمُكَ، وَتَعَالَى جَدُّكَ، وَلَا إِلَهَ غَيْرُكَ",
+      "dua_en": "Allahu Akbar. Glory and praise be to You, O Allah; blessed is Your name, exalted is Your majesty, and none has the right to be worshipped besides You.",
+      "tip_ar": "انظر موضع سجودك ولا تلتفت، وتأمل معاني ما تقرأ.",
+      "tip_en": "Keep your gaze softly toward the place of prostration.",
+      "illustration_res_name": "illustrated_prayer_1"
+    },
+    {
+      "step_number": 2,
+      "title_ar": "قراءة الفاتحة وما تيسر من القرآن",
+      "title_en": "Reciting Al-Fatihah & Another Surah",
+      "description_ar": "يستعيذ بالله سراً ويبسمل، ثم يقرأ سورة الفاتحة وهي ركن في كل ركعة، ثم يقرأ ما تيسر من القرآن في الركعتين الأوليين.",
+      "description_en": "Seek refuge silently, recite Surah Al-Fatihah (a pillar in every rak'ah), and follow it with a passage from the Quran in the first two rak'ahs.",
+      "dua_ar": "بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ ۝ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ...",
+      "dua_en": "Recite Al-Fatihah calmly, pausing briefly at the end of each verse.",
+      "tip_ar": "في الركعتين الثالثة والرابعة يُقتصر غالباً على الفاتحة.",
+      "tip_en": "In the 3rd and 4th rak'ahs, recite Al-Fatihah only.",
+      "illustration_res_name": "illustrated_prayer_2"
+    },
+    {
+      "step_number": 3,
+      "title_ar": "الركوع والاطمئنان فيه",
+      "title_en": "Bowing (Ruku') with Tranquility",
+      "description_ar": "يرفع يديه قائلاً: الله أكبر، ويركع حتى يستوي ظهره أفقياً وتُمكّن يداه من ركبتيه مفرجتي الأصابع، ويطمئن ساكناً في ركوعه.",
+      "description_en": "Raise your hands saying 'Allahu Akbar' and bow until the back is level, gripping the knees with fingers spread, pausing calmly in Ruku'.",
+      "dua_ar": "سُبْحَانَ رَبِّيَ الْعَظِيمِ (ثلاثاً)",
+      "dua_en": "Subhana Rabbiyal-'Azim (Glory be to my Lord, the Most Great — 3 times).",
+      "tip_ar": "لا تخفض الرأس كثيراً ولا ترفعه؛ اجعله بمحاذاة الظهر.",
+      "tip_en": "Keep the head level with the back rather than dropping or lifting it.",
+      "illustration_res_name": "illustrated_prayer_3"
+    },
+    {
+      "step_number": 4,
+      "title_ar": "الرفع من الركوع والاعتدال",
+      "title_en": "Rising Upright (I'tidal)",
+      "description_ar": "يرفع رأسه وظهره رافعاً يديه حتى يعتدل قائماً تماماً ويقول التسميع والتحميد مطمئناً قبل أن يهوي للسجود.",
+      "description_en": "Rise up fully straight while raising both hands, saying the words of praise and pausing calmly before descending to prostration.",
+      "dua_ar": "سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ\nرَبَّنَا وَلَكَ الْحَمْدُ حَمْدًا كَثِيرًا طَيِّبًا مُبَارَكًا فِيهِ",
+      "dua_en": "Sami'Allahu liman hamidah (Allah hears those who praise Him). Rabbana wa lakal-hamd hamdan kathiran tayyiban mubarakan fih.",
+      "tip_ar": "الاطمئنان في الاعتدال ركنٌ لا تصح الصلاة بالعجلة فيه.",
+      "tip_en": "Pausing upright until every bone settles is an essential pillar of prayer.",
+      "illustration_res_name": "illustrated_prayer_4"
+    },
+    {
+      "step_number": 5,
+      "title_ar": "السجود والجلوس بين السجدتين",
+      "title_en": "Prostration (Sujud) & Sitting Between",
+      "description_ar": "يكبر ويسجد على الأعضاء السبعة: الجبهة مع الأنف، والكفين، والركبتين، وأطراف القدمين. ثم يرفع مكبراً ويجلس مطمئناً بين السجدتين، ثم يسجد الثانية مثلها.",
+      "description_en": "Say 'Allahu Akbar' and prostrate on seven bones: forehead with nose, both palms, both knees, and the toes of both feet. Sit calmly between the two prostrations, then perform the second Sujud.",
+      "dua_ar": "سُبْحَانَ رَبِّيَ الْأَعْلَى (في السجود)\nرَبِّ اغْفِرْ لِي، رَبِّ اغْفِرْ لِي (بين السجدتين)",
+      "dua_en": "Subhana Rabbiyal-A'la (in Sujud). Rabbighfir li, Rabbighfir li (My Lord, forgive me — between prostrations).",
+      "tip_ar": "أكثر من الدعاء في السجود فإنه أقرب ما يكون العبد من ربه.",
+      "tip_en": "Sujud is one of the best moments for sincere personal supplication.",
+      "illustration_res_name": "illustrated_prayer_5"
+    },
+    {
+      "step_number": 6,
+      "title_ar": "التشهد والصلاة الإبراهيمية والتسليم",
+      "title_en": "Tashahhud, Salawat & Closing Taslim",
+      "description_ar": "في الجلوس الأخير يقرأ التشهد والصلاة الإبراهيمية ويستعيذ من أربع ويدعو بما شاء، ثم يسلّم عن يمينه ثم عن يساره منهيًا الصلاة.",
+      "description_en": "In the final sitting, recite Tashahhud and Salawat upon the Prophet ﷺ, make dua, then turn the head right and left saying Taslim to conclude the prayer.",
+      "dua_ar": "التَّحِيَّاتُ لِلَّهِ وَالصَّلَوَاتُ وَالطَّيِّبَاتُ...\nالسَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ (يميناً ثم يساراً)",
+      "dua_en": "At-tahiyyatu lillahi was-salawatu wat-tayyibat... As-salamu 'alaykum wa rahmatullah (right, then left).",
+      "tip_ar": "بعد التسليم تُستحب أذكار ما بعد الصلاة المفروضة.",
+      "tip_en": "Recite the post-prayer Adhkar calmly after concluding with Taslim.",
+      "illustration_res_name": "illustrated_prayer_6"
+    }
+  ]
+}

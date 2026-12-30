@@ -185,4 +185,36 @@ object PreferenceKeys {
     val SUKUN_DAILY_NOTIF_ENABLED = booleanPreferencesKey("sukun_daily_notif_enabled")
     val SUKUN_DAILY_NOTIF_HOUR = intPreferencesKey("sukun_daily_notif_hour")
     val SUKUN_DAILY_NOTIF_MINUTE = intPreferencesKey("sukun_daily_notif_minute")
+
+    // Phase 60: Downloadable Content Packs preferences
+    val PACK_AUTO_DOWNLOAD_ENABLED = booleanPreferencesKey("pack_auto_download_enabled")
+    val PACK_WIFI_ONLY = booleanPreferencesKey("pack_wifi_only")
+    val PACK_WELCOME_SHOWN = booleanPreferencesKey("pack_welcome_shown")
+
+    // Phase 62: Periodic Adhkar Notifications
+    val PERIODIC_DHIKR_ENABLED = booleanPreferencesKey("periodic_dhikr_enabled")
+    val PERIODIC_DHIKR_INTERVAL_MINUTES = intPreferencesKey("periodic_dhikr_interval_minutes")
+    val PERIODIC_DHIKR_CATEGORIES = stringPreferencesKey("periodic_dhikr_categories")
+    val PERIODIC_DHIKR_START_HOUR = intPreferencesKey("periodic_dhikr_start_hour")
+    val PERIODIC_DHIKR_END_HOUR = intPreferencesKey("periodic_dhikr_end_hour")
+    val PERIODIC_DHIKR_STYLE = stringPreferencesKey("periodic_dhikr_style")
+    val PERIODIC_DHIKR_COUNT_ENABLED = booleanPreferencesKey("periodic_dhikr_count_enabled")
+    val PERIODIC_DHIKR_LAST_INDEX = intPreferencesKey("periodic_dhikr_last_index")
+    val PERIODIC_DHIKR_ACTIVE_ITEM_ID = stringPreferencesKey("periodic_dhikr_active_item_id")
+    val PERIODIC_DHIKR_ACTIVE_ITEM_AR = stringPreferencesKey("periodic_dhikr_active_item_ar")
+    val PERIODIC_DHIKR_ACTIVE_ITEM_REF = stringPreferencesKey("periodic_dhikr_active_item_ref")
+    val PERIODIC_DHIKR_ACTIVE_CATEGORY = stringPreferencesKey("periodic_dhikr_active_category")
+    val PERIODIC_DHIKR_ACTIVE_ITEM_COUNT = intPreferencesKey("periodic_dhikr_active_item_count")
+    val PERIODIC_DHIKR_ACTIVE_ITEM_TARGET = intPreferencesKey("periodic_dhikr_active_item_target")
+
+    // Phase 62: Qada Fasting Tracker
+    val QADA_REMINDER_ENABLED = booleanPreferencesKey("qada_reminder_enabled")
+    val QADA_REMINDER_DAY_OF_WEEK = intPreferencesKey("qada_reminder_day_of_week")
+    val QADA_OWED_BY_YEAR_JSON = stringPreferencesKey("qada_owed_by_year_json")
+
+    // Phase 62: Ramadan Suhoor & Iftar Alerts
+    val SUHOOR_ALERT_ENABLED = booleanPreferencesKey("suhoor_alert_enabled")
+    val SUHOOR_ALERT_MINUTES = intPreferencesKey("suhoor_alert_minutes")
+    val IFTAR_ALERT_ENABLED = booleanPreferencesKey("iftar_alert_enabled")
+    val IFTAR_ALERT_MINUTES = intPreferencesKey("iftar_alert_minutes")
 }

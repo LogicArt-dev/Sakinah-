@@ -65,6 +65,7 @@ class StaticChecksTest {
             "EidTakbeerReceiver",
             "VoluntaryFastingReceiver",
             "SukunDailyReceiver",
+            "PeriodicDhikrReceiver",
             "NextPrayerWidgetProvider"
         ).forEach { name ->
             assertTrue("Receiver $name missing", manifest.contains(name))
@@ -94,13 +95,6 @@ class StaticChecksTest {
             "assets/dhikr/daily_dhikr.json",
             "assets/hadith/nawawi40.json",
             "assets/hadith/qudsi40.json",
-            "assets/hadith/riyad.json",
-            "assets/hadith/bukhari.json",
-            "assets/hadith/muslim.json",
-            "assets/hadith/abudawud.json",
-            "assets/hadith/tirmidhi.json",
-            "assets/hadith/nasai.json",
-            "assets/hadith/ibnmajah.json",
             "assets/stories/prophets.json",
             "assets/islamic_info/info.json",
             "assets/duas/duas.json",
@@ -111,12 +105,9 @@ class StaticChecksTest {
             "assets/sukun/sukun_index.json",
             "assets/locations/cities.json",
             "assets/video/adhan_tobar.mp4",
-            "assets/video/adhan_warda.mp4",
-            "assets/video/adhan_jazi.mp4",
             "assets/video/adhan_phrases_tobar.json",
             "assets/video/adhan_phrases_warda.json",
             "assets/video/adhan_phrases_jazi.json",
-            "assets/audio/iftar_cannon.mp3",
             "assets/audio/reminders/salawat.mp3",
             "assets/audio/reminders/prep_fajr.mp3",
             "assets/audio/reminders/prep_dhuhr.mp3",
@@ -125,26 +116,45 @@ class StaticChecksTest {
             "assets/audio/reminders/prep_maghrib.mp3",
             "assets/audio/reminders/prep_isha.mp3",
             "assets/audio/reminders/prep_qiyam.mp3",
-            "assets/audio/abdulbasit_adhan.mp3",
-            "assets/audio/banna_adhan.mp3",
-            "assets/audio/yasser_adhan.mp3",
-            "assets/audio/mansour_adhan.mp3",
             "assets/audio/rifaat_adhan.mp3",
             "assets/audio/minshawi_adhan.mp3",
             "assets/audio/reminders/dua_iftar.mp3",
             "assets/audio/reminders/dua_after_adhan.mp3",
-            "assets/audio/ruqyah/ruqyah_maher.mp3",
             "assets/ruqyah/ruqyah_text.json",
             "assets/pre_prayer/content.json"
         )
         assets.forEach { rel ->
             val f = filePath(rel)
-            assertTrue("Missing or empty asset: $rel", f.exists() && f.length() > 1000)
+            assertTrue("Missing or empty essential asset: $rel", f.exists() && f.length() > 1000)
         }
         assertTrue(
             "Missing or empty asset: assets/knowledge/journeys_index.json",
             filePath("assets/knowledge/journeys_index.json").let { it.exists() && it.length() > 100 }
         )
+
+        val migratedOutOfApk = listOf(
+            "assets/hadith/riyad.json",
+            "assets/hadith/bukhari.json",
+            "assets/hadith/muslim.json",
+            "assets/hadith/abudawud.json",
+            "assets/hadith/tirmidhi.json",
+            "assets/hadith/nasai.json",
+            "assets/hadith/ibnmajah.json",
+            "assets/tafseer/muyassar.json",
+            "assets/tafseer/sadi.json",
+            "assets/tafseer/ibnkathir.json",
+            "assets/video/adhan_warda.mp4",
+            "assets/video/adhan_jazi.mp4",
+            "assets/audio/iftar_cannon.mp3",
+            "assets/audio/abdulbasit_adhan.mp3",
+            "assets/audio/banna_adhan.mp3",
+            "assets/audio/yasser_adhan.mp3",
+            "assets/audio/mansour_adhan.mp3",
+            "assets/audio/ruqyah/ruqyah_maher.mp3"
+        )
+        migratedOutOfApk.forEach { rel ->
+            assertFalse("Migrated asset should not remain in APK: $rel", filePath(rel).exists())
+        }
     }
 
     @Test
@@ -228,7 +238,8 @@ class StaticChecksTest {
     @Test
     fun `ruqyah files present for Maher Al-Muaiqly`() {
         assertTrue(filePath("assets/ruqyah/ruqyah_text.json").exists())
-        assertTrue(filePath("assets/audio/ruqyah/ruqyah_maher.mp3").exists())
+        val packsDir = listOf(File("../packs"), File("packs")).first { it.exists() }
+        assertTrue(File(packsDir, "ruqyah_maher.zip").let { it.exists() && it.length() > 1_000_000L })
         assertTrue(filePath("java/com/logicart/sakinah/feature/ruqyah/RuqyahPlayerScreen.kt").exists())
         assertTrue(filePath("java/com/logicart/sakinah/core/ruqyah/RuqyahTextLoader.kt").exists())
         assertTrue(filePath("java/com/logicart/sakinah/core/audio/RuqyahPlayerService.kt").exists())
@@ -248,9 +259,20 @@ class StaticChecksTest {
     }
 
     @Test
-    fun `no internet permission in manifest`() {
+    fun `manifest has pack download permissions and zero external browser intents`() {
         val manifest = filePath("AndroidManifest.xml").readText()
-        assertFalse("Unexpected INTERNET permission", manifest.contains("android.permission.INTERNET"))
+        assertTrue("INTERNET permission required for content packs", manifest.contains("android.permission.INTERNET"))
+        assertTrue("ACCESS_NETWORK_STATE required for Wi-Fi-only pack checks", manifest.contains("android.permission.ACCESS_NETWORK_STATE"))
+        filePath("java").walkTopDown().filter { it.extension == "kt" }.forEach { file ->
+            val src = file.readText()
+            assertFalse("External ACTION_VIEW found in ${file.name}", src.contains("Intent.ACTION_VIEW"))
+            assertFalse("CustomTabsIntent found in ${file.name}", src.contains("CustomTabsIntent"))
+            assertFalse(
+                "WebView usage found in ${file.name}",
+                src.contains("android.webkit.WebView") || src.contains("WebView(")
+            )
+            assertFalse("play.google found in ${file.name}", src.contains("play.google"))
+        }
     }
 
     @Test

@@ -40,10 +40,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,8 +64,14 @@ import com.logicart.sakinah.core.design.LocalSakinahColors2
 import com.logicart.sakinah.core.hadith.HadithLoader
 import com.logicart.sakinah.core.hadith.SahihCollectionFile
 import com.logicart.sakinah.core.hadith.SahihHadith
+import com.logicart.sakinah.core.packs.PackState
+import com.logicart.sakinah.core.packs.ui.PackDownloadCard
+import com.logicart.sakinah.core.packs.ui.rememberPackManager
+import com.logicart.sakinah.core.packs.ui.rememberSettingsRepository
+import com.logicart.sakinah.core.packs.ui.triggerPackDownload
 import com.logicart.sakinah.core.ui.SakinahCard
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -96,8 +105,20 @@ fun SahihCollectionScreen(
     var query by remember { mutableStateOf("") }
     var selectedBookId by remember { mutableStateOf<Int?>(null) }
 
-    val collectionData by produceState<SahihCollectionFile?>(initialValue = null, source, context) {
-        value = withContext(Dispatchers.IO) {
+    val coroutineScope = rememberCoroutineScope()
+    val packManager = rememberPackManager()
+    val settingsRepo = rememberSettingsRepository()
+    val packId = HadithLoader.packIdForSource(source)
+    val packStates = packManager?.states?.collectAsState()?.value ?: emptyMap()
+    val packState = packId?.let { packStates[it] } ?: PackState.NotInstalled
+    val packTick = packManager?.packChangedTick?.collectAsState()?.value ?: 0L
+
+    var isLoading by remember { mutableStateOf(true) }
+    var collectionData by remember { mutableStateOf<SahihCollectionFile?>(null) }
+
+    LaunchedEffect(source, context, packTick, packState is PackState.Installed) {
+        isLoading = true
+        collectionData = withContext(Dispatchers.IO) {
             when (source) {
                 "bukhari" -> HadithLoader.loadBukhari(context)
                 "abudawud" -> HadithLoader.loadAbuDawud(context)
@@ -107,6 +128,7 @@ fun SahihCollectionScreen(
                 else -> HadithLoader.loadMuslim(context)
             }
         }
+        isLoading = false
     }
 
     val chapterMap = remember(collectionData) {
@@ -170,14 +192,44 @@ fun SahihCollectionScreen(
                 .padding(padding),
             contentAlignment = Alignment.TopCenter
         ) {
-            if (collectionData == null) {
+            val loaded = collectionData
+            if (isLoading) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(color = accent)
                 }
-            } else {
+            } else if (loaded == null && packId != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    PackDownloadCard(
+                        packId = packId,
+                        packState = packState,
+                        packMeta = packManager?.resolveMeta(packId),
+                        titleOverride = stringResource(
+                            R.string.pack_hadith_missing_title,
+                            stringResource(titleRes)
+                        ),
+                        bodyOverride = stringResource(R.string.pack_hadith_missing_body),
+                        onDownload = {
+                            coroutineScope.launch {
+                                triggerPackDownload(packManager, settingsRepo, packId)
+                            }
+                        },
+                        onCancel = { packManager?.cancelDownload(packId) },
+                        onRetry = {
+                            coroutineScope.launch {
+                                triggerPackDownload(packManager, settingsRepo, packId)
+                            }
+                        }
+                    )
+                }
+            } else if (loaded != null) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()

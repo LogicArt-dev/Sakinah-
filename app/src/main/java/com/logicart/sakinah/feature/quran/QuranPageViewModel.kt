@@ -14,6 +14,7 @@ import com.logicart.sakinah.core.quran.QuranReadingMode
 import com.logicart.sakinah.core.quran.QuranReadingPreferences
 import com.logicart.sakinah.core.quran.QuranViewMode
 import com.logicart.sakinah.core.quran.TafseerLoader
+import com.logicart.sakinah.core.quran.TafseerSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -189,7 +190,11 @@ class QuranPageViewModel @Inject constructor(
         }
     }
 
-    fun openTafseerForPage(surahNumber: Int, ayahNumber: Int) {
+    fun openTafseerForPage(
+        surahNumber: Int,
+        ayahNumber: Int,
+        source: TafseerSource = _tafseerState.value.source
+    ) {
         viewModelScope.launch {
             val surah = withContext(Dispatchers.IO) {
                 QuranDataLoader.getSurah(appContext, surahNumber)
@@ -200,20 +205,33 @@ class QuranPageViewModel @Inject constructor(
                 surahNumber = surahNumber,
                 ayahNumber = ayahNumber,
                 ayahText = ayahText,
+                source = source,
                 isLoading = true
             )
             val tafseerText = withContext(Dispatchers.IO) {
-                TafseerLoader.getTafseer(appContext, surahNumber, ayahNumber)
+                TafseerLoader.getTafseer(appContext, surahNumber, ayahNumber, source)
             }
-            _tafseerState.value = _tafseerState.value.copy(
-                tafseerText = tafseerText.orEmpty(),
-                isLoading = false,
-                hasTafseer = !tafseerText.isNullOrBlank()
-            )
+            if (_tafseerState.value.surahNumber == surahNumber &&
+                _tafseerState.value.ayahNumber == ayahNumber &&
+                _tafseerState.value.source == source
+            ) {
+                _tafseerState.value = _tafseerState.value.copy(
+                    tafseerText = tafseerText.orEmpty(),
+                    isLoading = false,
+                    hasTafseer = !tafseerText.isNullOrBlank()
+                )
+            }
         }
     }
 
+    fun selectTafseerSource(source: TafseerSource) {
+        val current = _tafseerState.value
+        val s = current.surahNumber ?: return
+        val a = current.ayahNumber ?: return
+        openTafseerForPage(s, a, source)
+    }
+
     fun closeTafseer() {
-        _tafseerState.value = TafseerState()
+        _tafseerState.value = TafseerState(source = _tafseerState.value.source)
     }
 }

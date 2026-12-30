@@ -12,6 +12,7 @@ import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.FridayScheduler
 import com.logicart.sakinah.core.notifications.NotificationChannels
 import com.logicart.sakinah.core.notifications.OngoingPrayersNotifier
+import com.logicart.sakinah.core.notifications.PeriodicDhikrScheduler
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
 import com.logicart.sakinah.core.notifications.RamadanScheduler
@@ -41,6 +42,9 @@ class SakinahApplication : Application() {
 
     @Inject
     lateinit var dailyDhikrScheduler: DailyDhikrScheduler
+
+    @Inject
+    lateinit var periodicDhikrScheduler: PeriodicDhikrScheduler
 
     @Inject
     lateinit var salawatRandomScheduler: SalawatRandomScheduler
@@ -83,6 +87,7 @@ class SakinahApplication : Application() {
             Timber.plant(Timber.DebugTree())
         }
         NotificationChannels.createAll(this)
+        com.logicart.sakinah.core.packs.PackNotificationHelper.ensureChannel(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(appLifecycleObserver)
         applicationScope.launch {
             runCatching {
@@ -122,6 +127,11 @@ class SakinahApplication : Application() {
                 dailyDhikrScheduler.rescheduleAll()
             }.onFailure { err ->
                 Timber.w(err, "Failed to reschedule Daily Dhikr alarm on app launch")
+            }
+            runCatching {
+                periodicDhikrScheduler.rescheduleAll()
+            }.onFailure { err ->
+                Timber.w(err, "Failed to reschedule Periodic Dhikr alarm on app launch")
             }
             runCatching {
                 salawatRandomScheduler.rescheduleAll()

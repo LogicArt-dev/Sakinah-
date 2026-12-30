@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.PlaybackParams
@@ -24,6 +25,8 @@ import com.logicart.sakinah.R
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.notifications.NotificationChannels
 import com.logicart.sakinah.core.notifications.PrayerColors
+import com.logicart.sakinah.core.packs.PackIds
+import com.logicart.sakinah.core.packs.PackStorage
 import com.logicart.sakinah.main.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -63,9 +66,13 @@ class RuqyahPlayerService : Service() {
     @Inject
     lateinit var audioCoordinator: SakinahAudioCoordinator
 
+    @Inject
+    lateinit var audioOutputRouter: AudioOutputRouter
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
     private var mediaSession: MediaSessionCompat? = null
+    private var audioDeviceCallback: AudioDeviceCallback? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var progressJob: Job? = null
     private var sleepTimerJob: Job? = null
@@ -134,6 +141,7 @@ class RuqyahPlayerService : Service() {
             ACTION_PLAY -> {
                 if (!hasRuqyahAsset(this)) {
                     _state.value = _state.value.copy(assetAvailable = false, isPlaying = false)
+                    postMissingPackNotification()
                     stopAndSelf()
                     return START_NOT_STICKY
                 }
@@ -198,10 +206,10 @@ class RuqyahPlayerService : Service() {
                     return@launch
                 }
 
-                val attrs = SakinahAudioCoordinator.buildAudioAttributes(
-                    kind = AudioKind.RUQYAH,
-                    usageOverride = AudioAttributes.USAGE_MEDIA,
-                    contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH
+                audioOutputRouter.normalizeAudioMode()
+                val attrs = audioOutputRouter.buildAttributes(
+                    contentType = AudioAttributes.CONTENT_TYPE_SPEECH,
+                    forceMedia = true
                 )
                 audioCoordinator.requestAudioFocus(
                     kind = AudioKind.RUQYAH,
@@ -218,7 +226,6 @@ class RuqyahPlayerService : Service() {
                 val player = MediaPlayer().apply {
                     setAudioAttributes(attrs)
                     isLooping = initialLoop
-                    setVolume(1.0f, 1.0f)
                     setOnCompletionListener {
                         serviceScope.launch {
                             runCatching { settingsRepository.setRuqyahLastPositionMs(0L) }
@@ -232,6 +239,7 @@ class RuqyahPlayerService : Service() {
                         true
                     }
                     setDataSource(cachedFile.absolutePath)
+                    audioOutputRouter.applyRouting(this)
                     prepare()
                 }
 
@@ -251,7 +259,9 @@ class RuqyahPlayerService : Service() {
                 withContext(Dispatchers.Main.immediate) {
                     releasePlayerOnly()
                     mediaPlayer = player
+                    registerAudioDeviceCallback()
                     player.start()
+                    player.setVolume(1.0f, 1.0f)
                     _state.value = _state.value.copy(
                         isPlaying = true,
                         isPaused = false,
@@ -300,6 +310,9 @@ class RuqyahPlayerService : Service() {
         }
         if (player != null && _state.value.isPaused) {
             promoteToForeground(isPlaying = true)
+            audioOutputRouter.normalizeAudioMode()
+            audioOutputRouter.applyRouting(player)
+            registerAudioDeviceCallback()
             audioCoordinator.requestAudioFocus(
                 kind = AudioKind.RUQYAH,
                 owner = SakinahAudioCoordinator.OWNER_RUQYAH,
@@ -307,8 +320,8 @@ class RuqyahPlayerService : Service() {
                 contentTypeOverride = AudioAttributes.CONTENT_TYPE_SPEECH,
                 listener = audioFocusListener
             )
-            runCatching { player.setVolume(1.0f, 1.0f) }
             runCatching { player.start() }
+            runCatching { player.setVolume(1.0f, 1.0f) }
             _state.value = _state.value.copy(isPlaying = true, isPaused = false)
             updateSessionAndNotification(isPlaying = true)
             startProgressTicker()
@@ -316,6 +329,7 @@ class RuqyahPlayerService : Service() {
         }
         if (!hasRuqyahAsset(this)) {
             _state.value = _state.value.copy(assetAvailable = false)
+            postMissingPackNotification()
             stopAndSelf()
             return
         }
@@ -490,6 +504,9 @@ class RuqyahPlayerService : Service() {
     }
 
     private fun copyAssetToCache(context: Context): File? {
+        PackStorage.packFile(context, PackIds.RUQYAH_MAHER, RUQYAH_ASSET_PATH)?.let { packFile ->
+            if (packFile.length() > 0L) return packFile
+        }
         val cacheDir = File(context.cacheDir, CACHE_SUBDIR)
         if (!cacheDir.exists()) cacheDir.mkdirs()
         val outFile = File(cacheDir, RUQYAH_CACHE_FILE)
@@ -513,6 +530,28 @@ class RuqyahPlayerService : Service() {
         }
     }
 
+    private fun postMissingPackNotification() {
+        val openPending = PendingIntent.getActivity(
+            this,
+            9405,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(com.logicart.sakinah.core.notifications.SukunDailyNotifier.EXTRA_NAVIGATE_ROUTE, "ruqyah")
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, NotificationChannels.CHANNEL_MEDIA_PLAYBACK)
+            .setSmallIcon(R.drawable.ic_notification_sakinah)
+            .setContentTitle(getString(R.string.pack_ruqyah_notif_download_title))
+            .setContentText(getString(R.string.pack_ruqyah_notif_download_body))
+            .setAutoCancel(true)
+            .setContentIntent(openPending)
+            .build()
+        runCatching {
+            NotificationManagerCompat.from(this).notify(9405, notification)
+        }
+    }
+
     private fun acquireWakeLock() {
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
         val lock = wakeLock ?: pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sakinah:ruqyah").apply {
@@ -522,7 +561,21 @@ class RuqyahPlayerService : Service() {
         runCatching { if (!lock.isHeld) lock.acquire(2 * 60 * 60 * 1000L) }
     }
 
+    private fun registerAudioDeviceCallback() {
+        unregisterAudioDeviceCallback()
+        audioDeviceCallback = audioOutputRouter.registerListener {
+            val current = mediaPlayer ?: return@registerListener
+            audioOutputRouter.applyRouting(current)
+        }
+    }
+
+    private fun unregisterAudioDeviceCallback() {
+        audioOutputRouter.unregisterListener(audioDeviceCallback)
+        audioDeviceCallback = null
+    }
+
     private fun releasePlayerOnly() {
+        unregisterAudioDeviceCallback()
         val player = mediaPlayer
         mediaPlayer = null
         if (player != null) {
@@ -595,6 +648,9 @@ class RuqyahPlayerService : Service() {
         val state: StateFlow<RuqyahPlaybackState> = _state.asStateFlow()
 
         fun hasRuqyahAsset(context: Context): Boolean {
+            if (PackStorage.packFile(context, PackIds.RUQYAH_MAHER, RUQYAH_ASSET_PATH) != null) {
+                return true
+            }
             return runCatching { context.assets.open(RUQYAH_ASSET_PATH).use { true } }.getOrDefault(false)
         }
 

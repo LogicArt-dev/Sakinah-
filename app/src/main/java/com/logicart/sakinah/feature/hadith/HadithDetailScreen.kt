@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.TextDecrease
 import androidx.compose.material.icons.outlined.TextIncrease
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,10 +29,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,10 +54,16 @@ import com.logicart.sakinah.core.design.CairoFamily
 import com.logicart.sakinah.core.design.LocalSakinahColors2
 import com.logicart.sakinah.core.design.PlusJakartaSansFamily
 import com.logicart.sakinah.core.hadith.HadithLoader
+import com.logicart.sakinah.core.packs.PackState
+import com.logicart.sakinah.core.packs.ui.PackDownloadCard
+import com.logicart.sakinah.core.packs.ui.rememberPackManager
+import com.logicart.sakinah.core.packs.ui.rememberSettingsRepository
+import com.logicart.sakinah.core.packs.ui.triggerPackDownload
 import com.logicart.sakinah.core.ui.SakinahCard
 import com.logicart.sakinah.core.ui.SakinahSectionDivider
 import com.logicart.sakinah.core.ui.isArabicLocale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private data class HadithDetailData(
@@ -71,6 +81,7 @@ private data class HadithDetailData(
 
 private sealed interface HadithDetailUiState {
     data object Loading : HadithDetailUiState
+    data class PackMissing(val packId: String) : HadithDetailUiState
     data object NotFound : HadithDetailUiState
     data class Loaded(val data: HadithDetailData) : HadithDetailUiState
 }
@@ -80,20 +91,27 @@ private sealed interface HadithDetailUiState {
 fun HadithDetailScreen(
     source: String,
     hadithId: Int,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onShareAsImage: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val tokens = LocalSakinahColors2.current
     val isArabic = isArabicLocale()
     var arabicFontSize by remember { mutableFloatStateOf(20f) }
+    val coroutineScope = rememberCoroutineScope()
+    val packManager = rememberPackManager()
+    val settingsRepo = rememberSettingsRepository()
+    val requiredPackId = HadithLoader.packIdForSource(source)
+    val packStates = packManager?.states?.collectAsState()?.value ?: emptyMap()
+    val requiredPackState = requiredPackId?.let { packStates[it] } ?: PackState.NotInstalled
+    val packTick = packManager?.packChangedTick?.collectAsState()?.value ?: 0L
 
-    val uiState by produceState<HadithDetailUiState>(
-        initialValue = HadithDetailUiState.Loading,
-        key1 = source,
-        key2 = hadithId,
-        key3 = isArabic
-    ) {
-        value = withContext(Dispatchers.IO) {
+    var uiState by remember { mutableStateOf<HadithDetailUiState>(HadithDetailUiState.Loading) }
+
+    LaunchedEffect(source, hadithId, isArabic, packTick, requiredPackState is PackState.Installed) {
+        uiState = HadithDetailUiState.Loading
+        uiState = withContext(Dispatchers.IO) {
+            var missingPack = false
             val loaded = when (source) {
                 "nawawi" -> HadithLoader.loadNawawi(context)
                     .firstOrNull { it.number == hadithId }
@@ -126,62 +144,80 @@ fun HadithDetailScreen(
                             englishText = h.translationEn
                         )
                     }
-                "riyad" -> HadithLoader.loadRiyad(context).let { file ->
-                    file.hadiths.firstOrNull { it.number == hadithId }?.let { h ->
-                        val chapter = file.chapters.firstOrNull { it.id == h.chapterId }
-                        val chTitle = chapter?.let {
-                            if (isArabic) it.titleAr else it.titleEn.ifBlank { it.titleAr }
-                        }.orEmpty()
-                        HadithDetailData(
-                            number = h.number,
-                            collection = context.getString(R.string.hadith_source_riyad),
-                            reference = if (isArabic) {
-                                h.referenceAr.ifBlank { "رياض الصالحين - حديث ${h.number}" }
-                            } else {
-                                "Riyad as-Salihin - Hadith #${h.number}"
-                            },
-                            chapterTitle = chTitle,
-                            arabicText = h.arabic,
-                            englishText = h.translationEn
-                        )
+                "riyad" -> {
+                    val file = HadithLoader.loadRiyad(context)
+                    if (file == null) {
+                        missingPack = true
+                        null
+                    } else {
+                        file.hadiths.firstOrNull { it.number == hadithId }?.let { h ->
+                            val chapter = file.chapters.firstOrNull { it.id == h.chapterId }
+                            val chTitle = chapter?.let {
+                                if (isArabic) it.titleAr else it.titleEn.ifBlank { it.titleAr }
+                            }.orEmpty()
+                            HadithDetailData(
+                                number = h.number,
+                                collection = context.getString(R.string.hadith_source_riyad),
+                                reference = if (isArabic) {
+                                    h.referenceAr.ifBlank { "رياض الصالحين - حديث ${h.number}" }
+                                } else {
+                                    "Riyad as-Salihin - Hadith #${h.number}"
+                                },
+                                chapterTitle = chTitle,
+                                arabicText = h.arabic,
+                                englishText = h.translationEn
+                            )
+                        }
                     }
                 }
-                "bukhari" -> HadithLoader.loadBukhari(context).let { file ->
-                    val found = file.hadiths.firstOrNull { it.id == hadithId }
-                        ?: file.hadiths.firstOrNull { it.number == hadithId }
-                    found?.let { h ->
-                        val chapter = file.chapters.firstOrNull { it.id == h.book }
-                        HadithDetailData(
-                            number = h.number,
-                            collection = context.getString(R.string.hadith_source_bukhari),
-                            reference = if (isArabic) {
-                                "صحيح البخاري - حديث ${h.number}"
-                            } else {
-                                "Sahih al-Bukhari - Hadith #${h.number}"
-                            },
-                            chapterTitle = chapter?.titleEn.orEmpty(),
-                            arabicText = h.arabic,
-                            englishText = ""
-                        )
+                "bukhari" -> {
+                    val file = HadithLoader.loadBukhari(context)
+                    if (file == null) {
+                        missingPack = true
+                        null
+                    } else {
+                        val found = file.hadiths.firstOrNull { it.id == hadithId }
+                            ?: file.hadiths.firstOrNull { it.number == hadithId }
+                        found?.let { h ->
+                            val chapter = file.chapters.firstOrNull { it.id == h.book }
+                            HadithDetailData(
+                                number = h.number,
+                                collection = context.getString(R.string.hadith_source_bukhari),
+                                reference = if (isArabic) {
+                                    "صحيح البخاري - حديث ${h.number}"
+                                } else {
+                                    "Sahih al-Bukhari - Hadith #${h.number}"
+                                },
+                                chapterTitle = chapter?.titleEn.orEmpty(),
+                                arabicText = h.arabic,
+                                englishText = ""
+                            )
+                        }
                     }
                 }
-                "muslim" -> HadithLoader.loadMuslim(context).let { file ->
-                    val found = file.hadiths.firstOrNull { it.id == hadithId }
-                        ?: file.hadiths.firstOrNull { it.number == hadithId }
-                    found?.let { h ->
-                        val chapter = file.chapters.firstOrNull { it.id == h.book }
-                        HadithDetailData(
-                            number = h.number,
-                            collection = context.getString(R.string.hadith_source_muslim),
-                            reference = if (isArabic) {
-                                "صحيح مسلم - حديث ${h.number}"
-                            } else {
-                                "Sahih Muslim - Hadith #${h.number}"
-                            },
-                            chapterTitle = chapter?.titleEn.orEmpty(),
-                            arabicText = h.arabic,
-                            englishText = ""
-                        )
+                "muslim" -> {
+                    val file = HadithLoader.loadMuslim(context)
+                    if (file == null) {
+                        missingPack = true
+                        null
+                    } else {
+                        val found = file.hadiths.firstOrNull { it.id == hadithId }
+                            ?: file.hadiths.firstOrNull { it.number == hadithId }
+                        found?.let { h ->
+                            val chapter = file.chapters.firstOrNull { it.id == h.book }
+                            HadithDetailData(
+                                number = h.number,
+                                collection = context.getString(R.string.hadith_source_muslim),
+                                reference = if (isArabic) {
+                                    "صحيح مسلم - حديث ${h.number}"
+                                } else {
+                                    "Sahih Muslim - Hadith #${h.number}"
+                                },
+                                chapterTitle = chapter?.titleEn.orEmpty(),
+                                arabicText = h.arabic,
+                                englishText = ""
+                            )
+                        }
                     }
                 }
                 "abudawud", "tirmidhi", "nasai", "ibnmajah" -> {
@@ -191,37 +227,46 @@ fun HadithDetailScreen(
                         "nasai" -> HadithLoader.loadNasai(context)
                         else -> HadithLoader.loadIbnMajah(context)
                     }
-                    val sourceStringRes = when (source) {
-                        "abudawud" -> R.string.hadith_source_abudawud
-                        "tirmidhi" -> R.string.hadith_source_tirmidhi
-                        "nasai" -> R.string.hadith_source_nasai
-                        else -> R.string.hadith_source_ibnmajah
-                    }
-                    val collectionLabel = context.getString(sourceStringRes)
-                    val found = file.hadiths.firstOrNull { it.id == hadithId }
-                        ?: file.hadiths.firstOrNull { it.number == hadithId }
-                    found?.let { h ->
-                        val chapter = file.chapters.firstOrNull { it.id == h.book }
-                        HadithDetailData(
-                            number = h.number,
-                            collection = collectionLabel,
-                            reference = if (isArabic) {
-                                "$collectionLabel - حديث ${h.number}"
-                            } else {
-                                "$collectionLabel - Hadith #${h.number}"
-                            },
-                            chapterTitle = chapter?.titleEn.orEmpty(),
-                            arabicText = h.arabic,
-                            englishText = "",
-                            grade = h.grade,
-                            gradeSource = h.gradeSource,
-                            isSunan = true
-                        )
+                    if (file == null) {
+                        missingPack = true
+                        null
+                    } else {
+                        val sourceStringRes = when (source) {
+                            "abudawud" -> R.string.hadith_source_abudawud
+                            "tirmidhi" -> R.string.hadith_source_tirmidhi
+                            "nasai" -> R.string.hadith_source_nasai
+                            else -> R.string.hadith_source_ibnmajah
+                        }
+                        val collectionLabel = context.getString(sourceStringRes)
+                        val found = file.hadiths.firstOrNull { it.id == hadithId }
+                            ?: file.hadiths.firstOrNull { it.number == hadithId }
+                        found?.let { h ->
+                            val chapter = file.chapters.firstOrNull { it.id == h.book }
+                            HadithDetailData(
+                                number = h.number,
+                                collection = collectionLabel,
+                                reference = if (isArabic) {
+                                    "$collectionLabel - حديث ${h.number}"
+                                } else {
+                                    "$collectionLabel - Hadith #${h.number}"
+                                },
+                                chapterTitle = chapter?.titleEn.orEmpty(),
+                                arabicText = h.arabic,
+                                englishText = "",
+                                grade = h.grade,
+                                gradeSource = h.gradeSource,
+                                isSunan = true
+                            )
+                        }
                     }
                 }
                 else -> null
             }
-            if (loaded != null) HadithDetailUiState.Loaded(loaded) else HadithDetailUiState.NotFound
+            when {
+                loaded != null -> HadithDetailUiState.Loaded(loaded)
+                missingPack && requiredPackId != null -> HadithDetailUiState.PackMissing(requiredPackId)
+                else -> HadithDetailUiState.NotFound
+            }
         }
     }
 
@@ -262,6 +307,18 @@ fun HadithDetailScreen(
                     }
                 },
                 actions = {
+                    if (uiState is HadithDetailUiState.Loaded) {
+                        IconButton(
+                            onClick = onShareAsImage,
+                            modifier = Modifier.testTag("hadith_share_image_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Image,
+                                contentDescription = stringResource(R.string.share_image_hadith_action),
+                                tint = tokens.textPrimary
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = { arabicFontSize = (arabicFontSize - 2f).coerceAtLeast(16f) },
                         modifier = Modifier.testTag("hadith_font_decrease_button")
@@ -301,6 +358,29 @@ fun HadithDetailScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(color = accent)
+                }
+                is HadithDetailUiState.PackMissing -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    PackDownloadCard(
+                        packId = current.packId,
+                        packState = requiredPackState,
+                        packMeta = packManager?.resolveMeta(current.packId),
+                        onDownload = {
+                            coroutineScope.launch {
+                                triggerPackDownload(packManager, settingsRepo, current.packId)
+                            }
+                        },
+                        onCancel = { packManager?.cancelDownload(current.packId) },
+                        onRetry = {
+                            coroutineScope.launch {
+                                triggerPackDownload(packManager, settingsRepo, current.packId)
+                            }
+                        }
+                    )
                 }
                 HadithDetailUiState.NotFound -> Box(
                     modifier = Modifier.fillMaxSize(),

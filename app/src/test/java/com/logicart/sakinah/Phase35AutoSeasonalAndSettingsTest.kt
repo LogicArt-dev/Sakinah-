@@ -266,9 +266,11 @@ class Phase35AutoSeasonalAndSettingsTest {
         assertFalse(File(root, "app/src/main/java/com/logicart/sakinah/feature/settings/RamadanSettingsScreen.kt").exists())
         assertFalse(File(root, "app/src/main/java/com/logicart/sakinah/feature/settings/RamadanSettingsViewModel.kt").exists())
 
-        val cannon = File(root, "app/src/main/assets/audio/iftar_cannon.mp3")
-        assertTrue("iftar_cannon.mp3 must exist", cannon.exists())
-        assertTrue("iftar_cannon.mp3 must be non-empty", cannon.length() > 100_000L)
+        val cannonInApk = File(root, "app/src/main/assets/audio/iftar_cannon.mp3")
+        assertFalse("iftar_cannon.mp3 should be migrated out of APK assets", cannonInApk.exists())
+        val cannonPackZip = File(root, "packs/iftar_cannon.zip")
+        assertTrue("packs/iftar_cannon.zip must exist", cannonPackZip.exists())
+        assertTrue("packs/iftar_cannon.zip must be non-empty", cannonPackZip.length() > 100_000L)
 
         val enKeys = Regex("<string name=\"([^\"]+)\"").findAll(File(root, "app/src/main/res/values/strings.xml").readText()).map { it.groupValues[1] }.toSet()
         val arKeys = Regex("<string name=\"([^\"]+)\"").findAll(File(root, "app/src/main/res/values-ar/strings.xml").readText()).map { it.groupValues[1] }.toSet()

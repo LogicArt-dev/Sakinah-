@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.logicart.sakinah.core.design.ArtMagenta
+import com.logicart.sakinah.core.design.CairoFamily
 import com.logicart.sakinah.core.design.CreativeViolet
 import com.logicart.sakinah.core.design.LogicBlack
 import com.logicart.sakinah.core.design.PureWhite
@@ -270,6 +271,216 @@ fun ShareCardCaptureHost(
             ayahText = ayahText,
             surahNameAr = surahNameAr,
             ayahNumber = ayahNumber
+        )
+    }
+}
+
+/**
+ * Branded 1080×1080 dark Art-theme share card for Hadith, Dhikr, and general Islamic quotes.
+ */
+@Composable
+fun GenericShareCard(
+    mainText: String,
+    subtitleText: String,
+    badgeText: String = "",
+    modifier: Modifier = Modifier
+) {
+    val fontSize = when {
+        mainText.length > 1400 -> 17.sp
+        mainText.length > 1000 -> 20.sp
+        mainText.length > 750 -> 23.sp
+        mainText.length > 550 -> 26.sp
+        mainText.length > 350 -> 30.sp
+        mainText.length > 200 -> 36.sp
+        mainText.length > 100 -> 42.sp
+        else -> 48.sp
+    }
+
+    Box(
+        modifier = modifier
+            .requiredSize(CARD_PX.dp)
+            .background(LogicBlack)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(ArtMagenta, CreativeViolet, ArtMagenta)
+                    )
+                )
+        )
+
+        Canvas(
+            modifier = Modifier
+                .size(88.dp)
+                .align(Alignment.TopEnd)
+                .padding(24.dp)
+        ) {
+            val w = size.width
+            val h = size.height
+            drawLine(
+                color = ArtMagenta.copy(alpha = 0.4f),
+                start = Offset(w, 0f),
+                end = Offset(w, h * 0.65f),
+                strokeWidth = 2.dp.toPx()
+            )
+            drawLine(
+                color = ArtMagenta.copy(alpha = 0.4f),
+                start = Offset(w, 0f),
+                end = Offset(w * 0.35f, 0f),
+                strokeWidth = 2.dp.toPx()
+            )
+        }
+        Canvas(
+            modifier = Modifier
+                .size(88.dp)
+                .align(Alignment.BottomStart)
+                .padding(24.dp)
+        ) {
+            val w = size.width
+            val h = size.height
+            drawLine(
+                color = CreativeViolet.copy(alpha = 0.45f),
+                start = Offset(0f, h),
+                end = Offset(0f, h * 0.35f),
+                strokeWidth = 2.dp.toPx()
+            )
+            drawLine(
+                color = CreativeViolet.copy(alpha = 0.45f),
+                start = Offset(0f, h),
+                end = Offset(w * 0.65f, h),
+                strokeWidth = 2.dp.toPx()
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 60.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(
+                    text = "سَكينة",
+                    fontFamily = CairoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 34.sp,
+                    color = ArtMagenta.copy(alpha = 0.92f)
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .width(72.dp)
+                    .height(2.dp)
+                    .background(ArtMagenta.copy(alpha = 0.6f))
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 80.dp, vertical = 185.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(
+                    text = mainText,
+                    fontFamily = CairoFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = fontSize,
+                    lineHeight = (fontSize.value * 1.65f).sp,
+                    color = PureWhite,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 72.dp, vertical = 52.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                if (subtitleText.isNotBlank()) {
+                    Text(
+                        text = subtitleText,
+                        fontFamily = CairoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 26.sp,
+                        color = ArtMagenta,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                if (badgeText.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = badgeText,
+                        fontFamily = CairoFamily,
+                        fontSize = 20.sp,
+                        color = PureWhite.copy(alpha = 0.8f),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Box(
+                modifier = Modifier
+                    .width(200.dp)
+                    .height(1.dp)
+                    .background(PureWhite.copy(alpha = 0.16f))
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "سَكينة",
+                    color = PureWhite.copy(alpha = 0.72f),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = " · ",
+                    color = PureWhite.copy(alpha = 0.4f),
+                    fontSize = 18.sp
+                )
+                Text(
+                    text = "LogicArt",
+                    color = ArtMagenta.copy(alpha = 0.88f),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun GenericShareCardCaptureHost(
+    mainText: String,
+    subtitleText: String,
+    badgeText: String = "",
+    onCapture: (Bitmap) -> Unit,
+    onCaptureError: (String) -> Unit,
+    captureKey: Any = "generic"
+) {
+    OffscreenSquareCaptureHost(
+        captureKey = captureKey,
+        onCapture = onCapture,
+        onCaptureError = onCaptureError
+    ) {
+        GenericShareCard(
+            mainText = mainText,
+            subtitleText = subtitleText,
+            badgeText = badgeText
         )
     }
 }

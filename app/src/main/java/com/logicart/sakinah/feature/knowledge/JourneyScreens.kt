@@ -62,9 +62,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.CairoFamily
-import com.logicart.sakinah.core.design.SakinahLimeDark
 import com.logicart.sakinah.core.design.SakinahThemeExt
-import com.logicart.sakinah.core.design.SignalLime
 import com.logicart.sakinah.core.design.TajawalFamily
 import com.logicart.sakinah.core.knowledge.KnowledgeLoader
 import com.logicart.sakinah.core.ui.SakinahCard
@@ -138,7 +136,7 @@ fun JourneyListScreen(
                             val completedCount = allProgress[entry.id]?.size ?: 0
                             val totalDays = entry.daysCount.coerceAtLeast(1)
                             val progress = (completedCount.toFloat() / totalDays.toFloat()).coerceIn(0f, 1f)
-                            val completeTint = if (tokens.isArtMode) SignalLime else SakinahLimeDark
+                            val completeTint = tokens.accentSuccess
 
                             SakinahCard(
                                 modifier = Modifier
@@ -282,7 +280,7 @@ fun JourneyDetailScreen(
 
             val totalDays = journey.daysCount.coerceAtLeast(journey.days.size).coerceAtLeast(1)
             val progress = (completedDays.size.toFloat() / totalDays.toFloat()).coerceIn(0f, 1f)
-            val completeTint = if (tokens.isArtMode) SignalLime else SakinahLimeDark
+            val completeTint = tokens.accentSuccess
 
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -478,7 +476,7 @@ fun JourneyDayScreen(
     val totalDays = journey?.daysCount?.coerceAtLeast(journey.days.size) ?: 0
     val allProgress by viewModel.allProgress.collectAsStateWithLifecycle()
     val isCompleted = dayNumber in allProgress[journeyId].orEmpty()
-    val completeTint = if (tokens.isArtMode) SignalLime else SakinahLimeDark
+    val completeTint = tokens.accentSuccess
 
     Scaffold(
         containerColor = tokens.background,

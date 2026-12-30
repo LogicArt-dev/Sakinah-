@@ -25,7 +25,9 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.FamilyRestroom
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Schedule
@@ -71,7 +73,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun IslamicInfoCategoriesScreen(
     onBack: () -> Unit,
-    onOpenCategory: (String) -> Unit
+    onOpenCategory: (String) -> Unit,
+    onOpenIllustratedLessons: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val tokens = LocalSakinahColors2.current
@@ -142,6 +145,59 @@ fun IslamicInfoCategoriesScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         SakinahSectionDivider(color = tokens.accentCyan, alpha = 0.5f)
+                    }
+                }
+
+                item(key = "illustrated_guides_banner") {
+                    SakinahCard(
+                        showPattern = true,
+                        patternColor = tokens.accentGold,
+                        patternAlpha = if (tokens.isArtMode) 0.09f else 0.05f,
+                        accentBorderColor = tokens.accentGold.copy(alpha = 0.5f),
+                        onClick = onOpenIllustratedLessons,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("islamic_info_illustrated_lessons_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SakinahIconBadge(
+                                icon = Icons.Outlined.PhotoLibrary,
+                                tint = tokens.accentGold,
+                                size = 50.dp,
+                                iconSize = 24.dp
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.illustrated_lessons_card_cta),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tokens.accentGold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = stringResource(R.string.illustrated_lessons_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = tokens.textSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = tokens.accentGold.copy(alpha = 0.85f),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
 
@@ -244,6 +300,7 @@ internal fun islamicInfoCategoryAccent(categoryId: String, tokens: SakinahColors
         "food_drink" -> tokens.accentWarm
         "family_marriage" -> tokens.accentMagenta
         "adhkar_info" -> tokens.accentCyan
+        "tajweed_basics" -> tokens.accentGold
         else -> tokens.accentPrimary
     }
 
@@ -252,6 +309,7 @@ internal fun islamicInfoCategoryIcon(categoryId: String, iconName: String = ""):
         "restaurant" -> Icons.Outlined.Restaurant
         "family" -> Icons.Outlined.FamilyRestroom
         "auto_awesome" -> Icons.Outlined.AutoAwesome
+        "mic" -> Icons.Outlined.Mic
         else -> when (categoryId) {
             "pillars_islam" -> Icons.Outlined.AccountBalance
             "pillars_faith" -> Icons.Outlined.AutoAwesome
@@ -266,6 +324,7 @@ internal fun islamicInfoCategoryIcon(categoryId: String, iconName: String = ""):
             "food_drink" -> Icons.Outlined.Restaurant
             "family_marriage" -> Icons.Outlined.FamilyRestroom
             "adhkar_info" -> Icons.Outlined.AutoAwesome
+            "tajweed_basics" -> Icons.Outlined.Mic
             else -> Icons.Outlined.Info
         }
     }

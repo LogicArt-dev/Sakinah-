@@ -52,9 +52,14 @@ class RamadanScheduler @Inject constructor(
         val tawashihAfterAdhan = settingsRepository.isRamadanTawashihAfterAdhan()
         val fajrAdhanOn = settingsRepository.getPerPrayerSettings(com.logicart.sakinah.core.prayer.PrayerName.FAJR).adhanEnabled
         val maghribAdhanOn = settingsRepository.getPerPrayerSettings(com.logicart.sakinah.core.prayer.PrayerName.MAGHRIB).adhanEnabled
+        val suhoorAlertEnabled = settingsRepository.isSuhoorAlertEnabled()
+        val suhoorMinutesBefore = settingsRepository.getSuhoorAlertMinutes()
+        val iftarAlertEnabled = settingsRepository.isIftarAlertEnabled()
+        val iftarAlertMinutesBefore = settingsRepository.getIftarAlertMinutes()
 
         if (!imsakEnabled && !iftarEnabled && !iftarDuaEnabled && !qiyamEnabled &&
-            !qiyamDndEnabled && !tawashihFajrEnabled && !tawashihMaghribEnabled
+            !qiyamDndEnabled && !tawashihFajrEnabled && !tawashihMaghribEnabled &&
+            !suhoorAlertEnabled && !iftarAlertEnabled
         ) {
             Timber.d("All Ramadan events disabled; skipping Ramadan alarm scheduling")
             return@withLock
@@ -88,7 +93,11 @@ class RamadanScheduler @Inject constructor(
             qiyamDndOffsetMinutes = qiyamDndOffsetMinutes,
             tawashihFajrEnabled = tawashihFajrEnabled,
             tawashihMaghribEnabled = tawashihMaghribEnabled,
-            tawashihAfterAdhan = tawashihAfterAdhan
+            tawashihAfterAdhan = tawashihAfterAdhan,
+            suhoorAlertEnabled = suhoorAlertEnabled,
+            suhoorMinutesBefore = suhoorMinutesBefore,
+            iftarAlertEnabled = iftarAlertEnabled,
+            iftarAlertMinutesBefore = iftarAlertMinutesBefore
         )
 
         val triggers = computeTriggers(
@@ -197,7 +206,9 @@ class RamadanScheduler @Inject constructor(
         IFTAR_DUA(3),
         QIYAM_DND_START(4),
         TAWASHIH_FAJR(5),
-        TAWASHIH_MAGHRIB(6)
+        TAWASHIH_MAGHRIB(6),
+        SUHOOR_ALERT(7),
+        IFTAR_ALERT(8)
     }
 
     data class RamadanScheduleConfig(
@@ -217,7 +228,11 @@ class RamadanScheduler @Inject constructor(
         val qiyamDndOffsetMinutes: Int = 30,
         val tawashihFajrEnabled: Boolean = false,
         val tawashihMaghribEnabled: Boolean = false,
-        val tawashihAfterAdhan: Boolean = true
+        val tawashihAfterAdhan: Boolean = true,
+        val suhoorAlertEnabled: Boolean = false,
+        val suhoorMinutesBefore: Int = 30,
+        val iftarAlertEnabled: Boolean = false,
+        val iftarAlertMinutesBefore: Int = 10
     )
 
     data class ScheduledRamadanTrigger(
@@ -244,7 +259,9 @@ class RamadanScheduler @Inject constructor(
             maghribAdhanEnabled: Boolean = true,
             fajrAdhanEnabled: Boolean = true,
             tawashihAfterAdhan: Boolean = true,
-            iftarDuaEnabled: Boolean = true
+            iftarDuaEnabled: Boolean = true,
+            suhoorMinutesBefore: Int = 30,
+            iftarAlertMinutesBefore: Int = 10
         ): Map<RamadanEventType, LocalDateTime> {
             val iftarDuaDelaySec = when {
                 maghribAdhanEnabled -> 240L
@@ -268,7 +285,9 @@ class RamadanScheduler @Inject constructor(
                 RamadanEventType.IFTAR_DUA to times.maghrib.plusSeconds(iftarDuaDelaySec),
                 RamadanEventType.QIYAM_DND_START to times.isha.plusMinutes(qiyamDndOffsetMinutes.coerceIn(15, 60).toLong()),
                 RamadanEventType.TAWASHIH_FAJR to tawashihFajrTime,
-                RamadanEventType.TAWASHIH_MAGHRIB to tawashihMaghribTime
+                RamadanEventType.TAWASHIH_MAGHRIB to tawashihMaghribTime,
+                RamadanEventType.SUHOOR_ALERT to times.fajr.minusMinutes(suhoorMinutesBefore.coerceIn(10, 90).toLong()),
+                RamadanEventType.IFTAR_ALERT to times.maghrib.minusMinutes(iftarAlertMinutesBefore.coerceIn(5, 45).toLong())
             )
         }
 
@@ -296,7 +315,9 @@ class RamadanScheduler @Inject constructor(
                     maghribAdhanEnabled = config.maghribAdhanEnabled,
                     fajrAdhanEnabled = config.fajrAdhanEnabled,
                     tawashihAfterAdhan = config.tawashihAfterAdhan,
-                    iftarDuaEnabled = config.iftarDuaEnabled
+                    iftarDuaEnabled = config.iftarDuaEnabled,
+                    suhoorMinutesBefore = config.suhoorMinutesBefore,
+                    iftarAlertMinutesBefore = config.iftarAlertMinutesBefore
                 )
                 val scheduleTawashihFajr = config.tawashihFajrEnabled &&
                     (!config.tawashihAfterAdhan || !config.fajrAdhanEnabled)
@@ -309,7 +330,9 @@ class RamadanScheduler @Inject constructor(
                     RamadanEventType.IFTAR_DUA to config.iftarDuaEnabled,
                     RamadanEventType.QIYAM_DND_START to config.qiyamDndEnabled,
                     RamadanEventType.TAWASHIH_FAJR to scheduleTawashihFajr,
-                    RamadanEventType.TAWASHIH_MAGHRIB to scheduleTawashihMaghrib
+                    RamadanEventType.TAWASHIH_MAGHRIB to scheduleTawashihMaghrib,
+                    RamadanEventType.SUHOOR_ALERT to config.suhoorAlertEnabled,
+                    RamadanEventType.IFTAR_ALERT to config.iftarAlertEnabled
                 )
                 for ((eventType, enabled) in checks) {
                     val triggerTime = eventTimes[eventType] ?: continue

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,6 +88,9 @@ import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
 import com.logicart.sakinah.core.design.SakinahThemeExt
 import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.PrayerColors
+import com.logicart.sakinah.core.packs.PackIds
+import com.logicart.sakinah.core.packs.PackState
+import com.logicart.sakinah.core.packs.ui.PackDownloadCard
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.ui.SakinahCard
 import com.logicart.sakinah.core.ui.SakinahIconBadge
@@ -101,12 +105,13 @@ fun PerPrayerSettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val globalNotificationsEnabled by viewModel.globalNotificationsEnabled.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
-    val availability = viewModel.muezzinAvailability
+    val availability by viewModel.muezzinAvailability.collectAsStateWithLifecycle()
+    val extraPackState by viewModel.extraAdhanPackState.collectAsStateWithLifecycle()
     val isDuaAudioAvailable = viewModel.isDuaAudioAvailable
     val isDuaAfterAdhanAudioAvailable = viewModel.isDuaAfterAdhanAudioAvailable
 
     val tokens = SakinahThemeExt.tokens
-    val prayerColor = PrayerColors.colorFor(prayer)
+    val prayerColor = PrayerColors.colorFor(prayer, isArtMode = tokens.isArtMode)
     val prayerLabel = stringResource(prayer.localizedLabelRes())
     val snackbarHostState = remember { SnackbarHostState() }
     val importErrorText = stringResource(R.string.per_prayer_custom_import_error)
@@ -119,6 +124,17 @@ fun PerPrayerSettingsScreen(
     var showIqamahMinutesSheet by remember { mutableStateOf(false) }
     var showFocusPermissionDialog by remember { mutableStateOf(false) }
     var showFocusDurationSheet by remember { mutableStateOf(false) }
+    var showAdhanPackDialog by remember { mutableStateOf(false) }
+    var pendingMuezzinId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(extraPackState, availability) {
+        val pending = pendingMuezzinId
+        if (showAdhanPackDialog && extraPackState is PackState.Installed && pending != null && availability[pending] == true) {
+            showAdhanPackDialog = false
+            pendingMuezzinId = null
+            viewModel.selectMuezzin(pending)
+        }
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -456,20 +472,21 @@ fun PerPrayerSettingsScreen(
                                                 ),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .alpha(if (isAvailable) 1f else 0.5f)
+                                                    .alpha(if (isAvailable) 1f else 0.78f)
                                             ) {
                                                 Column(modifier = Modifier.fillMaxWidth()) {
                                                     Row(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
                                                             .heightIn(min = 52.dp)
-                                                            .then(
+                                                            .clickable {
                                                                 if (isAvailable) {
-                                                                    Modifier.clickable { viewModel.selectMuezzin(muezzin.id) }
+                                                                    viewModel.selectMuezzin(muezzin.id)
                                                                 } else {
-                                                                    Modifier
+                                                                    pendingMuezzinId = muezzin.id
+                                                                    showAdhanPackDialog = true
                                                                 }
-                                                            )
+                                                            }
                                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                                             .testTag("muezzin_option_${muezzin.id}"),
                                                         verticalAlignment = Alignment.CenterVertically
@@ -508,14 +525,14 @@ fun PerPrayerSettingsScreen(
                                                         if (!isAvailable) {
                                                             Surface(
                                                                 shape = RoundedCornerShape(999.dp),
-                                                                color = tokens.surfaceVariant,
-                                                                border = BorderStroke(1.dp, tokens.cardBorder),
+                                                                color = tokens.accentWarm.copy(alpha = 0.16f),
+                                                                border = BorderStroke(1.dp, tokens.accentWarm.copy(alpha = 0.45f)),
                                                                 modifier = Modifier.testTag("muezzin_unavailable_${muezzin.id}")
                                                             ) {
                                                                 Text(
-                                                                    text = stringResource(R.string.muezzin_not_available),
+                                                                    text = stringResource(R.string.pack_badge_needs_download),
                                                                     style = MaterialTheme.typography.labelSmall,
-                                                                    color = tokens.textSecondary,
+                                                                    color = tokens.accentWarm,
                                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                                 )
                                                             }
@@ -1222,6 +1239,37 @@ fun PerPrayerSettingsScreen(
             selectedMinutes = settings.focusModeDurationMinutes,
             onSelect = { viewModel.setFocusModeDurationMinutes(it) },
             onDismiss = { showFocusDurationSheet = false }
+        )
+    }
+
+    if (showAdhanPackDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showAdhanPackDialog = false
+                pendingMuezzinId = null
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showAdhanPackDialog = false
+                        pendingMuezzinId = null
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.dialog_close))
+                }
+            },
+            text = {
+                PackDownloadCard(
+                    packId = PackIds.ADHAN_EXTRA,
+                    packState = extraPackState,
+                    packMeta = viewModel.extraAdhanPackMeta,
+                    bodyOverride = stringResource(R.string.pack_muezzin_missing_body),
+                    onDownload = { viewModel.downloadExtraAdhanPack() },
+                    onCancel = { viewModel.cancelExtraAdhanDownload() },
+                    onRetry = { viewModel.downloadExtraAdhanPack() }
+                )
+            }
         )
     }
 }

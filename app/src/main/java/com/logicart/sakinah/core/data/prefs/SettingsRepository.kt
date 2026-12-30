@@ -82,6 +82,31 @@ data class RuqyahSettings(
     val playbackSpeed: Float = 1.0f
 )
 
+enum class PeriodicDhikrStyle {
+    CARD,
+    TEXT_ONLY,
+    FULL_NOTIF
+}
+
+data class PeriodicDhikrSettings(
+    val enabled: Boolean = false,
+    val intervalMinutes: Int = SettingsRepository.DEFAULT_PERIODIC_DHIKR_INTERVAL_MINUTES,
+    val categories: Set<String> = SettingsRepository.DEFAULT_PERIODIC_DHIKR_CATEGORIES,
+    val startHour: Int = SettingsRepository.DEFAULT_PERIODIC_DHIKR_START_HOUR,
+    val endHour: Int = SettingsRepository.DEFAULT_PERIODIC_DHIKR_END_HOUR,
+    val style: PeriodicDhikrStyle = PeriodicDhikrStyle.CARD,
+    val countEnabled: Boolean = true
+)
+
+data class PeriodicDhikrActiveItem(
+    val id: String = "",
+    val arabic: String = "",
+    val reference: String = "",
+    val categoryLabel: String = "",
+    val currentCount: Int = 0,
+    val targetCount: Int = 1
+)
+
 @Singleton
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>
@@ -1255,6 +1280,30 @@ class SettingsRepository @Inject constructor(
         const val DEFAULT_FAST_REMINDER_MINUTE = 0
         val RUQYAH_SLEEP_TIMER_OPTIONS = listOf(15, 30, 60)
         val RUQYAH_SPEED_OPTIONS = listOf(0.75f, 1.0f, 1.25f, 1.5f)
+
+        // Phase 62: Periodic Adhkar constants
+        const val DEFAULT_PERIODIC_DHIKR_INTERVAL_MINUTES = 60
+        val PERIODIC_DHIKR_INTERVAL_OPTIONS = listOf(15, 30, 45, 60, 90, 120)
+        const val DEFAULT_PERIODIC_DHIKR_START_HOUR = 7
+        const val DEFAULT_PERIODIC_DHIKR_END_HOUR = 22
+        val DEFAULT_PERIODIC_DHIKR_CATEGORIES = setOf("morning", "evening", "general_tasbih", "salawat")
+        val ALL_PERIODIC_DHIKR_CATEGORIES = listOf(
+            "morning",
+            "evening",
+            "general_tasbih",
+            "salawat",
+            "after_prayer",
+            "sleep",
+            "wakeup",
+            "travel",
+            "illness",
+            "custom"
+        )
+
+        // Phase 62: Suhoor / Iftar alert defaults
+        const val DEFAULT_SUHOOR_ALERT_MINUTES = 30
+        const val DEFAULT_IFTAR_ALERT_MINUTES = 10
+        const val DEFAULT_QADA_REMINDER_DAY_OF_WEEK = 1
     }
 
     // Phase 26A: Daily Pre-Prayer Istighfar Counter
@@ -1430,5 +1479,219 @@ class SettingsRepository @Inject constructor(
             ),
             serializable
         )
+    }
+
+    // Phase 60: Content Packs preferences
+    val packAutoDownloadEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.PACK_AUTO_DOWNLOAD_ENABLED] ?: true }
+    val packWifiOnly: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.PACK_WIFI_ONLY] ?: true }
+    val packWelcomeShown: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.PACK_WELCOME_SHOWN] ?: false }
+
+    suspend fun isPackAutoDownloadEnabled(): Boolean = packAutoDownloadEnabled.first()
+    suspend fun isPackWifiOnly(): Boolean = packWifiOnly.first()
+    suspend fun isPackWelcomeShown(): Boolean = packWelcomeShown.first()
+
+    suspend fun setPackAutoDownloadEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PACK_AUTO_DOWNLOAD_ENABLED] = enabled }
+    }
+
+    suspend fun setPackWifiOnly(wifiOnly: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PACK_WIFI_ONLY] = wifiOnly }
+    }
+
+    suspend fun setPackWelcomeShown(shown: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PACK_WELCOME_SHOWN] = shown }
+    }
+
+    // Phase 62: Periodic Adhkar Notifications
+    val periodicDhikrSettings: Flow<PeriodicDhikrSettings> = dataStore.data.map { prefs ->
+        val rawCats = prefs[PreferenceKeys.PERIODIC_DHIKR_CATEGORIES]
+        val categories = if (rawCats.isNullOrBlank()) {
+            DEFAULT_PERIODIC_DHIKR_CATEGORIES
+        } else {
+            rawCats.split(",")
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .toSet()
+                .ifEmpty { DEFAULT_PERIODIC_DHIKR_CATEGORIES }
+        }
+        val startHour = (prefs[PreferenceKeys.PERIODIC_DHIKR_START_HOUR] ?: DEFAULT_PERIODIC_DHIKR_START_HOUR).coerceIn(0, 22)
+        val endHour = (prefs[PreferenceKeys.PERIODIC_DHIKR_END_HOUR] ?: DEFAULT_PERIODIC_DHIKR_END_HOUR).coerceIn(startHour + 1, 23)
+        val style = prefs[PreferenceKeys.PERIODIC_DHIKR_STYLE]?.let {
+            runCatching { PeriodicDhikrStyle.valueOf(it) }.getOrDefault(PeriodicDhikrStyle.CARD)
+        } ?: PeriodicDhikrStyle.CARD
+
+        PeriodicDhikrSettings(
+            enabled = prefs[PreferenceKeys.PERIODIC_DHIKR_ENABLED] ?: false,
+            intervalMinutes = (prefs[PreferenceKeys.PERIODIC_DHIKR_INTERVAL_MINUTES] ?: DEFAULT_PERIODIC_DHIKR_INTERVAL_MINUTES).coerceIn(15, 120),
+            categories = categories,
+            startHour = startHour,
+            endHour = endHour,
+            style = style,
+            countEnabled = prefs[PreferenceKeys.PERIODIC_DHIKR_COUNT_ENABLED] ?: true
+        )
+    }
+
+    suspend fun getPeriodicDhikrSettings(): PeriodicDhikrSettings = periodicDhikrSettings.first()
+
+    suspend fun setPeriodicDhikrEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PERIODIC_DHIKR_ENABLED] = enabled }
+    }
+
+    suspend fun setPeriodicDhikrIntervalMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.PERIODIC_DHIKR_INTERVAL_MINUTES] = minutes.coerceIn(15, 120) }
+    }
+
+    suspend fun setPeriodicDhikrCategories(categories: Set<String>) {
+        val safe = categories.filter { it.isNotBlank() }.ifEmpty { DEFAULT_PERIODIC_DHIKR_CATEGORIES }
+        dataStore.edit { it[PreferenceKeys.PERIODIC_DHIKR_CATEGORIES] = safe.joinToString(",") }
+    }
+
+    suspend fun setPeriodicDhikrHours(startHour: Int, endHour: Int) {
+        val safeStart = startHour.coerceIn(0, 22)
+        val safeEnd = endHour.coerceIn(safeStart + 1, 23)
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.PERIODIC_DHIKR_START_HOUR] = safeStart
+            prefs[PreferenceKeys.PERIODIC_DHIKR_END_HOUR] = safeEnd
+        }
+    }
+
+    suspend fun setPeriodicDhikrStyle(style: PeriodicDhikrStyle) {
+        dataStore.edit { it[PreferenceKeys.PERIODIC_DHIKR_STYLE] = style.name }
+    }
+
+    suspend fun setPeriodicDhikrCountEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.PERIODIC_DHIKR_COUNT_ENABLED] = enabled }
+    }
+
+    suspend fun nextPeriodicDhikrIndex(poolSize: Int): Int {
+        if (poolSize <= 0) return 0
+        var nextIdx = 0
+        dataStore.edit { prefs ->
+            val last = prefs[PreferenceKeys.PERIODIC_DHIKR_LAST_INDEX] ?: -1
+            nextIdx = (last + 1).mod(poolSize)
+            prefs[PreferenceKeys.PERIODIC_DHIKR_LAST_INDEX] = nextIdx
+        }
+        return nextIdx
+    }
+
+    suspend fun savePeriodicDhikrActiveItem(item: PeriodicDhikrActiveItem) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_ID] = item.id
+            prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_AR] = item.arabic
+            prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_REF] = item.reference
+            prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_CATEGORY] = item.categoryLabel
+            prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_COUNT] = item.currentCount.coerceAtLeast(0)
+            prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_TARGET] = item.targetCount.coerceAtLeast(1)
+        }
+    }
+
+    suspend fun getPeriodicDhikrActiveItem(): PeriodicDhikrActiveItem =
+        dataStore.data.map { prefs ->
+            PeriodicDhikrActiveItem(
+                id = prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_ID].orEmpty(),
+                arabic = prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_AR].orEmpty(),
+                reference = prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_REF].orEmpty(),
+                categoryLabel = prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_CATEGORY].orEmpty(),
+                currentCount = (prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_COUNT] ?: 0).coerceAtLeast(0),
+                targetCount = (prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_TARGET] ?: 1).coerceAtLeast(1)
+            )
+        }.first()
+
+    suspend fun incrementPeriodicDhikrActiveCount(): PeriodicDhikrActiveItem {
+        var updated = PeriodicDhikrActiveItem()
+        dataStore.edit { prefs ->
+            val target = (prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_TARGET] ?: 1).coerceAtLeast(1)
+            val current = (prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_COUNT] ?: 0).coerceAtLeast(0)
+            val next = (current + 1).coerceAtMost(target)
+            prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_COUNT] = next
+            updated = PeriodicDhikrActiveItem(
+                id = prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_ID].orEmpty(),
+                arabic = prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_AR].orEmpty(),
+                reference = prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_ITEM_REF].orEmpty(),
+                categoryLabel = prefs[PreferenceKeys.PERIODIC_DHIKR_ACTIVE_CATEGORY].orEmpty(),
+                currentCount = next,
+                targetCount = target
+            )
+        }
+        return updated
+    }
+
+    // Phase 62: Qada Fasting Tracker preferences
+    val qadaReminderEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.QADA_REMINDER_ENABLED] ?: false }
+    val qadaReminderDayOfWeek: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.QADA_REMINDER_DAY_OF_WEEK] ?: DEFAULT_QADA_REMINDER_DAY_OF_WEEK).coerceIn(1, 7) }
+    val qadaOwedByYear: Flow<Map<Int, Int>> = dataStore.data.map { prefs ->
+        decodeQadaMap(prefs[PreferenceKeys.QADA_OWED_BY_YEAR_JSON])
+    }
+
+    suspend fun isQadaReminderEnabled(): Boolean = qadaReminderEnabled.first()
+    suspend fun getQadaReminderDayOfWeek(): Int = qadaReminderDayOfWeek.first()
+    suspend fun getQadaOwedByYear(): Map<Int, Int> = qadaOwedByYear.first()
+
+    suspend fun setQadaReminderEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.QADA_REMINDER_ENABLED] = enabled }
+    }
+
+    suspend fun setQadaReminderDayOfWeek(dayOfWeek: Int) {
+        dataStore.edit { it[PreferenceKeys.QADA_REMINDER_DAY_OF_WEEK] = dayOfWeek.coerceIn(1, 7) }
+    }
+
+    suspend fun setQadaOwedForYear(hijriYear: Int, days: Int) {
+        dataStore.edit { prefs ->
+            val current = decodeQadaMap(prefs[PreferenceKeys.QADA_OWED_BY_YEAR_JSON]).toMutableMap()
+            current[hijriYear] = days.coerceIn(0, 60)
+            prefs[PreferenceKeys.QADA_OWED_BY_YEAR_JSON] = encodeQadaMap(current)
+        }
+    }
+
+    private fun decodeQadaMap(raw: String?): Map<Int, Int> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            json.decodeFromString<Map<Int, Int>>(raw)
+                .mapValues { (_, v) -> v.coerceIn(0, 60) }
+        }.getOrElse { emptyMap() }
+    }
+
+    private fun encodeQadaMap(map: Map<Int, Int>): String = json.encodeToString(
+        kotlinx.serialization.builtins.MapSerializer(
+            kotlinx.serialization.serializer<Int>(),
+            kotlinx.serialization.serializer<Int>()
+        ),
+        map
+    )
+
+    // Phase 62: Ramadan Suhoor & Iftar Alert settings
+    val suhoorAlertEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.SUHOOR_ALERT_ENABLED] ?: true }
+    val suhoorAlertMinutes: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.SUHOOR_ALERT_MINUTES] ?: DEFAULT_SUHOOR_ALERT_MINUTES).coerceIn(10, 60) }
+    val iftarAlertEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PreferenceKeys.IFTAR_ALERT_ENABLED] ?: true }
+    val iftarAlertMinutes: Flow<Int> =
+        dataStore.data.map { (it[PreferenceKeys.IFTAR_ALERT_MINUTES] ?: DEFAULT_IFTAR_ALERT_MINUTES).coerceIn(5, 30) }
+
+    suspend fun isSuhoorAlertEnabled(): Boolean = suhoorAlertEnabled.first()
+    suspend fun getSuhoorAlertMinutes(): Int = suhoorAlertMinutes.first()
+    suspend fun isIftarAlertEnabled(): Boolean = iftarAlertEnabled.first()
+    suspend fun getIftarAlertMinutes(): Int = iftarAlertMinutes.first()
+
+    suspend fun setSuhoorAlertEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.SUHOOR_ALERT_ENABLED] = enabled }
+    }
+
+    suspend fun setSuhoorAlertMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.SUHOOR_ALERT_MINUTES] = minutes.coerceIn(10, 60) }
+    }
+
+    suspend fun setIftarAlertEnabled(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.IFTAR_ALERT_ENABLED] = enabled }
+    }
+
+    suspend fun setIftarAlertMinutes(minutes: Int) {
+        dataStore.edit { it[PreferenceKeys.IFTAR_ALERT_MINUTES] = minutes.coerceIn(5, 30) }
     }
 }

@@ -48,26 +48,26 @@ val LogicColors = SakinahColors(
     surfaceVariant = SurfaceLight,
     cardBorder = OutlineLight,
     textPrimary = LogicBlack,
-    textSecondary = MutedGrayDark,
-    textTertiary = MutedGrayDark.copy(alpha = 0.8f),
-    accentPrimary = LogicCyan,
-    accentSecondary = SakinahLimeGreen,
-    accentWarm = SakinahOrange,
-    accentGold = SakinahGold,
-    accentViolet = CreativeViolet,
-    accentSuccess = SignalLime,
-    accentMagenta = ArtMagenta,
-    accentCyan = LogicCyan,
-    accentLime = SakinahLimeGreen,
-    patternOverlay = LogicCyan,
+    textSecondary = MutedGrayDarker,
+    textTertiary = MutedGrayDark,
+    accentPrimary = LogicCyanDark,
+    accentSecondary = SignalLimeDark,
+    accentWarm = SakinahOrangeDark,
+    accentGold = SakinahGoldDark,
+    accentViolet = CreativeVioletDark,
+    accentSuccess = SignalLimeDark,
+    accentMagenta = ArtMagentaDark,
+    accentCyan = LogicCyanDark,
+    accentLime = SignalLimeDark,
+    patternOverlay = LogicCyanDark,
     patternAlpha = 0.045f,
     cardCornerRadius = 12.dp,
     cardElevation = 0.dp,
     heroCornerRadius = 24.dp,
     heroGradient = Brush.verticalGradient(
         colors = listOf(
-            LogicCyan.copy(alpha = 0.22f),
-            SakinahLimeGreen.copy(alpha = 0.14f),
+            LogicCyanDark.copy(alpha = 0.14f),
+            SignalLimeDark.copy(alpha = 0.09f),
             PureWhite
         )
     ),
@@ -79,13 +79,13 @@ val LogicColors = SakinahColors(
     ),
     accentGradient = Brush.linearGradient(
         colors = listOf(
-            LogicCyan,
-            SakinahLimeGreen
+            LogicCyanDark,
+            SignalLimeDark
         )
     ),
-    dailyNameAccent = SakinahOrange,
+    dailyNameAccent = SakinahOrangeDark,
     glowColor = Color.Transparent,
-    onAccentPrimary = LogicBlack
+    onAccentPrimary = PureWhite
 )
 
 val ArtColors = SakinahColors(

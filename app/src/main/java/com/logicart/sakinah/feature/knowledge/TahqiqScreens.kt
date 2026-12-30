@@ -52,9 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.logicart.sakinah.R
 import com.logicart.sakinah.core.design.CairoFamily
-import com.logicart.sakinah.core.design.SakinahLimeDark
 import com.logicart.sakinah.core.design.SakinahThemeExt
-import com.logicart.sakinah.core.design.SignalLime
 import com.logicart.sakinah.core.design.TajawalFamily
 import com.logicart.sakinah.core.knowledge.KnowledgeLoader
 import com.logicart.sakinah.core.knowledge.KnowledgeSearchItem
@@ -323,7 +321,7 @@ fun TahqiqDetailScreen(
             }
 
             val mainVerdictColor = knowledgeVerdictColor(tahqiq.verdict)
-            val keyPointColor = if (tokens.isArtMode) SignalLime else SakinahLimeDark
+            val keyPointColor = tokens.accentSuccess
 
             Box(
                 modifier = Modifier.fillMaxSize(),

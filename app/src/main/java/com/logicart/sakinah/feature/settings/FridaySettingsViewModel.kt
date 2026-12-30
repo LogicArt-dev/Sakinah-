@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.ExistingWorkPolicy
 import com.logicart.sakinah.core.audio.AdhanPlaybackState
 import com.logicart.sakinah.core.audio.AdhanPlayerService
 import com.logicart.sakinah.core.audio.MuezzinRegistry
@@ -11,11 +12,16 @@ import com.logicart.sakinah.core.data.prefs.FridaySettings
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.notifications.FocusModeHelper
 import com.logicart.sakinah.core.notifications.FridayScheduler
+import com.logicart.sakinah.core.packs.PackIds
+import com.logicart.sakinah.core.packs.PackManager
+import com.logicart.sakinah.core.packs.PackState
+import com.logicart.sakinah.core.packs.ResolvedPackMeta
 import com.logicart.sakinah.core.prayer.PrayerName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -25,7 +31,8 @@ import javax.inject.Inject
 class FridaySettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val settingsRepository: SettingsRepository,
-    private val fridayScheduler: FridayScheduler
+    private val fridayScheduler: FridayScheduler,
+    private val packManager: PackManager
 ) : ViewModel() {
 
     val fridaySettings: StateFlow<FridaySettings> = settingsRepository.fridaySettings
@@ -33,8 +40,40 @@ class FridaySettingsViewModel @Inject constructor(
 
     val playbackState: StateFlow<AdhanPlaybackState> = AdhanPlayerService.playbackState
 
-    val muezzinAvailability: Map<String, Boolean> = MuezzinRegistry.ALL.associate { muezzin ->
-        muezzin.id to MuezzinRegistry.isAvailable(appContext, muezzin)
+    val extraAdhanPackState: StateFlow<PackState> = packManager.states
+        .map { it[PackIds.ADHAN_EXTRA] ?: PackState.NotInstalled }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PackState.NotInstalled)
+
+    val extraAdhanPackMeta: ResolvedPackMeta?
+        get() = packManager.resolveMeta(PackIds.ADHAN_EXTRA)
+
+    val muezzinAvailability: StateFlow<Map<String, Boolean>> = packManager.packChangedTick
+        .map {
+            MuezzinRegistry.ALL.associate { muezzin ->
+                muezzin.id to MuezzinRegistry.isAvailable(appContext, muezzin)
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = MuezzinRegistry.ALL.associate { muezzin ->
+                muezzin.id to MuezzinRegistry.isAvailable(appContext, muezzin)
+            }
+        )
+
+    fun downloadExtraAdhanPack() {
+        viewModelScope.launch {
+            val wifiOnly = settingsRepository.isPackWifiOnly()
+            packManager.enqueueDownload(
+                packId = PackIds.ADHAN_EXTRA,
+                wifiOnly = wifiOnly,
+                existingPolicy = ExistingWorkPolicy.REPLACE
+            )
+        }
+    }
+
+    fun cancelExtraAdhanDownload() {
+        packManager.cancelDownload(PackIds.ADHAN_EXTRA)
     }
 
     fun setKahfEnabled(enabled: Boolean) {
@@ -67,7 +106,7 @@ class FridaySettingsViewModel @Inject constructor(
 
     fun selectFirstAdhanMuezzin(muezzinId: String, preview: Boolean = true) {
         val resolved = MuezzinRegistry.byId(muezzinId).id
-        if (muezzinAvailability[resolved] != true) return
+        if (muezzinAvailability.value[resolved] != true) return
         viewModelScope.launch {
             settingsRepository.setFridayFirstAdhanMuezzinId(resolved)
             fridayScheduler.rescheduleAll()
@@ -93,7 +132,7 @@ class FridaySettingsViewModel @Inject constructor(
 
     fun selectSecondAdhanMuezzin(muezzinId: String, preview: Boolean = true) {
         val resolved = MuezzinRegistry.byId(muezzinId).id
-        if (muezzinAvailability[resolved] != true) return
+        if (muezzinAvailability.value[resolved] != true) return
         viewModelScope.launch {
             settingsRepository.setFridaySecondAdhanMuezzinId(resolved)
             fridayScheduler.rescheduleAll()
@@ -105,7 +144,7 @@ class FridaySettingsViewModel @Inject constructor(
 
     fun playFullMuezzin(muezzinId: String) {
         val resolved = MuezzinRegistry.byId(muezzinId).id
-        if (muezzinAvailability[resolved] != true) return
+        if (muezzinAvailability.value[resolved] != true) return
         startPlayback(muezzinId = resolved, previewMode = false)
     }
 

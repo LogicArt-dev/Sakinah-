@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.logicart.sakinah.core.data.prefs.PerPrayerSettings
+import com.logicart.sakinah.core.data.prefs.PeriodicDhikrSettings
+import com.logicart.sakinah.core.data.prefs.PeriodicDhikrStyle
 import com.logicart.sakinah.core.data.prefs.SettingsRepository
 import com.logicart.sakinah.core.data.prefs.UserLocation
 import com.logicart.sakinah.core.design.ThemeMode
@@ -16,12 +18,16 @@ import com.logicart.sakinah.core.notifications.EidTakbeerScheduler
 import com.logicart.sakinah.core.notifications.FocusModeScheduler
 import com.logicart.sakinah.core.notifications.FridayScheduler
 import com.logicart.sakinah.core.notifications.OngoingPrayersNotifier
+import com.logicart.sakinah.core.notifications.PeriodicDhikrNotifier
+import com.logicart.sakinah.core.notifications.PeriodicDhikrScheduler
 import com.logicart.sakinah.core.notifications.PrayerAlarmScheduler
 import com.logicart.sakinah.core.notifications.PreparationReminderScheduler
 import com.logicart.sakinah.core.notifications.RamadanScheduler
 import com.logicart.sakinah.core.notifications.SalawatRandomScheduler
 import com.logicart.sakinah.core.notifications.SukunDailyScheduler
 import com.logicart.sakinah.core.notifications.VoluntaryFastingScheduler
+import com.logicart.sakinah.core.packs.PackManager
+import com.logicart.sakinah.core.packs.PackState
 import com.logicart.sakinah.core.prayer.AsrMadhab
 import com.logicart.sakinah.core.prayer.PrayerMethod
 import com.logicart.sakinah.core.prayer.PrayerName
@@ -51,6 +57,8 @@ class SettingsViewModel @Inject constructor(
     private val alarmScheduler: PrayerAlarmScheduler,
     private val focusModeScheduler: FocusModeScheduler,
     private val dailyDhikrScheduler: DailyDhikrScheduler,
+    private val periodicDhikrScheduler: PeriodicDhikrScheduler,
+    private val periodicDhikrNotifier: PeriodicDhikrNotifier,
     private val sukunDailyScheduler: SukunDailyScheduler,
     private val salawatRandomScheduler: SalawatRandomScheduler,
     private val preparationReminderScheduler: PreparationReminderScheduler,
@@ -62,8 +70,11 @@ class SettingsViewModel @Inject constructor(
     private val ongoingPrayersNotifier: OngoingPrayersNotifier,
     private val biometricAuthManager: BiometricAuthManager,
     private val appLockState: AppLockState,
-    private val locationProvider: LocationProvider
+    private val locationProvider: LocationProvider,
+    private val packManager: PackManager
 ) : ViewModel() {
+
+    val packStates: StateFlow<Map<String, PackState>> = packManager.states
 
     val themeMode: StateFlow<ThemeMode> = settingsRepository.themeMode
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.ART)
@@ -121,6 +132,9 @@ class SettingsViewModel @Inject constructor(
 
     val dailyDhikrMinute: StateFlow<Int> = settingsRepository.dailyDhikrMinute
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val periodicDhikrSettings: StateFlow<PeriodicDhikrSettings> = settingsRepository.periodicDhikrSettings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PeriodicDhikrSettings())
 
     val sukunDailyNotifEnabled: StateFlow<Boolean> = settingsRepository.sukunDailyNotifEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -321,6 +335,51 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setDailyDhikrTime(hour, minute)
             dailyDhikrScheduler.rescheduleAll()
+        }
+    }
+
+    fun setPeriodicDhikrEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setPeriodicDhikrEnabled(enabled)
+            periodicDhikrScheduler.rescheduleAll()
+        }
+    }
+
+    fun setPeriodicDhikrIntervalMinutes(minutes: Int) {
+        viewModelScope.launch {
+            settingsRepository.setPeriodicDhikrIntervalMinutes(minutes)
+            periodicDhikrScheduler.rescheduleAll()
+        }
+    }
+
+    fun setPeriodicDhikrCategories(categories: Set<String>) {
+        viewModelScope.launch {
+            settingsRepository.setPeriodicDhikrCategories(categories)
+        }
+    }
+
+    fun setPeriodicDhikrHours(startHour: Int, endHour: Int) {
+        viewModelScope.launch {
+            settingsRepository.setPeriodicDhikrHours(startHour, endHour)
+            periodicDhikrScheduler.rescheduleAll()
+        }
+    }
+
+    fun setPeriodicDhikrStyle(style: PeriodicDhikrStyle) {
+        viewModelScope.launch {
+            settingsRepository.setPeriodicDhikrStyle(style)
+        }
+    }
+
+    fun setPeriodicDhikrCountEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setPeriodicDhikrCountEnabled(enabled)
+        }
+    }
+
+    fun testPeriodicDhikrNotification() {
+        viewModelScope.launch {
+            periodicDhikrNotifier.sendNextNotification(isImmediateTest = true)
         }
     }
 

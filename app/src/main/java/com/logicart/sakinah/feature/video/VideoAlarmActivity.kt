@@ -94,6 +94,7 @@ import com.logicart.sakinah.core.design.ThemeMode
 import com.logicart.sakinah.core.notifications.PrayerColors
 import com.logicart.sakinah.core.prayer.PrayerName
 import com.logicart.sakinah.core.utils.IslamicDateHelper
+import com.logicart.sakinah.core.audio.VolumeKeySync
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -117,6 +118,12 @@ class VideoAlarmActivity : AppCompatActivity() {
     @Inject
     lateinit var audioCoordinator: SakinahAudioCoordinator
 
+    @Inject
+    lateinit var audioOutputRouter: AudioOutputRouter
+
+    @Inject
+    lateinit var volumeKeySync: VolumeKeySync
+
     private var activeVideoView: VideoView? = null
     private var activeMediaPlayer: MediaPlayer? = null
     private var audioDeviceCallback: AudioDeviceCallback? = null
@@ -126,6 +133,12 @@ class VideoAlarmActivity : AppCompatActivity() {
     private var handedOffToDua = false
     @Volatile
     private var duaAfterAdhanEnabled = false
+    @Volatile
+    private var currentHasHeadset = false
+    @Volatile
+    private var currentVideoPath: String? = null
+    @Volatile
+    private var pendingSeekMs: Int = 0
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
         if (change == AudioManager.AUDIOFOCUS_LOSS ||
@@ -147,7 +160,10 @@ class VideoAlarmActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        volumeControlStream = AudioManager.STREAM_ALARM
+        audioOutputRouter.normalizeAudioMode()
+        val initialHasHeadset = audioOutputRouter.hasHeadsetConnected()
+        currentHasHeadset = initialHasHeadset
+        updateStreamAndVolumeSync(initialHasHeadset)
         configureLockScreenAndImmersive()
         enableEdgeToEdge()
 
@@ -169,10 +185,15 @@ class VideoAlarmActivity : AppCompatActivity() {
             kind = AudioKind.ADHAN,
             owner = SakinahAudioCoordinator.OWNER_VIDEO_ADHAN
         )
+        val initialUsage = if (initialHasHeadset) {
+            AudioAttributes.USAGE_MEDIA
+        } else {
+            AudioAttributes.USAGE_ALARM
+        }
         audioCoordinator.requestAudioFocus(
             kind = AudioKind.ADHAN,
             owner = SakinahAudioCoordinator.OWNER_VIDEO_ADHAN,
-            usageOverride = AudioAttributes.USAGE_ALARM,
+            usageOverride = initialUsage,
             contentTypeOverride = AudioAttributes.CONTENT_TYPE_MUSIC,
             listener = audioFocusListener
         )
@@ -233,6 +254,7 @@ class VideoAlarmActivity : AppCompatActivity() {
                     return@LaunchedEffect
                 }
                 phrases = result.second
+                currentVideoPath = result.first?.absolutePath
                 cachedVideoFile = result.first
             }
 
@@ -248,14 +270,22 @@ class VideoAlarmActivity : AppCompatActivity() {
                     cachedVideoFile = cachedVideoFile,
                     phrases = phrases,
                     isMuted = isMuted,
+                    initialAudioAttributes = audioOutputRouter.buildAttributes(
+                        contentType = AudioAttributes.CONTENT_TYPE_MUSIC
+                    ),
                     onToggleMute = { isMuted = !isMuted },
                     onClose = { releaseVideoAndFinish() },
                     onVideoViewBound = { vv -> activeVideoView = vv },
                     onMediaPlayerPrepared = { mp ->
                         activeMediaPlayer = mp
+                        applyPreferredOutputDevice(mp)
+                        val resumeMs = pendingSeekMs
+                        if (resumeMs > 0) {
+                            pendingSeekMs = 0
+                            runCatching { activeVideoView?.seekTo(resumeMs) }
+                        }
                         val vol = if (isMuted) 0f else PLAYBACK_VOLUME
                         runCatching { mp.setVolume(vol, vol) }
-                        applyPreferredOutputDevice(mp)
                         registerAudioDeviceCallback()
                     },
                     onVideoCompleted = { handleVideoCompleted(prayer) },
@@ -291,21 +321,60 @@ class VideoAlarmActivity : AppCompatActivity() {
         stopReceiverRegistered = true
     }
 
+    private fun updateStreamAndVolumeSync(hasHeadset: Boolean) {
+        if (hasHeadset) {
+            volumeControlStream = AudioManager.STREAM_MUSIC
+            volumeKeySync.stop()
+        } else {
+            volumeControlStream = AudioManager.STREAM_ALARM
+            volumeKeySync.start()
+        }
+    }
+
     private fun applyPreferredOutputDevice(mp: MediaPlayer) {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        AudioOutputRouter.applyPreferredDevice(audioManager, mp)
+        audioOutputRouter.applyRouting(mp)
     }
 
     private fun registerAudioDeviceCallback() {
         unregisterAudioDeviceCallback()
-        audioDeviceCallback = AudioOutputRouter.registerCallback(this) {
-            val mp = activeMediaPlayer ?: return@registerCallback
-            applyPreferredOutputDevice(mp)
+        audioDeviceCallback = audioOutputRouter.registerListener {
+            val nowHasHeadset = audioOutputRouter.hasHeadsetConnected()
+            if (nowHasHeadset == currentHasHeadset) {
+                val mp = activeMediaPlayer ?: return@registerListener
+                applyPreferredOutputDevice(mp)
+                return@registerListener
+            }
+
+            currentHasHeadset = nowHasHeadset
+            updateStreamAndVolumeSync(nowHasHeadset)
+            audioOutputRouter.normalizeAudioMode()
+            val newAttrs = audioOutputRouter.buildAttributes(
+                contentType = AudioAttributes.CONTENT_TYPE_MUSIC
+            )
+            audioCoordinator.requestAudioFocus(
+                kind = AudioKind.ADHAN,
+                owner = SakinahAudioCoordinator.OWNER_VIDEO_ADHAN,
+                usageOverride = newAttrs.usage,
+                contentTypeOverride = AudioAttributes.CONTENT_TYPE_MUSIC,
+                listener = audioFocusListener
+            )
+
+            val vv = activeVideoView
+            val videoPath = currentVideoPath
+            if (vv != null && videoPath != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                pendingSeekMs = runCatching { vv.currentPosition }.getOrDefault(0).coerceAtLeast(0)
+                runCatching {
+                    vv.setAudioAttributes(newAttrs)
+                    vv.setVideoPath(videoPath)
+                }
+            } else {
+                activeMediaPlayer?.let { applyPreferredOutputDevice(it) }
+            }
         }
     }
 
     private fun unregisterAudioDeviceCallback() {
-        AudioOutputRouter.unregisterCallback(this, audioDeviceCallback)
+        audioOutputRouter.unregisterListener(audioDeviceCallback)
         audioDeviceCallback = null
     }
 
@@ -334,6 +403,7 @@ class VideoAlarmActivity : AppCompatActivity() {
             }.isSuccess
             if (started) {
                 unregisterAudioDeviceCallback()
+                volumeKeySync.stop()
                 runCatching { activeVideoView?.stopPlayback() }
                 activeVideoView = null
                 activeMediaPlayer = null
@@ -356,6 +426,7 @@ class VideoAlarmActivity : AppCompatActivity() {
     private fun releaseVideoAndFinish() {
         completionHandled.set(true)
         unregisterAudioDeviceCallback()
+        volumeKeySync.stop()
         runCatching { activeVideoView?.stopPlayback() }
         activeVideoView = null
         activeMediaPlayer = null
@@ -379,6 +450,7 @@ class VideoAlarmActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         unregisterAudioDeviceCallback()
+        volumeKeySync.stop()
         if (stopReceiverRegistered) {
             runCatching { unregisterReceiver(stopBroadcastReceiver) }
             stopReceiverRegistered = false
@@ -434,6 +506,7 @@ private fun VideoAlarmScreen(
     cachedVideoFile: File?,
     phrases: List<AdhanPhraseItem>,
     isMuted: Boolean,
+    initialAudioAttributes: AudioAttributes,
     onToggleMute: () -> Unit,
     onClose: () -> Unit,
     onVideoViewBound: (VideoView) -> Unit,
@@ -494,12 +567,7 @@ private fun VideoAlarmScreen(
                     }
                     val videoView = VideoView(ctx).apply {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            setAudioAttributes(
-                                AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_ALARM)
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                    .build()
-                            )
+                            setAudioAttributes(initialAudioAttributes)
                         }
                         layoutParams = FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
