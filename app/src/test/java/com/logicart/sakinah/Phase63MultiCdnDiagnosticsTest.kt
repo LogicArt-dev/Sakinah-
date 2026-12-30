@@ -102,17 +102,18 @@ class Phase63MultiCdnDiagnosticsTest {
         assertEquals("Statically", ManifestUrls.cdnName(2))
         assertEquals("GitHack", ManifestUrls.cdnName(3))
 
+        assertEquals("LogicArt-dev/Sakinah-", ManifestUrls.REPO)
         val b = ManifestUrls.BRANCH
-        assertEquals("https://cdn.jsdelivr.net/gh/LogicArt-dev/Sakinah@$b/packs/manifest.json", ManifestUrls.manifestUrl(0))
-        assertEquals("https://raw.githubusercontent.com/LogicArt-dev/Sakinah/$b/packs/manifest.json", ManifestUrls.manifestUrl(1))
-        assertEquals("https://cdn.statically.io/gh/LogicArt-dev/Sakinah@$b/packs/manifest.json", ManifestUrls.manifestUrl(2))
-        assertEquals("https://raw.githack.com/LogicArt-dev/Sakinah/$b/packs/manifest.json", ManifestUrls.manifestUrl(3))
+        assertEquals("https://cdn.jsdelivr.net/gh/LogicArt-dev/Sakinah-@$b/packs/manifest.json", ManifestUrls.manifestUrl(0))
+        assertEquals("https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/$b/packs/manifest.json", ManifestUrls.manifestUrl(1))
+        assertEquals("https://cdn.statically.io/gh/LogicArt-dev/Sakinah-@$b/packs/manifest.json", ManifestUrls.manifestUrl(2))
+        assertEquals("https://raw.githack.com/LogicArt-dev/Sakinah-/$b/packs/manifest.json", ManifestUrls.manifestUrl(3))
 
         assertEquals(ManifestUrls.manifestUrl(0), ManifestUrls.MANIFEST_URL)
         assertEquals(ManifestUrls.packUrl("hadith_riyad", 0), ManifestUrls.packUrl("hadith_riyad"))
-        assertTrue(ManifestUrls.packUrl("hadith_riyad", 1).endsWith("/packs/hadith_riyad.zip"))
-        assertTrue(ManifestUrls.packUrl("hadith_riyad", 2).endsWith("/packs/hadith_riyad.zip"))
-        assertTrue(ManifestUrls.packUrl("hadith_riyad", 3).endsWith("/packs/hadith_riyad.zip"))
+        assertTrue(ManifestUrls.packUrl("hadith_riyad", 1).contains("LogicArt-dev/Sakinah-/"))
+        assertTrue(ManifestUrls.packUrl("hadith_riyad", 2).contains("LogicArt-dev/Sakinah-@"))
+        assertTrue(ManifestUrls.packUrl("hadith_riyad", 3).contains("LogicArt-dev/Sakinah-/"))
     }
 
     @Test
@@ -158,12 +159,20 @@ class Phase63MultiCdnDiagnosticsTest {
         assertFalse(netFail.fromNetwork)
         assertEquals(PackError.ALL_CDNS_FAILED, netFail.detailedError)
 
+        // Also verify enriched schema fields parsed cleanly
+        assertEquals(1, fallbackOk.manifest.schemaVersion)
+        val riyadEntry = fallbackOk.manifest.packs.first { it.id == PackIds.HADITH_RIYAD }
+        assertEquals("1.0.0", riyadEntry.version)
+        assertEquals("رياض الصالحين", riyadEntry.displayTitleAr())
+        assertEquals("hadith", riyadEntry.category)
+        assertEquals(1, riyadEntry.versionCode())
+
         // HTTPS same-host downgrade protection in redirect resolver
         assertEquals(
-            "https://cdn.statically.io/gh/LogicArt-dev/Sakinah@main/packs/manifest.json",
+            "https://cdn.statically.io/gh/LogicArt-dev/Sakinah-@main/packs/manifest.json",
             ManifestCache.resolveRedirectUrl(
-                "https://cdn.statically.io/gh/LogicArt-dev/Sakinah/main/packs/manifest.json",
-                "http://cdn.statically.io/gh/LogicArt-dev/Sakinah@main/packs/manifest.json"
+                "https://cdn.statically.io/gh/LogicArt-dev/Sakinah-/main/packs/manifest.json",
+                "http://cdn.statically.io/gh/LogicArt-dev/Sakinah-@main/packs/manifest.json"
             )
         )
     }
@@ -290,10 +299,10 @@ class Phase63MultiCdnDiagnosticsTest {
         assertTrue(PackStorage.installZip(context, PackIds.IFTAR_CANNON, zipV1, sha1, version = 1))
         assertEquals(1, PackStorage.installedVersion(context, PackIds.IFTAR_CANNON))
 
-        // Save manifest bumping iftar_cannon to version 2
+        // Save manifest bumping iftar_cannon to version "2.0.0"
         val base = PackCatalog.bundledFallbackManifest()
         val bumped = base.copy(
-            packs = base.packs.map { if (it.id == PackIds.IFTAR_CANNON) it.copy(version = 2) else it }
+            packs = base.packs.map { if (it.id == PackIds.IFTAR_CANNON) it.copy(version = "2.0.0") else it }
         )
         ManifestCache.save(context, bumped)
 
@@ -343,5 +352,22 @@ class Phase63MultiCdnDiagnosticsTest {
 
         assertNotNull(ManifestUrls.MANIFEST_URL)
         assertNull(PackStorage.installedVersion(context, PackIds.HADITH_RIYAD))
+
+        // Zero occurrences of wrong repo name without trailing hyphen across sources, tests, and packs
+        val wrongRepoRegex = Regex("""LogicArt-dev/Sakinah([/@]|")""")
+        listOf(
+            File(projectRoot, "app/src/main/java"),
+            File(projectRoot, "app/src/test/java"),
+            File(projectRoot, "packs")
+        ).forEach { dir ->
+            dir.walkTopDown()
+                .filter { it.isFile && it.extension in setOf("kt", "json", "md", "yml", "yaml") }
+                .forEach { file ->
+                    assertFalse(
+                        "Wrong repo name without hyphen found in ${file.path}",
+                        wrongRepoRegex.containsMatchIn(file.readText())
+                    )
+                }
+        }
     }
 }

@@ -1,10 +1,9 @@
 package com.logicart.sakinah.core.packs
 
 object ManifestUrls {
-    // Active branch in GitHub repo (diagnostic could not reach GitHub API because repo returned 404 / no .git dir).
-    // If your repo's default branch is "master", change this constant to "master".
+    // Active branch and repository in GitHub (LogicArt-dev/Sakinah-)
     const val BRANCH = "main"
-    const val REPO = "LogicArt-dev/Sakinah"
+    const val REPO = "LogicArt-dev/Sakinah-"
 
     // Multiple CDN templates in priority order: %1$s = branch, %2$s = repo-relative path
     // Using @%1$s for Statically as well avoids its 301 redirect from /branch/ to http://...@branch/.

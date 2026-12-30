@@ -1,48 +1,73 @@
 {
+  "schema_version": 1,
   "version": 1,
-  "updated_at": "2026-12-29T12:00:00Z",
-  "base_url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "base_url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/",
   "packs": [
     {
       "id": "hadith_riyad",
-      "version": 1,
+      "version": "1.0.0",
+      "title_ar": "رياض الصالحين",
+      "title_en": "Riyad as-Salihin",
+      "description_ar": "١٨٩٦ حديثًا مع الفصول والبحث الكامل",
+      "description_en": "Full 1,896 authentic hadiths with chapters and search",
+      "category": "hadith",
+      "min_app_version": 1,
       "essential": true,
       "size_bytes": 573417,
       "sha256": "35cb299382bab50e42818c811c31dcd45a13fe3905c1209740d6d8c8fe8736fd",
-      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/hadith_riyad.zip",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/hadith_riyad.zip",
       "files": [
         "hadith/riyad.json"
       ]
     },
     {
       "id": "hadith_bukhari",
-      "version": 1,
+      "version": "1.0.0",
+      "title_ar": "صحيح البخاري",
+      "title_en": "Sahih al-Bukhari",
+      "description_ar": "الجامع الصحيح كاملًا مع الكتب والبحث",
+      "description_en": "Complete Sahih al-Bukhari collection",
+      "category": "hadith",
+      "min_app_version": 1,
       "essential": true,
       "size_bytes": 1523915,
       "sha256": "eb72fd4b14aedbaf5393e64f7a2f958adbb6353de1877201349bdf36f262b442",
-      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/hadith_bukhari.zip",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/hadith_bukhari.zip",
       "files": [
         "hadith/bukhari.json"
       ]
     },
     {
       "id": "hadith_muslim",
-      "version": 1,
+      "version": "1.0.0",
+      "title_ar": "صحيح مسلم",
+      "title_en": "Sahih Muslim",
+      "description_ar": "صحيح مسلم كاملًا مع الكتب والبحث",
+      "description_en": "Complete Sahih Muslim collection",
+      "category": "hadith",
+      "min_app_version": 1,
       "essential": true,
       "size_bytes": 1209279,
       "sha256": "33d7be682272936a64677a1a38a4e50e31fa6024b25fd1e818ffcd5e84f5019e",
-      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/hadith_muslim.zip",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/hadith_muslim.zip",
       "files": [
         "hadith/muslim.json"
       ]
     },
     {
       "id": "hadith_sunan_4",
-      "version": 1,
+      "version": "1.0.0",
+      "title_ar": "السنن الأربعة",
+      "title_en": "The Four Sunan",
+      "description_ar": "أبو داود والترمذي والنسائي وابن ماجه مع التقييم",
+      "description_en": "Abu Dawud, at-Tirmidhi, an-Nasa'i & Ibn Majah with grades",
+      "category": "hadith",
+      "min_app_version": 1,
       "essential": false,
       "size_bytes": 3335347,
       "sha256": "757be69001e0e778db89a7402a46c2e5480428449535a7924463b57c89cd8426",
-      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/hadith_sunan_4.zip",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/hadith_sunan_4.zip",
       "files": [
         "hadith/abudawud.json",
         "hadith/tirmidhi.json",
@@ -52,33 +77,51 @@
     },
     {
       "id": "tafseer_muyassar",
-      "version": 1,
+      "version": "1.0.0",
+      "title_ar": "التفسير الميسر",
+      "title_en": "Al-Tafsir Al-Muyassar",
+      "description_ar": "تفسير ميسر لآيات القرآن الكريم كاملًا",
+      "description_en": "Simplified verse-by-verse Quran explanation",
+      "category": "tafseer",
+      "min_app_version": 1,
       "essential": true,
       "size_bytes": 637430,
       "sha256": "75c19b5dd9c9d27e483289faac255640a177fafefb02e4c8a97aeba817be4064",
-      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/tafseer_muyassar.zip",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/tafseer_muyassar.zip",
       "files": [
         "tafseer/muyassar.json"
       ]
     },
     {
       "id": "ruqyah_maher",
-      "version": 1,
+      "version": "1.0.0",
+      "title_ar": "الرقية الصوتية (المعيقلي)",
+      "title_en": "Audio Ruqyah (Al-Muaiqly)",
+      "description_ar": "تلاوة الرقية الشرعية بصوت الشيخ ماهر المعيقلي",
+      "description_en": "Full audio recitation by Sheikh Maher Al-Muaiqly",
+      "category": "audio",
+      "min_app_version": 1,
       "essential": true,
       "size_bytes": 30040444,
       "sha256": "61b437c6de630d0c8b420378d129db64df4d533f8f797f82406e26773dd6c29d",
-      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/ruqyah_maher.zip",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/ruqyah_maher.zip",
       "files": [
         "audio/ruqyah/ruqyah_maher.mp3"
       ]
     },
     {
       "id": "adhan_extra",
-      "version": 1,
+      "version": "1.0.0",
+      "title_ar": "مؤذنون إضافيون (٦ أصوات)",
+      "title_en": "Extra Muezzins (6 Voices)",
+      "description_ar": "عبد الباسط والبنا وياسر ومنصور ووردة وجازي",
+      "description_en": "Abdul Basit, El-Banna, Yasser, Mansour, Warda & Jazi",
+      "category": "audio",
+      "min_app_version": 1,
       "essential": false,
       "size_bytes": 30861606,
       "sha256": "c3bd19650cd9f336d95e1a61c238bb331bdcd89200b7dd2dc9f71f29ba159e11",
-      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/adhan_extra.zip",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/adhan_extra.zip",
       "files": [
         "audio/abdulbasit_adhan.mp3",
         "audio/banna_adhan.mp3",
@@ -90,33 +133,51 @@
     },
     {
       "id": "iftar_cannon",
-      "version": 1,
+      "version": "1.0.0",
+      "title_ar": "مدفع الإفطار الرمضاني",
+      "title_en": "Ramadan Iftar Cannon",
+      "description_ar": "صوت مدفع الإفطار التراثي عند أذان المغرب",
+      "description_en": "Traditional cannon sound for Ramadan Iftar time",
+      "category": "audio",
+      "min_app_version": 1,
       "essential": false,
       "size_bytes": 456901,
       "sha256": "58901cac2eed66e471d854d71f09563efbe9cc7f03845104739772f29e07377e",
-      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/iftar_cannon.zip",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/iftar_cannon.zip",
       "files": [
         "audio/iftar_cannon.mp3"
       ]
     },
     {
       "id": "tafseer_sadi",
-      "version": 1,
+      "version": "1.0.0",
+      "title_ar": "تفسير السعدي",
+      "title_en": "Tafsir As-Sa'di",
+      "description_ar": "تيسير الكريم الرحمن — تفسير ميسر وواضح للعمل بدون إنترنت",
+      "description_en": "Taysir Al-Karim Al-Rahman — clear Quran explanation offline",
+      "category": "tafseer",
+      "min_app_version": 1,
       "essential": false,
       "size_bytes": 1610987,
       "sha256": "65318fe93b0157be869f24cfd43c8dd6b943a5461652f54e4ec662196de4d2f7",
-      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/tafseer_sadi.zip",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/tafseer_sadi.zip",
       "files": [
         "tafseer/sadi.json"
       ]
     },
     {
       "id": "tafseer_ibnkathir",
-      "version": 1,
+      "version": "1.0.0",
+      "title_ar": "تفسير ابن كثير",
+      "title_en": "Tafsir Ibn Kathir",
+      "description_ar": "تفسير القرآن العظيم للإمام ابن كثير للقراءة بدون إنترنت",
+      "description_en": "Classic Quranic exegesis by Imam Ibn Kathir for offline reading",
+      "category": "tafseer",
+      "min_app_version": 1,
       "essential": false,
       "size_bytes": 9613836,
       "sha256": "9f7ef2cc1efb0f222fffe9ee524f3fe2f59c56d5dac05dc1778c9c92943011b9",
-      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/tafseer_ibnkathir.zip",
+      "url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/tafseer_ibnkathir.zip",
       "files": [
         "tafseer/ibnkathir.json"
       ]

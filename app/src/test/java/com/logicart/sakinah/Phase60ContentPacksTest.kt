@@ -159,7 +159,7 @@ class Phase60ContentPacksTest {
             """
             {
               "version": 2,
-              "base_url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah/main/packs/",
+              "base_url": "https://raw.githubusercontent.com/LogicArt-dev/Sakinah-/main/packs/",
               "packs": [
                 {"id": "hadith_riyad", "version": 3, "size_bytes": 123456, "sha256": "abc"}
               ]
