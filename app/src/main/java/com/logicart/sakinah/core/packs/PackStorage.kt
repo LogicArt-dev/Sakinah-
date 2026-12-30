@@ -1,6 +1,7 @@
 package com.logicart.sakinah.core.packs
 
 import android.content.Context
+import android.os.StatFs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -71,6 +72,14 @@ object PackStorage {
         }.getOrDefault(marker.lastModified())
     }
 
+    fun installedVersion(context: Context, packId: String): Int? {
+        if (!isPackInstalled(context, packId)) return null
+        val marker = markerFile(context, packId)
+        return runCatching {
+            json.decodeFromString<PackInstallMarker>(marker.readText()).version
+        }.getOrNull()
+    }
+
     fun installedSizeBytes(context: Context, packId: String): Long {
         if (!isPackInstalled(context, packId)) return 0L
         val dir = packDir(context, packId)
@@ -79,6 +88,11 @@ object PackStorage {
 
     fun totalInstalledBytes(context: Context): Long =
         PackCatalog.ALL_IDS.sumOf { installedSizeBytes(context, it) }
+
+    fun freeSpaceBytes(context: Context): Long = runCatching {
+        val stat = StatFs(packsRoot(context).absolutePath)
+        stat.availableBytes
+    }.getOrDefault(0L)
 
     fun installZip(
         context: Context,
@@ -184,6 +198,14 @@ object PackStorage {
         cleanupTempFiles(context, packId)
         val dir = packDir(context, packId)
         return if (dir.exists()) dir.deleteRecursively() else true
+    }
+
+    fun deleteAllPacks(context: Context): Boolean {
+        var allOk = true
+        PackCatalog.ALL_IDS.forEach { packId ->
+            if (!deletePack(context, packId)) allOk = false
+        }
+        return allOk
     }
 
     fun cleanupTempFiles(context: Context, packId: String) {

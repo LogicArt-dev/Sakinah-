@@ -33,6 +33,7 @@ class ContentManagementViewModel @Inject constructor(
 ) : ViewModel() {
 
     val packStates: StateFlow<Map<String, PackState>> = packManager.states
+    val outdatedPackIds: StateFlow<Set<String>> = packManager.outdatedPackIds
 
     val packMetas: StateFlow<List<ResolvedPackMeta>> = packManager.manifest
         .map { manifest ->
@@ -71,6 +72,18 @@ class ContentManagementViewModel @Inject constructor(
                 packId = packId,
                 wifiOnly = isWifiOnly,
                 existingPolicy = ExistingWorkPolicy.REPLACE
+            )
+        }
+    }
+
+    fun updatePack(packId: String) {
+        viewModelScope.launch {
+            val isWifiOnly = settingsRepository.isPackWifiOnly()
+            packManager.enqueueDownload(
+                packId = packId,
+                wifiOnly = isWifiOnly,
+                existingPolicy = ExistingWorkPolicy.REPLACE,
+                forceUpdate = true
             )
         }
     }
@@ -121,10 +134,11 @@ class ContentManagementViewModel @Inject constructor(
             _isRefreshing.value = true
             val result = packManager.refreshManifest(forceRefresh = true)
             _isRefreshing.value = false
-            _statusMessageRes.value = if (result.error != null) {
-                R.string.pack_error_manifest
-            } else {
-                R.string.pack_mgmt_catalog_updated
+            _statusMessageRes.value = when {
+                result.fromNetwork -> R.string.pack_mgmt_catalog_updated
+                result.detailedError != null -> result.detailedError.toMessageRes()
+                result.error != null -> R.string.pack_error_manifest
+                else -> R.string.pack_mgmt_catalog_updated
             }
         }
     }

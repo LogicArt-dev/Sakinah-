@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -71,11 +72,13 @@ import com.logicart.sakinah.core.ui.SakinahCard
 @Composable
 fun ContentManagementScreen(
     onBack: () -> Unit,
+    onOpenDiagnostics: () -> Unit = {},
     viewModel: ContentManagementViewModel = hiltViewModel()
 ) {
     val tokens = SakinahThemeExt.tokens
     val context = LocalContext.current
     val packStates by viewModel.packStates.collectAsStateWithLifecycle()
+    val outdatedPackIds by viewModel.outdatedPackIds.collectAsStateWithLifecycle()
     val packMetas by viewModel.packMetas.collectAsStateWithLifecycle()
     val wifiOnly by viewModel.wifiOnly.collectAsStateWithLifecycle()
     val autoDownload by viewModel.autoDownloadEnabled.collectAsStateWithLifecycle()
@@ -335,13 +338,41 @@ fun ContentManagementScreen(
 
             items(packMetas, key = { it.id }) { meta ->
                 val state = packStates[meta.id] ?: PackState.NotInstalled
+                val isOutdated = meta.id in outdatedPackIds
                 PackManagementItemCard(
                     meta = meta,
                     state = state,
+                    isOutdated = isOutdated,
                     onDownload = { viewModel.downloadPack(meta.id) },
+                    onUpdate = { viewModel.updatePack(meta.id) },
                     onCancel = { viewModel.cancelPack(meta.id) },
                     onRequestDelete = { packPendingDelete = meta }
                 )
+            }
+
+            item(key = "diagnostics_entry") {
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = onOpenDiagnostics,
+                    border = BorderStroke(1.dp, tokens.cardBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 600.dp)
+                        .heightIn(min = 48.dp)
+                        .testTag("content_mgmt_diagnostics_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.BugReport,
+                        contentDescription = null,
+                        tint = tokens.accentPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.pack_diag_open_btn),
+                        color = tokens.textPrimary
+                    )
+                }
             }
         }
     }
@@ -351,7 +382,9 @@ fun ContentManagementScreen(
 private fun PackManagementItemCard(
     meta: ResolvedPackMeta,
     state: PackState,
+    isOutdated: Boolean,
     onDownload: () -> Unit,
+    onUpdate: () -> Unit,
     onCancel: () -> Unit,
     onRequestDelete: () -> Unit
 ) {
@@ -425,26 +458,40 @@ private fun PackManagementItemCard(
 
                 when (state) {
                     is PackState.Installed -> {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = tokens.accentSuccess.copy(alpha = 0.14f)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        if (isOutdated) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = tokens.accentWarm.copy(alpha = 0.14f)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.CheckCircle,
-                                    contentDescription = null,
-                                    tint = tokens.accentSuccess,
-                                    modifier = Modifier.size(14.dp)
-                                )
                                 Text(
-                                    text = stringResource(R.string.pack_badge_installed),
+                                    text = stringResource(R.string.pack_badge_update_available),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = tokens.accentSuccess
+                                    color = tokens.accentWarm,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = tokens.accentSuccess.copy(alpha = 0.14f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CheckCircle,
+                                        contentDescription = null,
+                                        tint = tokens.accentSuccess,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.pack_badge_installed),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tokens.accentSuccess
+                                    )
+                                }
                             }
                         }
                     }
@@ -555,24 +602,50 @@ private fun PackManagementItemCard(
                 }
 
                 is PackState.Installed -> {
-                    OutlinedButton(
-                        onClick = onRequestDelete,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("pack_mgmt_delete_${meta.id}")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.pack_action_delete),
-                            color = MaterialTheme.colorScheme.error
-                        )
+                        if (isOutdated) {
+                            Button(
+                                onClick = onUpdate,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = tokens.accentPrimary,
+                                    contentColor = tokens.onAccentPrimary
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("pack_mgmt_update_${meta.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CloudDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.pack_action_update))
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = onRequestDelete,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("pack_mgmt_delete_${meta.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.pack_action_delete),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
 

@@ -54,6 +54,7 @@ import com.logicart.sakinah.feature.quran.SurahReadingScreen
 import com.logicart.sakinah.feature.ramadan.RamadanImsakiyyaScreen
 import com.logicart.sakinah.feature.settings.ContentManagementScreen
 import com.logicart.sakinah.feature.settings.FridaySettingsScreen
+import com.logicart.sakinah.feature.settings.PackDiagnosticsScreen
 import com.logicart.sakinah.feature.settings.PerPrayerSettingsScreen
 import com.logicart.sakinah.feature.settings.SettingsScreen
 import com.logicart.sakinah.feature.stories.StoriesListScreen
@@ -113,6 +114,7 @@ const val ROUTE_KNOWLEDGE_CARD = "knowledge_card/{type}/{id}"
 const val ROUTE_SUKUN_LIST = "sukun_list"
 const val ROUTE_SUKUN_DETAIL = "sukun_detail/{id}"
 const val ROUTE_CONTENT_MANAGEMENT = "content_management"
+const val ROUTE_PACK_DIAGNOSTICS = "pack_diagnostics"
 
 @Composable
 fun SakinahNavHost(navController: NavHostController) {
@@ -308,6 +310,12 @@ fun SakinahNavHost(navController: NavHostController) {
         }
         composable(ROUTE_CONTENT_MANAGEMENT) {
             ContentManagementScreen(
+                onBack = { navController.popBackStack() },
+                onOpenDiagnostics = { navController.navigate(ROUTE_PACK_DIAGNOSTICS) }
+            )
+        }
+        composable(ROUTE_PACK_DIAGNOSTICS) {
+            PackDiagnosticsScreen(
                 onBack = { navController.popBackStack() }
             )
         }

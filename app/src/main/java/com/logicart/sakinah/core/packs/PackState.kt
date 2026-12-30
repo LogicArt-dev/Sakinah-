@@ -12,6 +12,10 @@ enum class PackError {
     DISK_FULL,
     TIMEOUT,
     MAX_RETRIES,
+    ALL_CDNS_FAILED,
+    PACK_ALL_CDNS_FAILED,
+    MANIFEST_CORRUPT,
+    PACKS_NOT_FOUND_GITHUB,
     UNKNOWN
 }
 
@@ -25,6 +29,10 @@ fun PackError.toMessageRes(): Int = when (this) {
     PackError.DISK_FULL -> R.string.pack_error_disk_full
     PackError.TIMEOUT -> R.string.pack_error_timeout
     PackError.MAX_RETRIES -> R.string.pack_error_max_retries
+    PackError.ALL_CDNS_FAILED -> R.string.pack_error_all_cdns
+    PackError.PACK_ALL_CDNS_FAILED -> R.string.pack_error_pack_all_cdns
+    PackError.MANIFEST_CORRUPT -> R.string.pack_error_manifest_corrupt
+    PackError.PACKS_NOT_FOUND_GITHUB -> R.string.pack_error_packs_not_found_github
     PackError.UNKNOWN -> R.string.pack_error_server
 }
 

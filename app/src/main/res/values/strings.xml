@@ -962,4 +962,41 @@
     <string name="tafseer_source_ibnkathir">Ibn Kathir</string>
     <string name="tafseer_pack_required_title">%1$s pack not downloaded</string>
     <string name="tafseer_pack_required_body">Download this tafsir once to read it offline for all surahs and verses.</string>
+
+    <!-- Phase 63: Multi-CDN Resilience, Versioning & Diagnostics -->
+    <string name="pack_error_all_cdns">Could not reach download servers. Check your internet, or try a VPN if GitHub is blocked.</string>
+    <string name="pack_error_pack_all_cdns">Could not download from any server. Tap Retry or try a VPN.</string>
+    <string name="pack_error_manifest_corrupt">Pack manifest is corrupt. Ensure packs/manifest.json is uploaded correctly.</string>
+    <string name="pack_error_packs_not_found_github">Packs not found. Ensure packs/ is pushed to GitHub.</string>
+    <string name="pack_badge_update_available">Update available</string>
+    <string name="pack_action_update">Update</string>
+    <string name="pack_diag_open_btn">Diagnostics</string>
+    <string name="pack_diag_title">Content Diagnostics</string>
+    <string name="pack_diag_section_cdn">CDN Status</string>
+    <string name="pack_diag_cdn_checking">Checking…</string>
+    <string name="pack_diag_cdn_ok">Available</string>
+    <string name="pack_diag_cdn_fail">Unavailable</string>
+    <string name="pack_diag_cdn_metrics_ok">HTTP %1$d • %2$d packs • %3$d ms</string>
+    <string name="pack_diag_cdn_metrics_fail">%1$s • %2$d ms</string>
+    <string name="pack_diag_test_btn">Test</string>
+    <string name="pack_diag_section_manifest">Manifest</string>
+    <string name="pack_diag_cache_fresh">Fresh (&lt; 24h)</string>
+    <string name="pack_diag_cache_stale">Stale (7 days)</string>
+    <string name="pack_diag_cache_none">No cache</string>
+    <string name="pack_diag_cache_status_line">Cache: %1$s</string>
+    <string name="pack_diag_last_fetch_line">Last fetch: %1$s</string>
+    <string name="pack_diag_pack_count_line">Packs in manifest: %1$d</string>
+    <string name="pack_diag_clear_cache_btn">Clear cache</string>
+    <string name="pack_diag_cache_cleared">Manifest cache cleared.</string>
+    <string name="pack_diag_section_packs">Packs Status</string>
+    <string name="pack_diag_section_storage">Storage</string>
+    <string name="pack_diag_storage_used_line">Used: %1$s</string>
+    <string name="pack_diag_storage_free_line">Free space: %1$s</string>
+    <string name="pack_diag_delete_all_btn">Delete all packs</string>
+    <string name="pack_diag_delete_all_confirm_title">Delete all downloaded packs?</string>
+    <string name="pack_diag_delete_all_confirm_body">You can re-download them anytime from Content Management.</string>
+    <string name="pack_diag_all_deleted">All downloaded packs deleted.</string>
+    <string name="pack_diag_section_logs">Log Viewer</string>
+    <string name="pack_diag_copy_logs_btn">Copy log</string>
+    <string name="pack_diag_logs_empty">No diagnostic events recorded yet.</string>
 </resources>

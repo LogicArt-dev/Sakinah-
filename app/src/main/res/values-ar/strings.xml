@@ -962,4 +962,41 @@
     <string name="tafseer_source_ibnkathir">ابن كثير</string>
     <string name="tafseer_pack_required_title">حزمة %1$s غير محمّلة</string>
     <string name="tafseer_pack_required_body">حمّل هذا التفسير مرة واحدة لقراءته بدون إنترنت في جميع السور والآيات.</string>
+
+    <!-- Phase 63: Multi-CDN Resilience, Versioning & Diagnostics -->
+    <string name="pack_error_all_cdns">تعذّر الاتصال بخوادم التنزيل. تحقق من اتصالك بالإنترنت، أو جرّب VPN إذا كان GitHub محجوباً.</string>
+    <string name="pack_error_pack_all_cdns">تعذّر تنزيل الحزمة من جميع الخوادم. اضغط إعادة المحاولة، أو جرّب VPN.</string>
+    <string name="pack_error_manifest_corrupt">قائمة الحزم تالفة. تأكد من رفع packs/manifest.json بشكل صحيح.</string>
+    <string name="pack_error_packs_not_found_github">لم يتم العثور على الحزم. تأكد من رفع packs/ إلى GitHub.</string>
+    <string name="pack_badge_update_available">يوجد تحديث متاح</string>
+    <string name="pack_action_update">تحديث</string>
+    <string name="pack_diag_open_btn">تشخيص</string>
+    <string name="pack_diag_title">تشخيص المحتوى</string>
+    <string name="pack_diag_section_cdn">حالة خوادم التنزيل</string>
+    <string name="pack_diag_cdn_checking">جارٍ الفحص…</string>
+    <string name="pack_diag_cdn_ok">متاح</string>
+    <string name="pack_diag_cdn_fail">غير متاح</string>
+    <string name="pack_diag_cdn_metrics_ok">HTTP %1$d • %2$d حزم • %3$d مللي ثانية</string>
+    <string name="pack_diag_cdn_metrics_fail">%1$s • %2$d مللي ثانية</string>
+    <string name="pack_diag_test_btn">اختبار</string>
+    <string name="pack_diag_section_manifest">قائمة الحزم</string>
+    <string name="pack_diag_cache_fresh">محدّث (&lt; 24 ساعة)</string>
+    <string name="pack_diag_cache_stale">قديم (7 أيام)</string>
+    <string name="pack_diag_cache_none">لا يوجد كاش</string>
+    <string name="pack_diag_cache_status_line">حالة الكاش: %1$s</string>
+    <string name="pack_diag_last_fetch_line">آخر تحديث: %1$s</string>
+    <string name="pack_diag_pack_count_line">عدد الحزم في القائمة: %1$d</string>
+    <string name="pack_diag_clear_cache_btn">مسح الكاش</string>
+    <string name="pack_diag_cache_cleared">تم مسح كاش القائمة.</string>
+    <string name="pack_diag_section_packs">حالة الحزم</string>
+    <string name="pack_diag_section_storage">مساحة التخزين</string>
+    <string name="pack_diag_storage_used_line">المستخدم: %1$s</string>
+    <string name="pack_diag_storage_free_line">المساحة المتاحة: %1$s</string>
+    <string name="pack_diag_delete_all_btn">مسح كل الحزم</string>
+    <string name="pack_diag_delete_all_confirm_title">مسح جميع الحزم المحمّلة؟</string>
+    <string name="pack_diag_delete_all_confirm_body">يمكنك إعادة تحميلها في أي وقت من إدارة المحتوى.</string>
+    <string name="pack_diag_all_deleted">تم مسح جميع الحزم المحمّلة.</string>
+    <string name="pack_diag_section_logs">سجل التشخيص</string>
+    <string name="pack_diag_copy_logs_btn">نسخ السجل</string>
+    <string name="pack_diag_logs_empty">لا توجد أحداث تشخيصية مسجلة بعد.</string>
 </resources>

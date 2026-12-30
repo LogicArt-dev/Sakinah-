@@ -27,6 +27,9 @@ class PackManager @Inject constructor(
     private val _manifest = MutableStateFlow(loadInitialManifest())
     val manifest: StateFlow<PackManifest> = _manifest.asStateFlow()
 
+    private val _outdatedPackIds = MutableStateFlow<Set<String>>(computeOutdatedIds(_manifest.value))
+    val outdatedPackIds: StateFlow<Set<String>> = _outdatedPackIds.asStateFlow()
+
     private val _packChangedTick = MutableStateFlow(0L)
     val packChangedTick: StateFlow<Long> = _packChangedTick.asStateFlow()
 
@@ -53,6 +56,14 @@ class PackManager @Inject constructor(
         }
     }
 
+    private fun computeOutdatedIds(manifest: PackManifest): Set<String> {
+        return PackCatalog.ALL_IDS.filterTo(mutableSetOf()) { id ->
+            val installed = PackStorage.installedVersion(context, id) ?: return@filterTo false
+            val latest = PackCatalog.resolveMeta(id, manifest)?.version ?: return@filterTo false
+            installed < latest
+        }
+    }
+
     fun refreshInstalledStates() {
         _states.update { current ->
             PackCatalog.ALL_IDS.associateWith { id ->
@@ -69,10 +80,20 @@ class PackManager @Inject constructor(
                 }
             }
         }
+        _outdatedPackIds.value = computeOutdatedIds(_manifest.value)
     }
 
     fun isInstalled(packId: String): Boolean =
         _states.value[packId] is PackState.Installed || PackStorage.isPackInstalled(context, packId)
+
+    fun installedVersion(packId: String): Int? =
+        PackStorage.installedVersion(context, packId)
+
+    fun isOutdated(packId: String): Boolean {
+        val installed = installedVersion(packId) ?: return false
+        val latest = resolveMeta(packId)?.version ?: return false
+        return installed < latest
+    }
 
     fun areAllEssentialInstalled(): Boolean =
         PackCatalog.ESSENTIAL_IDS.all { isInstalled(it) }
@@ -86,16 +107,30 @@ class PackManager @Inject constructor(
     suspend fun refreshManifest(forceRefresh: Boolean = true): ManifestLoadResult {
         val result = ManifestCache.getManifest(context, forceRefresh = forceRefresh)
         _manifest.value = result.manifest
+        _outdatedPackIds.value = computeOutdatedIds(result.manifest)
+        if (result.fromNetwork) {
+            ManifestRefreshWorker.cancel(context)
+        } else if (result.error != null) {
+            ManifestRefreshWorker.schedule(context)
+        }
         return result
+    }
+
+    fun clearManifestCache() {
+        ManifestCache.clear(context)
+        val fallback = PackCatalog.bundledFallbackManifest()
+        _manifest.value = fallback
+        _outdatedPackIds.value = computeOutdatedIds(fallback)
     }
 
     fun enqueueDownload(
         packId: String,
         wifiOnly: Boolean,
-        existingPolicy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP
+        existingPolicy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP,
+        forceUpdate: Boolean = false
     ) {
         if (PackCatalog.byId(packId) == null) return
-        if (PackStorage.isPackInstalled(context, packId)) {
+        if (!forceUpdate && PackStorage.isPackInstalled(context, packId)) {
             refreshInstalledStates()
             return
         }
@@ -108,6 +143,7 @@ class PackManager @Inject constructor(
         }
 
         updateStateInternal(packId, PackState.Queued)
+        DiagnosticLogger.log("DOWNLOAD_QUEUE", "Queued $packId (wifiOnly=$wifiOnly, forceUpdate=$forceUpdate)")
 
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
@@ -116,7 +152,12 @@ class PackManager @Inject constructor(
 
         val request = OneTimeWorkRequestBuilder<PackDownloadWorker>()
             .setConstraints(constraints)
-            .setInputData(workDataOf(PackDownloadWorker.KEY_PACK_ID to packId))
+            .setInputData(
+                workDataOf(
+                    PackDownloadWorker.KEY_PACK_ID to packId,
+                    PackDownloadWorker.KEY_FORCE_UPDATE to forceUpdate
+                )
+            )
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15L, TimeUnit.SECONDS)
             .addTag(WORK_TAG_PACK_DOWNLOAD)
             .addTag(packTag(packId))
@@ -146,6 +187,7 @@ class PackManager @Inject constructor(
         } else {
             PackState.NotInstalled
         }
+        DiagnosticLogger.log("DOWNLOAD_CANCEL", "Cancelled $packId")
         updateStateInternal(packId, restored, forceNotificationUpdate = true)
     }
 
@@ -166,6 +208,7 @@ class PackManager @Inject constructor(
                 }
             }
         }
+        _outdatedPackIds.value = computeOutdatedIds(_manifest.value)
         PackNotificationHelper.cancelAggregate(context)
     }
 
@@ -176,9 +219,26 @@ class PackManager @Inject constructor(
             invalidateContentLoaders(packId)
             onPackStorageChangedListener?.invoke(packId)
             _packChangedTick.update { it + 1L }
+            _outdatedPackIds.value = computeOutdatedIds(_manifest.value)
+            DiagnosticLogger.log("PACK_DELETE", "Deleted $packId")
             updateStateInternal(packId, PackState.NotInstalled, forceNotificationUpdate = true)
         }
         return deleted
+    }
+
+    fun deleteAllPacks(): Boolean {
+        cancelAll()
+        val ok = PackStorage.deleteAllPacks(context)
+        PackCatalog.ALL_IDS.forEach { packId ->
+            invalidateContentLoaders(packId)
+            onPackStorageChangedListener?.invoke(packId)
+        }
+        _packChangedTick.update { it + 1L }
+        _states.value = PackCatalog.ALL_IDS.associateWith { PackState.NotInstalled }
+        _outdatedPackIds.value = emptySet()
+        PackNotificationHelper.cancelAggregate(context)
+        DiagnosticLogger.log("PACK_DELETE_ALL", "Deleted all downloaded packs (ok=$ok)")
+        return ok
     }
 
     fun updateWorkerState(
@@ -190,6 +250,7 @@ class PackManager @Inject constructor(
             invalidateContentLoaders(packId)
             onPackStorageChangedListener?.invoke(packId)
             _packChangedTick.update { it + 1L }
+            _outdatedPackIds.value = computeOutdatedIds(_manifest.value)
         }
         updateStateInternal(
             packId = packId,
